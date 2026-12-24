@@ -1,0 +1,60 @@
+# The whole product on one machine: docker compose up --build --wait
+# Every port is bound to 127.0.0.1, so nothing is reachable from the network.
+name: factkeeper
+
+services:
+  db:
+    # The same Postgres and pgvector versions that Neon runs, so local results carry over.
+    image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    environment:
+      POSTGRES_DB: factkeeper
+      POSTGRES_USER: factkeeper
+      POSTGRES_PASSWORD: ${FACTKEEPER_DB_PASSWORD:-factkeeper}
+    ports:
+      - "127.0.0.1:${FACTKEEPER_DB_PORT:-5543}:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # -h makes this wait for the real server. During first start Postgres also runs a
+      # temporary one that only listens on a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "factkeeper"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Runs once per start: creates or upgrades the schema, then exits.
+  init:
+    build: ./backend
+    image: factkeeper-api
+    command: ["factkeeper", "init"]
+    environment: &backend-env
+      FACTKEEPER_DATABASE_URL: postgresql+psycopg://factkeeper:${FACTKEEPER_DB_PASSWORD:-factkeeper}@db:5432/factkeeper
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: factkeeper-api
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:${FACTKEEPER_API_PORT:-8100}:8100"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: factkeeper-web
+    environment:
+      FACTKEEPER_API_URL: http://api:8100
+    ports:
+      - "127.0.0.1:${FACTKEEPER_WEB_PORT:-3100}:3100"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db:
