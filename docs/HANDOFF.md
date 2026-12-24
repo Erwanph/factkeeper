@@ -1,22 +1,26 @@
 # Handoff
 
-Updated 24 December 2026, at the end of phase 0. Keep this current. A new session has to be able to
+Updated 24 December 2026, at the end of phase 1. Keep this current. A new session has to be able to
 continue from this file alone.
 
 ## State
 
-Nothing can be stored or recalled yet. What exists:
+Documents go in and cited passages come out, through REST, MCP (HTTP and stdio), the command line
+and a web page.
 
-- **Database.** 13 tables and the first migration. The rules about trust and about workspaces are
-  constraints, and the audit table only accepts new rows.
-- **Command line.** `factkeeper init` creates or upgrades the tables. `factkeeper doctor` says what
-  works and what to fix. Both take `--json`.
-- **API.** `/health/live` and `/health/ready`, and nothing else.
-- **Web.** One page that shows the result of those checks. The Recall page replaces it in phase 1.
-- **Guards.** A commit hook and CI look for secrets. CI also runs the linters, the type checks, the
-  tests, the whole stack in a browser, and a scan of both images.
-- **Documents.** Four [decisions](adr), a draft of the [benchmark protocol](benchmark-protocol.md),
-  and what the [neighbours](neighbours.md) already do.
+- **Service.** It owns the database and the embedding model. Everything else is a client of its REST
+  interface, see [decision 7](adr/0007-one-service.md).
+- **Command line.** `add`, `sync`, `recall`, `open`, `scopes` and `mcp` talk to the service. `init`
+  and `doctor` look at the database. All take `--json`. Exit codes: 0 fine, 1 error, 2 wrong use, 3
+  not ready, 4 refused.
+- **MCP.** Two tools, `recall` and `open_source`, which cost an agent 275 tokens. `.mcp.json`
+  connects this repository to its own memory.
+- **Search.** One exact query that adds meaning and words, see [decision 5](adr/0005-search.md). The
+  embedding model runs on the CPU, see [decision 6](adr/0006-embedding-model.md).
+- **Web.** Recall shows what an agent reads and where it comes from. Each citation leads to the
+  lines in the document. Status shows the health checks.
+- **Database.** 13 tables. Facts, decisions and the audit log have their tables and rules, and
+  nothing writes to them yet.
 
 How to run and test it is in the [README](../README.md).
 
@@ -24,13 +28,15 @@ How to run and test it is in the [README](../README.md).
 
 | What | How |
 | --- | --- |
-| A clean clone starts with one command | Cloned into an empty folder with no database volume, then `docker compose up --build --wait`. With the base images already downloaded, the build took 43 seconds and the start 9. All tests below also passed from that clone |
-| Trust and workspace rules hold | 32 backend tests on a real PostgreSQL 18. They try each forbidden row and check which constraint refuses it |
-| Migrations and models agree | A test compares columns, constraints and indexes of both, then undoes and repeats the migration |
-| The page tells the truth during an outage | 8 browser tests stop the API, stop the database and freeze the API, then check that the page recovers |
-| The page is usable | Automatic accessibility checks at 1280 and 375 pixels, in light and dark mode, and once with the keyboard only |
-| The images have no known serious holes | Trivy finds nothing rated high or critical that has a fix |
-| The secret guards work | A random fake key was refused by the commit hook, and found by the CI scan even after a later commit had removed it |
+| A folder goes in and an answer comes out | Two public repositories: 70 documents in 9 seconds, 361 in 40. A second sync changes nothing |
+| Search finds the right passage | `benchmark/search`: at 800 tokens it is in the text for 92% of the English and 83% of the Indonesian questions |
+| Recall stays silent when it should | 13 of 16 questions without an answer, and none of 148 with one |
+| MCP works over HTTP and over stdio | The official client calls both tools, and gets the same text |
+| Tokens and hosts are checked | Expired, revoked and wrong tokens, missing scopes, foreign origins and foreign host names are refused |
+| One workspace cannot see another | Search, open and scopes are tried with two workspaces |
+| Backend | 94 tests on a real PostgreSQL 18 |
+| Web | 18 browser tests with their own stack, at two sizes, in light and dark mode, with accessibility checks and three kinds of outage |
+| A clean clone starts with one command | Checked in phase 0, before the model was part of the image |
 | CI | Not run yet. GitHub did not start the jobs, because Actions is blocked on the account |
 
 ## Weak or not verified
@@ -46,37 +52,27 @@ How to run and test it is in the [README](../README.md).
   because it spans two rows. It belongs in the code of phase 3.
 - **`/health/ready` tells everyone the versions in use.** Hide it before the public demo.
 - **The benchmark numbers for quota and size are guesses** until the pilot of five questions.
+- **The questions behind the search numbers** were written by a model and not checked by a person.
+  The limits of recall were chosen on the same questions.
+- **A false alarm.** An example of a signed URL looks like a secret, so its file is refused. The
+  comment `gitleaks:allow` on that line lets it in.
+- **Tokens are counted with the tokenizer of the embedding model.** For a language model the budget
+  is an estimate.
 - **The neighbours were read, not tried.**
 - **Only this Windows 11 laptop was tested.** The backend checks also passed in a Linux container.
   The browser tests have not run on Linux, and nothing has run on macOS.
 
-## Next: phase 1, a thin slice
+## Next: phase 2, measure before the graph
 
-A folder goes in, and a cited answer comes out through the command line, local MCP and a plain
-Recall page. In this order:
-
-1. `factkeeper add <folder>` and `factkeeper sync`. Read Markdown and plain text, respect
-   `.gitignore`, and refuse a file that contains a secret. Store each version of a file once.
-   Record who wrote a source from the start, and make "imported" the default. A folder of the owner
-   can hold text that an agent wrote.
-2. Choose the embedding model by measuring. Take about 30 questions with a known passage, in both
-   languages, and compare a few multilingual models that run on a CPU: does the passage come back,
-   how long does it take, how large is the download. Ask before a download of more than 1 GB.
-3. Add the search and embedding columns in migration 0002.
-4. Recall: run full-text and vector search, merge them with reciprocal rank fusion, pack the best
-   passages into the caller's token budget with short citations, and say so when nothing fits.
-   Log every recall.
-5. MCP over stdio with two tools, `recall` and `open_source`. Read the specification of 2026-07-28
-   first. Add `factkeeper recall`.
-6. The Recall page.
-
-**Done when** a fresh Claude Code session answers three real questions about one of Erwan's projects
-through Factkeeper, with sources, using at most 800 tokens of recalled text for each.
+The benchmark runner, and the arms A0, A1 and A2 on the 20 development questions. See
+[the protocol](benchmark-protocol.md). The key for OpenRouter is still missing, so the runner is
+built and tested with a stand-in for the model first.
 
 ## Waiting for Erwan
 
 | Decision | Needed before | Why |
 | --- | --- | --- |
-| Buy $10 of OpenRouter credit once, or not | Phase 2 | It raises the free quota from 50 to 1,000 requests a day. The benchmark needs about 13,000 requests, so 262 days or 15. The credit itself stays unspent |
+| Paste an OpenRouter key into `.env` | Any call to a model | Only he can create one. Decided: free models only, so at most 50 requests a day |
+| Ask three questions in a fresh Claude Code session | Phase 1 counts as accepted | Open a new session in this folder and allow the MCP server `factkeeper`. The Claude Code program on this laptop is not signed in outside the app, so no script can do it |
 | Unblock GitHub Actions | CI can run | The reason is on the Billing and licensing page of the account, which only he can open |
 | Licence | The repository goes public | Without one nobody may use the code |

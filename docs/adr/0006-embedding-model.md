@@ -1,0 +1,45 @@
+# 6. A small multilingual model on the CPU
+
+Accepted, 24 December 2026.
+
+## Context
+
+Every passage and every question becomes a vector. Documents are mostly English and questions may be
+Indonesian. Text should not leave the machine for this, and a recall should cost nothing.
+
+## Decision
+
+`hotchpotch/bekko-embedding-v1-a8m` (MIT licence, 384 numbers per vector) runs inside the service
+through ONNX Runtime. The files are fetched once from a fixed revision and checked against their
+SHA-256. In the Docker image they have their own layer, so changing code does not fetch them again.
+
+## Measured
+
+`benchmark/embedding/run.py` on the author's laptop. "First" is the share of questions whose right
+passage comes first, "five" the share where it is among the first five, by meaning alone.
+
+| Model | Download | Per passage | Documents, English | Documents, Indonesian | MIRACL |
+| --- | ---: | ---: | --- | --- | --- |
+| **bekko a8m** | 164 MB | 14 ms | first 0.79, five 0.96 | first 0.79, five 0.92 | first 0.53, five 0.82 |
+| multilingual e5 small, 8 bit | 135 MB | 21 ms | first 0.79, five 0.92 | first 0.67, five 0.92 | first 0.57, five 0.87 |
+| bekko a25m | 234 MB | 45 ms | first 0.75, five 0.88 | first 0.79, five 0.96 | first 0.55, five 0.87 |
+| granite 97m, 8 bit | 124 MB | 35 ms | first 0.71, five 0.92 | first 0.63, five 0.79 | first 0.55, five 0.83 |
+
+With 24 and 60 questions, differences of this size are mostly chance. So the fastest one wins.
+
+Eight passages at a time, each on one thread, take 6.9 ms per passage. One at a time on eight
+threads takes 11.1 ms. Batches were slower still, because short texts are padded to the longest.
+
+## Rejected
+
+- **An embedding API.** It costs money per question, sends private text away and fails when the
+  network does.
+- **PyTorch.** It is a far larger install for the same vectors. ONNX Runtime takes 78 MB.
+
+## Consequences
+
+- The service needs about 560 MB of memory, so the smallest cloud machine is too small.
+- Another model means other vectors. All passages have to be embedded again, which takes about a
+  minute for the two repositories.
+- Token counts in budgets come from this model's tokenizer. For a language model they are an
+  estimate.

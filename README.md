@@ -6,8 +6,8 @@ People who work with AI agents explain the same project again in every new sessi
 remembers it for them. Each fact keeps the sentence it came from, its history and who approved it,
 and an agent can only propose a fact. A person decides.
 
-**Status: phase 0 of 6.** The service starts, sets up its database and checks itself. It cannot
-store or recall anything yet. [docs/HANDOFF.md](docs/HANDOFF.md) has the next step.
+**Status: in development.** Documents go in, and cited passages come out. The facts, the review by a
+person and the benchmark are not there yet. [docs/HANDOFF.md](docs/HANDOFF.md) has the next step.
 
 ## Run it
 
@@ -17,8 +17,27 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/).
 docker compose up --build --wait
 ```
 
-Then open http://localhost:3100. It should say "Factkeeper is running". If it does not, it says
-which check failed and what to do about it.
+Give it a folder with documents, and ask a question. The command line needs
+[uv](https://docs.astral.sh/uv/).
+
+```
+cd backend
+uv run factkeeper add path/to/your/project
+uv run factkeeper recall "Why did we choose Postgres?"
+```
+
+It reads Markdown and plain text, follows `.gitignore`, and refuses files that hold a secret. Run
+`uv run factkeeper sync` after the documents have changed.
+
+Connect Claude Code, and it can ask by itself:
+
+```
+claude mcp add --transport http factkeeper http://127.0.0.1:8100/mcp
+```
+
+http://localhost:3100 shows exactly what an agent would read for a question, how many tokens that
+costs, and where each part comes from. If something does not work, its Status page says what is
+wrong and how to fix it.
 
 `docker compose down` stops everything and keeps the data. `docker compose down --volumes` deletes
 the data too. To change a port or the database password, see [.env.example](.env.example).
@@ -40,8 +59,7 @@ result would make the simpler method the default.
 
 ## Work on it
 
-You also need [uv](https://docs.astral.sh/uv/), Node 22.11 or newer and
-[gitleaks](https://github.com/gitleaks/gitleaks).
+You also need Node 22.11 or newer and [gitleaks](https://github.com/gitleaks/gitleaks).
 
 ```
 git config core.hooksPath .githooks     # stops a commit that contains a secret
@@ -55,7 +73,7 @@ uv run pytest
 cd ../frontend
 npm ci
 npm run dev                             # needs the api, and port 3100 to be free
-npm run e2e                             # tests the running stack, including outages
+npm run e2e                             # starts its own stack, and also tests outages
 ```
 
 | Folder | What is in it |
@@ -63,6 +81,7 @@ npm run e2e                             # tests the running stack, including out
 | `backend/` | API, command line and database. Python 3.12, FastAPI, SQLAlchemy, Alembic, Typer |
 | `frontend/` | Web app. Next.js and TypeScript |
 | `docs/adr/` | The decisions that shape the design, each with what was rejected and why |
+| `benchmark/` | The measurements behind those decisions, each with one command to repeat it |
 
 ## Licence
 

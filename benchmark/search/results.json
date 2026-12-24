@@ -1,0 +1,150 @@
+{
+  "passages": {
+    "miracl": 2069,
+    "docs": 3946
+  },
+  "ranking": {
+    "documents, English": {
+      "questions": 24,
+      "ms per question": 69,
+      "words only": {
+        "hit@1": 0.708,
+        "hit@3": 0.792,
+        "hit@5": 0.875,
+        "mrr@10": 0.777
+      },
+      "meaning only": {
+        "hit@1": 0.583,
+        "hit@3": 0.875,
+        "hit@5": 0.958,
+        "mrr@10": 0.734
+      },
+      "reciprocal rank fusion": {
+        "hit@1": 0.75,
+        "hit@3": 0.875,
+        "hit@5": 0.917,
+        "mrr@10": 0.827
+      },
+      "added scores (chosen)": {
+        "hit@1": 0.708,
+        "hit@3": 0.917,
+        "hit@5": 0.917,
+        "mrr@10": 0.812
+      }
+    },
+    "documents, Indonesian": {
+      "questions": 24,
+      "ms per question": 45,
+      "words only": {
+        "hit@1": 0.417,
+        "hit@3": 0.583,
+        "hit@5": 0.708,
+        "mrr@10": 0.53
+      },
+      "meaning only": {
+        "hit@1": 0.542,
+        "hit@3": 0.833,
+        "hit@5": 0.833,
+        "mrr@10": 0.688
+      },
+      "reciprocal rank fusion": {
+        "hit@1": 0.417,
+        "hit@3": 0.75,
+        "hit@5": 0.833,
+        "mrr@10": 0.591
+      },
+      "added scores (chosen)": {
+        "hit@1": 0.583,
+        "hit@3": 0.833,
+        "hit@5": 0.833,
+        "mrr@10": 0.708
+      }
+    },
+    "MIRACL, Indonesian": {
+      "questions": 100,
+      "ms per question": 28,
+      "words only": {
+        "hit@1": 0.33,
+        "hit@3": 0.59,
+        "hit@5": 0.65,
+        "mrr@10": 0.482
+      },
+      "meaning only": {
+        "hit@1": 0.52,
+        "hit@3": 0.74,
+        "hit@5": 0.9,
+        "mrr@10": 0.66
+      },
+      "reciprocal rank fusion": {
+        "hit@1": 0.45,
+        "hit@3": 0.68,
+        "hit@5": 0.8,
+        "mrr@10": 0.593
+      },
+      "added scores (chosen)": {
+        "hit@1": 0.54,
+        "hit@3": 0.77,
+        "hit@5": 0.9,
+        "mrr@10": 0.673
+      }
+    }
+  },
+  "silence": {
+    "limit": 0.4,
+    "with an answer, wrongly silent": 0,
+    "with an answer, lowest best score": 0.404,
+    "with an answer": 148,
+    "without an answer, silent": 13,
+    "without an answer": 16
+  },
+  "budget": {
+    "400, English": {
+      "right passage in the text": 0.792,
+      "mean tokens": 336,
+      "most tokens": 399,
+      "mean ms": 87
+    },
+    "400, Indonesian": {
+      "right passage in the text": 0.792,
+      "mean tokens": 338,
+      "most tokens": 400,
+      "mean ms": 58
+    },
+    "800, English": {
+      "right passage in the text": 0.917,
+      "mean tokens": 654,
+      "most tokens": 798,
+      "mean ms": 86
+    },
+    "800, Indonesian": {
+      "right passage in the text": 0.833,
+      "mean tokens": 676,
+      "most tokens": 798,
+      "mean ms": 61
+    },
+    "1200, English": {
+      "right passage in the text": 0.958,
+      "mean tokens": 872,
+      "most tokens": 1197,
+      "mean ms": 89
+    },
+    "1200, Indonesian": {
+      "right passage in the text": 0.875,
+      "mean tokens": 925,
+      "most tokens": 1196,
+      "mean ms": 64
+    },
+    "2000, English": {
+      "right passage in the text": 1.0,
+      "mean tokens": 1141,
+      "most tokens": 1983,
+      "mean ms": 91
+    },
+    "2000, Indonesian": {
+      "right passage in the text": 0.875,
+      "mean tokens": 1365,
+      "most tokens": 1989,
+      "mean ms": 67
+    }
+  }
+}
