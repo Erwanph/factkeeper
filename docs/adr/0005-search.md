@@ -26,16 +26,16 @@ There is no vector index. The scan is exact, and it is fast enough at this size.
 ## Measured
 
 `benchmark/search/run.py` compares four ways of ranking. The first two columns are 24 questions
-about two public repositories (3,946 passages), once in English and once in Indonesian. The third is
+about two public repositories (5,026 passages), once in English and once in Indonesian. The third is
 100 Indonesian questions from MIRACL, which people wrote and judged (2,069 passages). Each cell is
 the share of questions whose right passage comes first, then the mean reciprocal rank.
 
 | Ranking | Documents, English | Documents, Indonesian | MIRACL, Indonesian |
 | --- | --- | --- | --- |
-| Words only | 0.71, 0.78 | 0.42, 0.53 | 0.33, 0.48 |
-| Meaning only | 0.58, 0.73 | 0.54, 0.69 | 0.52, 0.66 |
-| Reciprocal rank fusion | 0.75, 0.83 | 0.42, 0.59 | 0.45, 0.59 |
-| **Added scores** | 0.71, 0.81 | 0.58, 0.71 | 0.54, 0.67 |
+| Words only | 0.67, 0.74 | 0.42, 0.52 | 0.33, 0.48 |
+| Meaning only | 0.58, 0.69 | 0.46, 0.64 | 0.52, 0.66 |
+| Reciprocal rank fusion | 0.63, 0.75 | 0.42, 0.58 | 0.45, 0.59 |
+| **Added scores** | 0.67, 0.77 | 0.50, 0.66 | 0.54, 0.67 |
 
 In English the two mergers are level: the gap is one question of 24. In Indonesian the documents are
 in another language than the question, so words rarely match, and fusion lets a poor list of words
@@ -45,9 +45,9 @@ push the right passage down.
 | --- | --- |
 | Questions with an answer where recall says nothing | 0 of 148 |
 | Questions without an answer where recall says nothing | 13 of 16 |
-| The right passage is in the text at 800 tokens, English | 92%, with 654 tokens on average |
-| The same, Indonesian | 83%, with 676 tokens on average |
-| Time for a whole recall at 800 tokens, over 3,946 passages | 61 to 86 ms |
+| The right passage is in the text at 800 tokens, English | 88%, with 649 tokens on average |
+| The same, Indonesian | 83%, with 730 tokens on average |
+| Time for a whole recall at 800 tokens, over 5,026 passages | 67 to 85 ms |
 
 ## Rejected
 
@@ -55,7 +55,7 @@ push the right passage down.
 - **The ranking built into Postgres** (`ts_rank_cd`). It does not know how rare a word is, and in
   technical text "Gatekeeper" says more than "cluster".
 - **A vector index (HNSW).** It makes results approximate and hides rows when a filter is added.
-  Scanning all 3,946 vectors takes 17 ms.
+  Scanning all 5,026 vectors takes 22 ms.
 - **A second model that ranks again.** It costs more time than everything else together. Try it if
   daily use shows that the right passage is found but not first.
 

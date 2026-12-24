@@ -1,7 +1,9 @@
 """Compare small multilingual embedding models on this project's kind of text.
 
     cd backend
-    uv run --with pyarrow python ../benchmark/embedding/run.py <folder with models> <folder with miracl>
+    uv run --with pyarrow python ../benchmark/embedding/run.py <models> <miracl>
+
+Both arguments are folders, one with the four models and one with the MIRACL files.
 
 Speed: 48 passages, one at a time, on eight threads. Batches turned out to be slower on a CPU.
 
@@ -92,7 +94,8 @@ def documents(size: int) -> tuple[list[str], list[dict[str, str]], list[set[int]
         for q in questions
     ]
     missing = [q["passage"] for q, found in zip(questions, gold, strict=True) if not found]
-    assert not missing, missing
+    if missing:
+        raise SystemExit(f"These passages are not in the documents: {missing}")
     # Every right passage, filled up with wrong ones, the same for each model.
     needed = set().union(*gold)
     others = [i for i in range(len(texts)) if i not in needed]
@@ -103,7 +106,7 @@ def documents(size: int) -> tuple[list[str], list[dict[str, str]], list[set[int]
 
 def miracl(path: Path, questions: int, passages: int) -> list[tuple[str, list[str], set[int]]]:
     def rows(name: str) -> list[dict[str, str]]:
-        return pq.read_table(path / f"{name}.parquet").to_pylist()
+        return list(pq.read_table(path / f"{name}.parquet").to_pylist())
 
     text = {r["_id"]: r["text"] for r in rows("id-corpus")}
     judged: dict[str, list[tuple[str, int]]] = {}

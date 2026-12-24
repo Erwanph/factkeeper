@@ -35,6 +35,8 @@ def project(tmp_path: Path) -> Path:
         "node_modules/pkg/README.md": "somebody else's\n",
         "requirements.txt": "flask\n",
         "app.py": "print()\n",
+        "page.html.erb": "<%= yield %>\n",
+        "site/guide.html.md.erb": "# Guide\n",
         "windows.md": "one\r\ntwo\r\n",
     }.items():
         path = root / name
@@ -45,7 +47,8 @@ def project(tmp_path: Path) -> Path:
 
 def test_only_documents_that_belong_to_the_project(project: Path) -> None:
     found = folder.read(project)
-    assert [file.path for file in found.files] == ["docs/old.md", "README.md", "windows.md"]
+    names = [file.path for file in found.files]
+    assert names == ["docs/old.md", "README.md", "site/guide.html.md.erb", "windows.md"]
     assert found.files[-1].body == "one\ntwo\n"
 
 
@@ -68,6 +71,7 @@ def test_git_knows_the_day(project: Path) -> None:
     days = {file.path: file.written_on for file in folder.read(project).files}
     assert days == {
         "docs/old.md": date(2024, 5, 6),
+        "site/guide.html.md.erb": date(2025, 7, 8),
         "windows.md": date(2025, 7, 8),
         "README.md": date.today(),  # noqa: DTZ011 (edited just now, on this machine's clock)
     }

@@ -8,7 +8,7 @@ import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from pathspec import GitIgnoreSpec
 
@@ -16,6 +16,8 @@ from factkeeper.text import secrets
 
 # Prose only. Codebase-Memory and similar tools do code better.
 SUFFIXES = {".md", ".markdown", ".mdx", ".txt", ".rst", ".adoc", ".org"}
+# A page of a documentation site is often a template, such as "guide.html.md.erb".
+TEMPLATES = {".erb", ".j2", ".tmpl"}
 LARGEST = 1_000_000
 # Folders that hold other people's text or build output, even where .gitignore forgot them.
 SKIPPED_FOLDERS = {
@@ -87,8 +89,13 @@ def _walk(folder: Path, rules: list[tuple[Path, GitIgnoreSpec]]) -> Iterator[Pat
         if entry.is_dir():
             if entry.name not in SKIPPED_FOLDERS:
                 yield from _walk(entry, rules)
-        elif entry.suffix.lower() in SUFFIXES and not SKIPPED_NAMES.match_file(entry.name):
+        elif _is_document(entry.name.lower()) and not SKIPPED_NAMES.match_file(entry.name):
             yield entry
+
+
+def _is_document(name: str) -> bool:
+    path = PurePosixPath(name)
+    return (path.with_suffix("") if path.suffix in TEMPLATES else path).suffix in SUFFIXES
 
 
 def _ignored(entry: Path, rules: list[tuple[Path, GitIgnoreSpec]]) -> bool:

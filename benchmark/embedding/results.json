@@ -1,16 +1,16 @@
 {
   "bekko-embedding-v1-a8m": {
     "download_mb": 164,
-    "ms_per_passage": 14.3,
+    "ms_per_passage": 15.0,
     "documents_en": {
-      "hit@1": 0.792,
+      "hit@1": 0.75,
       "hit@5": 0.958,
-      "mrr@10": 0.881
+      "mrr@10": 0.836
     },
     "documents_id": {
-      "hit@1": 0.792,
+      "hit@1": 0.708,
       "hit@5": 0.917,
-      "mrr@10": 0.845
+      "mrr@10": 0.8
     },
     "miracl_id": {
       "hit@1": 0.533,
@@ -20,16 +20,16 @@
   },
   "multilingual-e5-small": {
     "download_mb": 135,
-    "ms_per_passage": 20.5,
+    "ms_per_passage": 22.9,
     "documents_en": {
-      "hit@1": 0.792,
+      "hit@1": 0.708,
       "hit@5": 0.917,
-      "mrr@10": 0.842
+      "mrr@10": 0.798
     },
     "documents_id": {
-      "hit@1": 0.667,
-      "hit@5": 0.917,
-      "mrr@10": 0.78
+      "hit@1": 0.75,
+      "hit@5": 0.958,
+      "mrr@10": 0.835
     },
     "miracl_id": {
       "hit@1": 0.567,
@@ -39,16 +39,16 @@
   },
   "bekko-embedding-v1-a25m": {
     "download_mb": 234,
-    "ms_per_passage": 44.7,
+    "ms_per_passage": 44.3,
     "documents_en": {
-      "hit@1": 0.75,
+      "hit@1": 0.792,
       "hit@5": 0.875,
-      "mrr@10": 0.824
+      "mrr@10": 0.843
     },
     "documents_id": {
       "hit@1": 0.792,
       "hit@5": 0.958,
-      "mrr@10": 0.868
+      "mrr@10": 0.858
     },
     "miracl_id": {
       "hit@1": 0.55,
@@ -58,16 +58,16 @@
   },
   "granite-embedding-97m-multilingual-r2": {
     "download_mb": 124,
-    "ms_per_passage": 34.6,
+    "ms_per_passage": 36.9,
     "documents_en": {
-      "hit@1": 0.708,
-      "hit@5": 0.917,
-      "mrr@10": 0.812
+      "hit@1": 0.667,
+      "hit@5": 0.958,
+      "mrr@10": 0.776
     },
     "documents_id": {
-      "hit@1": 0.625,
-      "hit@5": 0.792,
-      "mrr@10": 0.725
+      "hit@1": 0.667,
+      "hit@5": 0.833,
+      "mrr@10": 0.754
     },
     "miracl_id": {
       "hit@1": 0.55,

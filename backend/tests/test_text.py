@@ -96,6 +96,8 @@ def test_a_secret_is_found_and_not_repeated(line: str, kind: str) -> None:
         "token: ${{ secrets.GITHUB_TOKEN }}",
         "The secret is to keep passages short.",
         "api_key_rotation_policy_document_v2",
+        "The compromised access key was AKIAXXXXXXXXXXXXXXXX.",
+        "aws_access_key_id = AKIAIOSFODNN7EXAMPLE",
     ],
 )
 def test_documentation_about_secrets_is_not_a_secret(line: str) -> None:

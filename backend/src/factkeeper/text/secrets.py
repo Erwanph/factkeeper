@@ -31,6 +31,8 @@ _ASSIGNED = re.compile(
     r"[\"'`]?\s*[:=]\s*[\"'`]?(?P<value>[A-Za-z0-9+/_=-]{16,})",
     re.IGNORECASE,
 )
+# "AKIAXXXXXXXXXXXXXXXX" has the shape of a key and is none.
+_FILLER = re.compile(r"(.)\1{7}|EXAMPLE\b")
 _PLACEHOLDER = re.compile(
     r"pass|user|secret|example|change|your|xxx|\*\*\*|[<>{}$]|test|dummy", re.I
 )
@@ -49,7 +51,8 @@ def find(text: str) -> list[Finding]:
     for number, line in enumerate(text.splitlines(), 1):
         if "gitleaks:allow" in line:  # the same mark that the commit hook accepts
             continue
-        if match := _FIXED.search(line):
+        keys = (key for key in _FIXED.finditer(line) if not _FILLER.search(key.group()))
+        if match := next(keys, None):
             found.append(Finding(names[int(str(match.lastgroup)[1:])], number))
         elif _url_password(line):
             found.append(Finding("password in a URL", number))

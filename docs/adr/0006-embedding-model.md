@@ -20,10 +20,10 @@ passage comes first, "five" the share where it is among the first five, by meani
 
 | Model | Download | Per passage | Documents, English | Documents, Indonesian | MIRACL |
 | --- | ---: | ---: | --- | --- | --- |
-| **bekko a8m** | 164 MB | 14 ms | first 0.79, five 0.96 | first 0.79, five 0.92 | first 0.53, five 0.82 |
-| multilingual e5 small, 8 bit | 135 MB | 21 ms | first 0.79, five 0.92 | first 0.67, five 0.92 | first 0.57, five 0.87 |
-| bekko a25m | 234 MB | 45 ms | first 0.75, five 0.88 | first 0.79, five 0.96 | first 0.55, five 0.87 |
-| granite 97m, 8 bit | 124 MB | 35 ms | first 0.71, five 0.92 | first 0.63, five 0.79 | first 0.55, five 0.83 |
+| **bekko a8m** | 164 MB | 15 ms | first 0.75, five 0.96 | first 0.71, five 0.92 | first 0.53, five 0.82 |
+| multilingual e5 small, 8 bit | 135 MB | 23 ms | first 0.71, five 0.92 | first 0.75, five 0.96 | first 0.57, five 0.87 |
+| bekko a25m | 234 MB | 44 ms | first 0.79, five 0.88 | first 0.79, five 0.96 | first 0.55, five 0.87 |
+| granite 97m, 8 bit | 124 MB | 37 ms | first 0.67, five 0.96 | first 0.67, five 0.83 | first 0.55, five 0.83 |
 
 With 24 and 60 questions, differences of this size are mostly chance. So the fastest one wins.
 
@@ -40,6 +40,6 @@ threads takes 11.1 ms. Batches were slower still, because short texts are padded
 
 - The service needs about 560 MB of memory, so the smallest cloud machine is too small.
 - Another model means other vectors. All passages have to be embedded again, which takes about a
-  minute for the two repositories.
+  minute and a half for the two repositories.
 - Token counts in budgets come from this model's tokenizer. For a language model they are an
   estimate.

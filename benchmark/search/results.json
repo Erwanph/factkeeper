@@ -1,68 +1,68 @@
 {
   "passages": {
     "miracl": 2069,
-    "docs": 3946
+    "docs": 5026
   },
   "ranking": {
     "documents, English": {
       "questions": 24,
-      "ms per question": 69,
+      "ms per question": 73,
       "words only": {
-        "hit@1": 0.708,
+        "hit@1": 0.667,
         "hit@3": 0.792,
         "hit@5": 0.875,
-        "mrr@10": 0.777
+        "mrr@10": 0.742
       },
       "meaning only": {
         "hit@1": 0.583,
-        "hit@3": 0.875,
-        "hit@5": 0.958,
-        "mrr@10": 0.734
+        "hit@3": 0.792,
+        "hit@5": 0.833,
+        "mrr@10": 0.691
       },
       "reciprocal rank fusion": {
-        "hit@1": 0.75,
+        "hit@1": 0.625,
         "hit@3": 0.875,
         "hit@5": 0.917,
-        "mrr@10": 0.827
+        "mrr@10": 0.753
       },
       "added scores (chosen)": {
-        "hit@1": 0.708,
-        "hit@3": 0.917,
-        "hit@5": 0.917,
-        "mrr@10": 0.812
+        "hit@1": 0.667,
+        "hit@3": 0.875,
+        "hit@5": 0.875,
+        "mrr@10": 0.768
       }
     },
     "documents, Indonesian": {
       "questions": 24,
-      "ms per question": 45,
+      "ms per question": 48,
       "words only": {
         "hit@1": 0.417,
-        "hit@3": 0.583,
-        "hit@5": 0.708,
-        "mrr@10": 0.53
+        "hit@3": 0.5,
+        "hit@5": 0.667,
+        "mrr@10": 0.515
       },
       "meaning only": {
-        "hit@1": 0.542,
+        "hit@1": 0.458,
         "hit@3": 0.833,
         "hit@5": 0.833,
-        "mrr@10": 0.688
+        "mrr@10": 0.638
       },
       "reciprocal rank fusion": {
         "hit@1": 0.417,
-        "hit@3": 0.75,
+        "hit@3": 0.708,
         "hit@5": 0.833,
-        "mrr@10": 0.591
+        "mrr@10": 0.583
       },
       "added scores (chosen)": {
-        "hit@1": 0.583,
+        "hit@1": 0.5,
         "hit@3": 0.833,
         "hit@5": 0.833,
-        "mrr@10": 0.708
+        "mrr@10": 0.66
       }
     },
     "MIRACL, Indonesian": {
       "questions": 100,
-      "ms per question": 28,
+      "ms per question": 24,
       "words only": {
         "hit@1": 0.33,
         "hit@3": 0.59,
@@ -92,59 +92,59 @@
   "silence": {
     "limit": 0.4,
     "with an answer, wrongly silent": 0,
-    "with an answer, lowest best score": 0.404,
+    "with an answer, lowest best score": 0.457,
     "with an answer": 148,
     "without an answer, silent": 13,
     "without an answer": 16
   },
   "budget": {
     "400, English": {
-      "right passage in the text": 0.792,
-      "mean tokens": 336,
+      "right passage in the text": 0.75,
+      "mean tokens": 335,
       "most tokens": 399,
-      "mean ms": 87
+      "mean ms": 83
     },
     "400, Indonesian": {
-      "right passage in the text": 0.792,
-      "mean tokens": 338,
+      "right passage in the text": 0.75,
+      "mean tokens": 351,
       "most tokens": 400,
-      "mean ms": 58
+      "mean ms": 61
     },
     "800, English": {
-      "right passage in the text": 0.917,
-      "mean tokens": 654,
+      "right passage in the text": 0.875,
+      "mean tokens": 649,
       "most tokens": 798,
-      "mean ms": 86
+      "mean ms": 85
     },
     "800, Indonesian": {
       "right passage in the text": 0.833,
-      "mean tokens": 676,
+      "mean tokens": 730,
       "most tokens": 798,
-      "mean ms": 61
+      "mean ms": 67
     },
     "1200, English": {
-      "right passage in the text": 0.958,
-      "mean tokens": 872,
+      "right passage in the text": 0.917,
+      "mean tokens": 904,
       "most tokens": 1197,
       "mean ms": 89
     },
     "1200, Indonesian": {
       "right passage in the text": 0.875,
-      "mean tokens": 925,
+      "mean tokens": 1048,
       "most tokens": 1196,
-      "mean ms": 64
+      "mean ms": 70
     },
     "2000, English": {
-      "right passage in the text": 1.0,
-      "mean tokens": 1141,
-      "most tokens": 1983,
+      "right passage in the text": 0.958,
+      "mean tokens": 1333,
+      "most tokens": 1999,
       "mean ms": 91
     },
     "2000, Indonesian": {
       "right passage in the text": 0.875,
-      "mean tokens": 1365,
-      "most tokens": 1989,
-      "mean ms": 67
+      "mean tokens": 1591,
+      "most tokens": 1987,
+      "mean ms": 75
     }
   }
 }

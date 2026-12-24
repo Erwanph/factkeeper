@@ -19,6 +19,7 @@ import time
 from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 
 import pyarrow.parquet as pq
 from sqlalchemy import create_engine, func, select, text
@@ -58,6 +59,7 @@ UNANSWERABLE = [
 ]
 
 Question = tuple[int, str, set[int]]  # workspace, text, the passages that answer it
+Texts = dict[str, dict[str, str]]  # scope, path, text
 
 
 def ranks(order: list[int]) -> dict[int, int]:
@@ -98,7 +100,7 @@ def quality(orders: list[list[int]], questions: list[Question]) -> dict[str, flo
     return {name: round(value, 3) for name, value in (*found.items(), ("mrr@10", mrr))}
 
 
-def fill(session: Session, embedder: OnnxEmbedder, name: str, texts: dict[str, dict]) -> None:
+def fill(session: Session, embedder: OnnxEmbedder, name: str, texts: Texts) -> None:
     """Store documents the way the service does. The key of the outer dictionary is the scope."""
     workspace = Workspace(slug=name, name=name)
     session.add(workspace)
@@ -111,12 +113,12 @@ def fill(session: Session, embedder: OnnxEmbedder, name: str, texts: dict[str, d
     session.commit()
 
 
-def repositories() -> dict[str, dict]:
+def repositories() -> Texts:
     names = ("cloud-platform", "simpler-grants-gov")
     return {name: {f.path: f.body for f in folder.read(REPOS / name).files} for name in names}
 
 
-def wikipedia(miracl: Path, asked: list[dict]) -> dict[str, dict]:
+def wikipedia(miracl: Path, asked: list[dict[str, str]]) -> Texts:
     """Twenty judged passages for each question, up to five of them right."""
     corpus = {row["_id"]: row for row in pq.read_table(miracl / "id-corpus.parquet").to_pylist()}
     judged = judgements(miracl)
@@ -136,7 +138,7 @@ def judgements(miracl: Path) -> dict[str, list[tuple[str, int]]]:
     return judged
 
 
-def wiki_questions(miracl: Path) -> list[dict]:
+def wiki_questions(miracl: Path) -> list[dict[str, str]]:
     judged = judgements(miracl)
     rows = pq.read_table(miracl / "id-queries.parquet").to_pylist()
     answered = [row for row in rows if any(score > 0 for _, score in judged[row["_id"]])]
@@ -191,18 +193,16 @@ def main() -> None:
             for name, lang in (("English", "en"), ("Indonesian", "id"))
         }
         for question in wiki:
-            answers = [
-                places.get(doc, set()) for doc, score in judged[question["_id"]] if score > 0
-            ]
+            found = [places.get(doc, set()) for doc, score in judged[question["_id"]] if score > 0]
             groups.setdefault("MIRACL, Indonesian", []).append(
-                (ids["miracl"], question["text"], set().union(*answers))
+                (ids["miracl"], question["text"], set().union(*found))
             )
 
         def ask(workspace: int, question: str, most: int) -> list[search.Hit]:
             vector = embedder.encode([question])[0]
             return list(search.search(session, search.Where(workspace), question, vector, most))
 
-        report: dict = {"passages": sizes, "ranking": {}, "silence": {}, "budget": {}}
+        report: dict[str, Any] = {"passages": sizes, "ranking": {}, "silence": {}, "budget": {}}
         lowest = []
         for name, questions in groups.items():
             started = time.perf_counter()
