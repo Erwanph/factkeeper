@@ -1,15 +1,22 @@
 [project]
 name = "factkeeper"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Agent memory you can audit: every fact keeps its source, its history and who approved it."
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20",
     "fastapi>=0.168",
+    "httpx2>=2.18",
+    "mcp>=2.4",
+    "numpy>=2.5",
+    "onnxruntime>=1.32",
+    "pathspec>=1.1",
+    "pgvector>=0.5",
     "psycopg[binary]>=3.3",
     "pydantic-settings>=2.16",
     "sqlalchemy>=2.1",
     "structlog>=26.1",
+    "tokenizers>=0.23,<1",
     "typer>=0.29",
     "uvicorn>=0.58",
 ]
@@ -28,6 +35,9 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/factkeeper/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/factkeeper"]
@@ -48,9 +58,13 @@ src = ["src", "tests"]
 select = ["E", "F", "I", "B", "UP", "SIM", "S", "PT", "DTZ", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101"] # assert is how pytest works
+"tests/*" = ["S101", "S603", "S607"] # assert is how pytest works, and tests start git and python
 "src/factkeeper/migrations/versions/*" = ["E501"] # generated column lists, long by nature
 
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime.*"] # ships no types
+ignore_missing_imports = true

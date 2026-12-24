@@ -1,0 +1,78 @@
+{
+  "bekko-embedding-v1-a8m": {
+    "download_mb": 164,
+    "ms_per_passage": 14.3,
+    "documents_en": {
+      "hit@1": 0.792,
+      "hit@5": 0.958,
+      "mrr@10": 0.881
+    },
+    "documents_id": {
+      "hit@1": 0.792,
+      "hit@5": 0.917,
+      "mrr@10": 0.845
+    },
+    "miracl_id": {
+      "hit@1": 0.533,
+      "hit@5": 0.817,
+      "mrr@10": 0.663
+    }
+  },
+  "multilingual-e5-small": {
+    "download_mb": 135,
+    "ms_per_passage": 20.5,
+    "documents_en": {
+      "hit@1": 0.792,
+      "hit@5": 0.917,
+      "mrr@10": 0.842
+    },
+    "documents_id": {
+      "hit@1": 0.667,
+      "hit@5": 0.917,
+      "mrr@10": 0.78
+    },
+    "miracl_id": {
+      "hit@1": 0.567,
+      "hit@5": 0.867,
+      "mrr@10": 0.691
+    }
+  },
+  "bekko-embedding-v1-a25m": {
+    "download_mb": 234,
+    "ms_per_passage": 44.7,
+    "documents_en": {
+      "hit@1": 0.75,
+      "hit@5": 0.875,
+      "mrr@10": 0.824
+    },
+    "documents_id": {
+      "hit@1": 0.792,
+      "hit@5": 0.958,
+      "mrr@10": 0.868
+    },
+    "miracl_id": {
+      "hit@1": 0.55,
+      "hit@5": 0.867,
+      "mrr@10": 0.677
+    }
+  },
+  "granite-embedding-97m-multilingual-r2": {
+    "download_mb": 124,
+    "ms_per_passage": 34.6,
+    "documents_en": {
+      "hit@1": 0.708,
+      "hit@5": 0.917,
+      "mrr@10": 0.812
+    },
+    "documents_id": {
+      "hit@1": 0.625,
+      "hit@5": 0.792,
+      "mrr@10": 0.725
+    },
+    "miracl_id": {
+      "hit@1": 0.55,
+      "hit@5": 0.833,
+      "mrr@10": 0.678
+    }
+  }
+}
