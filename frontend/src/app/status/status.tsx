@@ -1,3 +1,4 @@
+import { WithCommands } from "@/components/with-commands";
 import { type Check, getReadiness } from "@/lib/api";
 import { CheckAgain } from "./check-again";
 
@@ -11,7 +12,7 @@ const LABEL: Record<Check["state"], string> = {
 export async function Status() {
   const readiness = await getReadiness();
 
-  if (!readiness.answered) {
+  if (!readiness.ok) {
     return (
       <Verdict title="The API is not answering" explanation={readiness.reason}>
         <Ledger
@@ -28,7 +29,7 @@ export async function Status() {
     );
   }
 
-  const { report, ms } = readiness;
+  const { value: report, ms } = readiness;
   const failed = report.checks.find((check) => check.state === "failed");
   return (
     <Verdict
@@ -116,18 +117,5 @@ function Ledger({ checks }: { checks: Check[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** The API marks commands with backticks. Show them as commands. */
-function WithCommands({ text }: { text: string }) {
-  return text.split("`").map((part, index) =>
-    index % 2 === 1 ? (
-      <code key={index} className="font-mono text-[0.9em] text-ink">
-        {part}
-      </code>
-    ) : (
-      part
-    ),
   );
 }
