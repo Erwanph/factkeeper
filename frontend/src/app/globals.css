@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+
+/* The palette of an auditor's ledger: pale green paper, green rules, and red ink only for
+   what is wrong. Each pair is chosen so text keeps a contrast of at least 4.5 to 1. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f8fbf7, #0f1512);
+  --bar: light-dark(#eaf3e9, #17201b);
+  --rule: light-dark(#b9cfbc, #33453b);
+  --ink: light-dark(#14211a, #e4ede6);
+  --faded: light-dark(#4b5f53, #9db3a5);
+  --stamp: light-dark(#17603f, #86d3a6);
+  --red: light-dark(#a3261c, #ff9c8c);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-bar: var(--bar);
+  --color-rule: var(--rule);
+  --color-ink: var(--ink);
+  --color-faded: var(--faded);
+  --color-stamp: var(--stamp);
+  --color-red: var(--red);
+  --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;
+  /* Mono marks what a machine reported: versions, revisions, commands and, later, fact IDs. */
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--stamp);
+  outline-offset: 2px;
+}
