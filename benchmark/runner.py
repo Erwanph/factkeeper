@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 
 from benchmark import judge
 from benchmark.arms import SYSTEM, Answered, Arms, Job
+from benchmark.chats import SCOPE, Chat
 from benchmark.memory import Memory
 from benchmark.projects import Project
 from benchmark.questions import Question
@@ -38,6 +39,9 @@ CLOSED_BOOK = (
 )
 # After so many failures in a row, the endpoint is the problem and not the question.
 MOST_FAILURES = 3
+# One history of chats holds about 115,000 tokens. It is read in one request, because every history
+# is needed for a single question, and there are 450 of them.
+CHAT_BATCH_TOKENS = 200_000
 
 
 class ClosedBookAnswer(BaseModel):
@@ -124,7 +128,8 @@ class Runner:
                 "closed_book": closed_book,
             },
         )
-        self._grade(plan)  # what was answered on an earlier day
+        known = (*plan.control, *plan.questions)
+        self._grade(plan.name, known)  # what was answered on an earlier day
         for asked, attempt in batches:
             self._ask_without_tools(asked, attempt)
         failed = 0
@@ -145,7 +150,57 @@ class Runner:
             failed = 0
             self._save(ids[name], job, answered)
             self._say(f"{number}/{len(jobs)} {name}: {len(answered.steps)} request(s)")
-        self._grade(plan)
+        self._grade(plan.name, known)
+
+    def run_chats(self, name: str, chats: Sequence[Chat], arms: Sequence[str]) -> None:
+        """Part B. Every history is filled, read for facts and asked before the next one begins."""
+        questions = [chat.question for chat in chats]
+        plan: Row = {
+            "model": self._model.model,
+            "commit": self._commit,
+            "projects": {chats[0].question.project.name: chats[0].question.project.commit},
+            "arms": list(arms),
+            "rounds": 1,
+            "jobs": dict[str, str](),
+            "closed_book": {},
+        }
+        for number, chat in enumerate(chats, 1):
+            memory = chat.memory(self._memory)
+            if {"A3", "A4"} & set(arms):
+                self._read_history(chat, memory)
+            for arm in arms:
+                job, given = Job(arm, chat.question), chat.given(memory, arm)
+                answer_id = given.id_for(self._model.model, job)
+                plan["jobs"][job.name] = answer_id
+                self._results.write(f"run-{name}.json", plan)
+                if answer_id not in self._results.answers:
+                    self._model.run_id = answer_id
+                    self._save(answer_id, job, self._arms.answer(self._model, job, given))
+                    self._say(f"{number}/{len(chats)} {job.name}")
+            if number % judge.AT_ONCE == 0:
+                self._grade(name, questions)
+        self._grade(name, questions)
+
+    def _read_history(self, chat: Chat, memory: Memory) -> None:
+        """The facts of one history. Another prompt or another model starts from nothing."""
+        key = chat.question.key
+        reading_id = _hash(self._model.model, key, extraction.READ_CHATS, extraction.COMPARE)
+        costs = self._results.read("ingestion-chats.json")
+        before = costs.get(key, {})
+        if before.get("id") == reading_id and before["finished"]:
+            return
+        if before.get("id") != reading_id:
+            memory.forget_facts(SCOPE)
+        self._model.run_id = reading_id
+        finished = False
+        try:
+            while memory.read_on(SCOPE, self._model, CHAT_BATCH_TOKENS):
+                pass
+            finished = True
+        finally:
+            spent = cost_of(memory.spent(reading_id))
+            costs[key] = {"id": reading_id, "finished": finished, **memory.graph(SCOPE), **spent}
+            self._results.write("ingestion-chats.json", costs)
 
     def _save(self, answer_id: str, job: Job, answered: Answered) -> None:
         used = sum(answered.steps, Usage())
@@ -202,19 +257,24 @@ class Runner:
         costs = self._results.read("ingestion.json")
         before = costs.get(project.name, {}).get("A3", {})
         if before.get("id") != reading_id:
-            self._memory.forget_facts(project)
+            self._memory.forget_facts(project.name)
         elif before["finished"]:
             return
         self._model.run_id = reading_id
         finished = False
         try:
-            while step := self._memory.read_on(project, self._model):
+            while step := self._memory.read_on(project.name, self._model):
                 done = f"{step.facts} facts, {step.left} passages left"
                 self._say(f"{project.name}: {done if step.passages else 'compared facts'}")
             finished = True
         finally:
             spent = cost_of(self._memory.spent(reading_id))
-            row = {"id": reading_id, "finished": finished, **self._memory.graph(project), **spent}
+            row = {
+                "id": reading_id,
+                "finished": finished,
+                **self._memory.graph(project.name),
+                **spent,
+            }
             costs.setdefault(project.name, {}).update({"A3": row, "A4": row})
             self._results.write("ingestion.json", costs)
 
@@ -247,9 +307,9 @@ class Runner:
             self._save(ids[question.key], Job("closed", question, "en", attempt), answered)
         self._say(f"Asked {len(asked)} questions about {project.name} without tools.")
 
-    def _grade(self, plan: Plan) -> None:
-        known = {question.key: question for question in (*plan.control, *plan.questions)}
-        written = self._results.read(f"run-{plan.name}.json")
+    def _grade(self, name: str, questions: Sequence[Question]) -> None:
+        known = {question.key: question for question in questions}
+        written = self._results.read(f"run-{name}.json")
         ids = dict.fromkeys([*written["jobs"].values(), *written["closed_book"].values()])
         open_ones = [
             (known[row["question"]], row)
@@ -257,7 +317,7 @@ class Runner:
             if (row := self._results.answers.get(answer_id))
             and judge.is_correct(known[row["question"]], row, self._results.grades) is None
         ]
-        self._model.run_id = f"judge {plan.name}"
+        self._model.run_id = f"judge {name}"
         for question, grade in judge.grade(self._model, open_ones):
             self._results.add_grade(question.project, grade)
         if open_ones:

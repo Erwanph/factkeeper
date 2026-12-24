@@ -3,7 +3,8 @@
 import json
 import subprocess
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -14,13 +15,13 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
 
-from benchmark import judge
+from benchmark import chats, judge
 from benchmark import questions as question_files
 from benchmark.arms import Arms, Given, Job
 from benchmark.memory import WORKSPACE, Memory
 from benchmark.projects import PROJECTS, Files, Project
 from benchmark.questions import DEVELOPMENT, KINDS, Question
-from benchmark.report import markdown, report
+from benchmark.report import chat_markdown, chat_report, markdown, report
 from benchmark.results import Results
 from benchmark.runner import Plan, Runner
 from factkeeper.config import Settings
@@ -119,10 +120,19 @@ class Endpoint:
             return {"content": json.dumps({"grades": grades})}
         if shown.startswith("<document"):
             return {"content": "The oven runs at 230 degrees.\n" + "more\n" * 3000}
-        if "The project is called shop." in shown:
-            line = next(line for line in shown.splitlines() if "Postgres" in line).split()[0]
+        if "still" in body["messages"][0]["content"]:  # the two prompts that read facts
+            lines = [
+                line.split()[0]
+                for line in shown.splitlines()
+                if "Postgres." in line or "Postgres because" in line
+            ]
+            fact = (
+                "shop | system | uses the database"
+                if "shop" in shown
+                else "user | person | uses the database"
+            )
             return {
-                "content": f"{line} | shop | system | uses the database | Postgres | tool | - | -"
+                "content": f"{lines[0]} | {fact} | Postgres | tool | - | -" if lines else "NONE"
             }
         if "tools" in body and body["messages"][-1]["role"] == "user":
             function = {"name": "search", "arguments": '{"pattern": "postgres|oven"}'}
@@ -146,8 +156,8 @@ class Bench:
             Question("sh-where-1", shop, "where", "How hot is it?", "Panasnya?", "230", ()),
             Question("sh-absent-1", shop, "absent", "Which port?", "Port apa?", None, ()),
         ]
-        self._memory = Memory(engine, TopicEmbedder())
-        self._memory.fill(shop)
+        self.memory = Memory(engine, TopicEmbedder())
+        self.memory.fill(shop)
         self._model = OpenRouter(
             settings.model_copy(update={"openrouter_api_key": SecretStr("sk-test")}),
             engine,
@@ -165,10 +175,20 @@ class Bench:
         def notes_of(project: Project) -> str:
             return (results.folder_for(project) / f"notes/{project.name}.md").read_text("utf-8")
 
-        arms_ = Arms(self._memory, notes_of)
-        runner = Runner(self._model, arms_, self._memory, results, "v1", self.said.append)
+        arms_ = Arms(self.memory, notes_of)
+        runner = Runner(self._model, arms_, self.memory, results, "v1", self.said.append)
         runner.run(Plan("dev", self.questions, arms, rounds, control=self.questions))
         return self.results()
+
+    def run_chats(self, asked: Sequence[chats.Chat], *arms: str) -> Results:
+        results = self.results()
+        arms_ = Arms(self.memory, lambda _: "")
+        runner = Runner(self._model, arms_, self.memory, results, "v1", self.said.append)
+        runner.run_chats("chats-dev", asked, arms)
+        return self.results()
+
+
+CHATS = ("lme-a1-x", "lme-b2")
 
 
 @pytest.fixture
@@ -178,7 +198,7 @@ def bench(shop: Project, tmp_path: Path, database: Settings, engine: Engine) -> 
         session.execute(delete(ModelCall))
         # A document cannot go while a fact quotes it, so the facts go first.
         session.execute(delete(Fact))
-        session.execute(delete(Workspace).where(Workspace.slug == WORKSPACE))
+        session.execute(delete(Workspace).where(Workspace.slug.in_([WORKSPACE, *CHATS])))
 
 
 def test_a_run_from_the_questions_to_the_tables(bench: Bench, engine: Engine) -> None:
@@ -322,3 +342,84 @@ def test_agreement_takes_out_what_chance_gives() -> None:
     same, kappa = judge.agreement(person, model)
     assert (same, round(kappa, 3)) == (0.8, 0.6)
     assert judge.agreement([True, True], [True, True]) == (1.0, 1.0)
+
+
+HISTORY = {
+    "question_id": "a1_x",
+    "question_type": "knowledge-update",
+    "question": "Which database do I use now?",
+    "question_date": "2023/05/30 (Tue) 23:40",
+    "answer": "Postgres",
+    "haystack_dates": ["2023/05/21 (Sun) 08:00", "2023/05/20 (Sat) 02:21"],
+    "haystack_sessions": [
+        [
+            {"role": "user", "content": "I moved to Postgres.", "has_answer": True},
+            {"role": "assistant", "content": "Good choice."},
+        ],
+        [
+            {"role": "user", "content": "How hot is an oven?", "has_answer": False},
+            {"role": "assistant", "content": " "},
+        ],
+    ],
+}
+
+
+def test_a_history_becomes_dated_documents_that_know_where_the_answer_is() -> None:
+    chat = chats._chat(HISTORY)
+    first, second = chat.documents
+    assert (first.path, first.written_on) == ("chat-01.md", date(2023, 5, 20))
+    assert first.body == "## User\n\nHow hot is an oven?\n\n"  # an empty turn says nothing
+    ((path, start, end),) = chat.said
+    assert (path, second.body[start:end]) == ("chat-02.md", "I moved to Postgres.")
+    unanswerable = chats._chat(HISTORY | {"question_id": "a1_x_abs"})
+    assert (unanswerable.question.answer, unanswerable.said) == (None, ())
+
+
+def test_every_part_of_the_chats_keeps_the_share_of_each_type() -> None:
+    rows = [
+        {"question_type": kind, "n": n}
+        for kind, many in (("a", 300), ("b", 100))
+        for n in range(many)
+    ]
+    ordered = chats._in_order(rows)
+    for size in (40, 100, 200):
+        assert Counter(row["question_type"] for row in ordered[:size])["b"] == size / 4
+    assert ordered == chats._in_order(rows)
+    assert [row["n"] for row in ordered if row["question_type"] == "a"] != list(range(300))
+
+
+def test_a_history_is_read_and_asked_in_a_memory_of_its_own(bench: Bench) -> None:
+    other = HISTORY | {
+        "question_id": "b2",
+        "haystack_sessions": [HISTORY["haystack_sessions"][1]] * 2,
+    }
+    asked = [chats._chat(HISTORY), chats._chat(other)]
+    results = bench.run_chats(asked, "A2", "A3")
+    jobs = results.read("run-chats-dev.json")["jobs"]
+    given = {name: results.answers[one]["answer"] for name, one in jobs.items()}
+    assert given == {
+        "A2 a1_x en 1": "Postgres",
+        "A3 a1_x en 1": "Postgres",
+        "A2 b2 en 1": "UNKNOWN",
+        "A3 b2 en 1": "UNKNOWN",
+    }
+    costs = results.read("ingestion-chats.json")
+    assert [(costs[key]["finished"], costs[key]["facts"]) for key in ("a1_x", "b2")] == [
+        (True, 1),
+        (True, 0),
+    ]
+    shown = [body["messages"] for body in bench.endpoint.bodies]
+    assert any("Today is 2023/05/30" in messages[0]["content"] for messages in shown)
+    requests = len(bench.endpoint.bodies)
+    found = chat_report(
+        bench.run_chats(asked, "A2", "A3"), "chats-dev", [one.question for one in asked]
+    )
+    assert len(bench.endpoint.bodies) == requests
+    assert [arm["by_kind"]["knowledge-update"] for arm in found["arms"]] == [0.5, 0.5]
+    assert found["differences"][0]["points"]["value"] == 0.0
+    assert "| Graph (A3) | 50%" in chat_markdown(found)
+
+
+def test_the_search_check_counts_the_turns_that_hold_the_answer(bench: Bench) -> None:
+    (found,) = chats.search(bench.memory, [chats._chat(HISTORY)], 800, "A2")
+    assert (found.turns, found.documents, found.needed_documents) == (1, 1, 1)

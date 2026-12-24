@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 
+from benchmark.chats import KINDS as CHAT_KINDS
 from benchmark.judge import agreement, is_correct
 from benchmark.projects import Project
 from benchmark.questions import KINDS, SEED, Question
@@ -110,6 +111,47 @@ def report(results: Results, run: str, questions: Iterable[Question]) -> dict[st
         ],
         "languages": _languages(results, plan, known),
         "without_tools": _without_tools(results, plan, known),
+        "judge": _judge(results, plan, known),
+    }
+
+
+def chat_report(results: Results, run: str, questions: Iterable[Question]) -> dict[str, Any]:
+    """Part B decides about accuracy, so its table holds no cost of a correct answer."""
+    plan = results.read(f"run-{run}.json")
+    known = {question.key: question for question in questions}
+    outcomes, left_out = _outcomes(results, plan, known, plan["arms"], "en")
+    asked = list(outcomes[plan["arms"][0]])
+    costs = results.read("ingestion-chats.json")
+    read = [float(costs[q.key]["list_price_usd"]) for q in asked if q.key in costs]
+    arms = {code: Arm(code, of, {}) for code, of in outcomes.items()}
+    sets = _sets(asked) if asked else np.empty((0, 0), int)
+    pairs = [("A4", "A2"), ("A3", "A2")]
+    return {
+        "run": run,
+        "model": plan["model"],
+        "commit": plan["commit"],
+        "rounds": plan["rounds"],
+        "questions": len(asked),
+        "left_out": left_out,
+        "cents_to_read_one_history": round(100 * mean(read), 2) if read else None,
+        "kinds": {kind: sum(question.kind == kind for question in asked) for kind in CHAT_KINDS},
+        "arms": [
+            {
+                "arm": arm.code,
+                "name": arm.name,
+                "correct": _estimate(arm.of("correct", sets), 4),
+                "unknown": round(float(arm.of("unknown", sets)[0]), 4),
+                "tokens_per_question": round(float(arm.of("tokens", sets)[0])),
+                "by_kind": {kind: arm.mean("correct", _is(kind)) for kind in CHAT_KINDS},
+            }
+            for arm in arms.values()
+            if asked
+        ],
+        "differences": [
+            {"arm": one, "other": other, "points": _points(arms[one], arms[other], sets)}
+            for one, other in pairs
+            if asked and one in arms and other in arms
+        ],
         "judge": _judge(results, plan, known),
     }
 
@@ -255,9 +297,13 @@ def _difference(arm: Arm, other: Arm, sets: np.ndarray) -> Row:
     return {
         "arm": arm.code,
         "other": other.code,
-        "points": _estimate(100 * (arm.of("correct", sets) - other.of("correct", sets)), 1),
+        "points": _points(arm, other, sets),
         "cost_ratio": _estimate(ratio),
     }
+
+
+def _points(arm: Arm, other: Arm, sets: np.ndarray) -> dict[str, float | None]:
+    return _estimate(100 * (arm.of("correct", sets) - other.of("correct", sets)), 1)
 
 
 def _languages(results: Results, plan: Row, known: dict[str, Question]) -> list[Row]:
@@ -347,6 +393,53 @@ def markdown(found: dict[str, Any]) -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def chat_markdown(found: dict[str, Any]) -> str:
+    judge = found["judge"]
+    lines = [
+        f"# Run {found['run']}",
+        "",
+        "`python -m benchmark report --part B` writes this file from the answers next to it.",
+        "",
+        f"{found['questions']} questions of LongMemEval-S, asked of `{found['model']}` with"
+        f" Factkeeper at `{found['commit']}`. {len(found['left_out'])} more are not complete yet"
+        " and left out for every arm. Brackets hold 95% intervals.",
+        "",
+    ]
+    head = ["Arm", "Correct", "Said it does not know", "Tokens"]
+    lines += _table(
+        [*head, *(f"{kind} ({count})" for kind, count in found["kinds"].items())],
+        [
+            [
+                f"{arm['name']} ({arm['arm']})",
+                _range(arm["correct"], _percent),
+                _percent(arm["unknown"]),
+                f"{arm['tokens_per_question']:,}",
+                *(_percent(arm["by_kind"][kind]) for kind in found["kinds"]),
+            ]
+            for arm in found["arms"]
+        ],
+    )
+    lines += ["", "## Differences", ""]
+    lines += _table(
+        ["Compared", "Correct, in points"],
+        [
+            [
+                f"{one['arm']} against {one['other']}",
+                _range(one["points"], lambda value: f"{value:+.1f}"),
+            ]
+            for one in found["differences"]
+        ],
+    )
+    if found["cents_to_read_one_history"] is not None:
+        cents = found["cents_to_read_one_history"]
+        lines += ["", f"Reading the facts of one history costs {cents:.2f} cents at list price."]
+    person = f"A person graded {judge['checked_by_a_person']} answers without seeing the arm."
+    if judge["checked_by_a_person"]:
+        same = _percent(judge["agreement"])
+        person += f" The model agreed on {same}, kappa {judge['kappa']:.2f}."
+    return "\n".join([*lines, "", person, ""])
 
 
 def _cost_tables(found: dict[str, Any]) -> list[str]:

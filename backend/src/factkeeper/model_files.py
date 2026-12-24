@@ -27,20 +27,26 @@ def missing(folder: Path) -> list[str]:
 
 
 def download(folder: Path) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
     for name in missing(folder):
         remote, expected = FILES[name]
-        partial = folder / f"{name}.part"
-        digest = hashlib.sha256()
         url = f"https://huggingface.co/{NAME}/resolve/{REVISION}/{remote}"
-        with urllib.request.urlopen(url, timeout=60) as response, partial.open("wb") as file:
-            while block := response.read(1 << 20):
-                digest.update(block)
-                file.write(block)
-        if digest.hexdigest() != expected:
-            partial.unlink()
-            raise SystemExit(f"{url} does not have the expected checksum.")
-        partial.replace(folder / name)
+        fetch(url, expected, folder / name)
+
+
+def fetch(url: str, expected: str, target: Path) -> None:
+    """Download one file. It only appears under its name when the checksum is right."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(f"{target.name}.part")
+    digest = hashlib.sha256()
+    answer = urllib.request.urlopen(url, timeout=60)  # noqa: S310 (every caller names an https URL)
+    with answer as response, partial.open("wb") as file:
+        while block := response.read(1 << 20):
+            digest.update(block)
+            file.write(block)
+    if digest.hexdigest() != expected:
+        partial.unlink()
+        raise SystemExit(f"{url} does not have the expected checksum.")
+    partial.replace(target)
 
 
 if __name__ == "__main__":

@@ -4,19 +4,19 @@ import random
 import sys
 from collections import Counter
 from collections.abc import Sequence
-from typing import Annotated, get_args
+from typing import Annotated, Literal, get_args
 
 import typer
 
-from benchmark import judge
+from benchmark import chats, judge
 from benchmark import questions as question_files
 from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, Arms
 from benchmark.memory import Memory, database
 from benchmark.projects import PROJECTS, ROOT, GitFailed, Project, fetch, git
 from benchmark.questions import KINDS, Language, Question, Split, holds, missing_evidence
-from benchmark.report import markdown
+from benchmark.report import chat_markdown, chat_report, markdown
 from benchmark.report import report as tables
-from benchmark.results import Results
+from benchmark.results import Results, Row
 from benchmark.runner import Plan, Runner
 from factkeeper import logs
 from factkeeper.config import Settings
@@ -26,10 +26,16 @@ from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
 
 Which = Annotated[Split, typer.Option(help="dev for tuning, test only once a version is frozen")]
+Part = Annotated[Literal["A", "B"], typer.Option(help="A: real projects. B: LongMemEval-S")]
+Most = Annotated[int, typer.Option(min=1, help="Part B only: how many questions, from the start")]
 
 
 def _questions(split: Split) -> list[Question]:
     return [question for question in question_files.load() if question.split == split]
+
+
+def _run_name(part: str, split: Split) -> str:
+    return split if part == "A" else f"chats-{split}"
 
 
 def _projects(questions: Sequence[Question]) -> list[Project]:
@@ -72,11 +78,15 @@ def check() -> None:
 
 
 @app.command()
-def search(split: Which = "dev", budget: int = BUDGET, arm: str = "A2") -> None:
+def search(
+    split: Which = "dev", part: Part = "A", budget: int = BUDGET, arm: str = "A2", most: Most = 450
+) -> None:
     """Does the memory return the passage that holds the answer? Asks no language model.
 
     A fact counts when the lines it was read from hold the answer.
     """
+    if part == "B":
+        return _search_chats(split, budget, arm, most)
     questions = [question for question in _questions(split) if question.answer]
     results = Results()
     memory = _memory(_projects(questions), results)
@@ -84,7 +94,7 @@ def search(split: Which = "dev", budget: int = BUDGET, arm: str = "A2") -> None:
     for language in get_args(Language):
         for question in questions:
             asked = question.asked(language)
-            answer = memory.recall(question.project, asked, budget, LOOKS_INTO[arm])
+            answer = memory.recall(question.project.name, asked, budget, LOOKS_INTO[arm])
             quotes = [quote.text for i in answer.items if i.fact for quote in i.fact.quotes]
             hits = [
                 any(holds(text, one) for text in (answer.text, *quotes))
@@ -106,18 +116,59 @@ def search(split: Which = "dev", budget: int = BUDGET, arm: str = "A2") -> None:
                 print(f"{language} {group}: {count} questions, {some} with some, {every} with all")
 
 
+def _search_chats(split: Split, budget: int, arm: str, most: int) -> None:
+    """The dataset marks the turns of the chats that an answer needs."""
+    settings, results = Settings(), Results()
+    memory = Memory(database(settings), OnnxEmbedder(settings.model_dir))
+    asked = [chat for chat in chats.load(split)[:most] if chat.question.answer]
+    rows: list[Row] = []
+    for number, found in enumerate(chats.search(memory, asked, budget, arm), 1):
+        rows.append(
+            {
+                "kind": found.chat.question.kind,
+                "some": found.turns > 0,
+                "all": found.turns == len(found.chat.said),
+                "tokens": found.tokens,
+            }
+        )
+        if not number % 10:
+            print(f"{number} of {len(asked)}", file=sys.stderr)
+    table = {
+        kind: {
+            "questions": len(some),
+            **{name: sum(row[name] for row in some) for name in ("some", "all")},
+            "tokens": round(sum(row["tokens"] for row in some) / len(some)),
+        }
+        for kind in (*chats.KINDS, "all")
+        if (some := [row for row in rows if kind in (row["kind"], "all")])
+    }
+    file = f"search-chats-{split}.json"
+    results.write(file, results.read(file) | {f"{arm} {budget}": table})
+    for kind, one in table.items():
+        print(
+            f"{kind}: {one['questions']} questions, {one['some']} with some, {one['all']} with all"
+        )
+
+
 @app.command()
 def run(
     split: Which = "dev",
-    arms: Annotated[str, typer.Option(help="Separated by commas")] = ",".join(ARMS),
-    rounds: Annotated[int, typer.Option(min=1, max=3)] = 1,
+    part: Part = "A",
+    arms: Annotated[str | None, typer.Option(help="Separated by commas. All if left out")] = None,
+    rounds: Annotated[int, typer.Option(min=1, max=3, help="Part A only")] = 1,
+    most: Most = 100,
 ) -> None:
     """Ask the model everything that is missing. Repeat it every day until nothing is left."""
     logs.configure("WARNING", as_json=False)
-    chosen = arms.split(",")
-    if unknown := set(chosen) - set(ARMS):
-        raise SystemExit(f"There is no arm {', '.join(sorted(unknown))}. Known: {', '.join(ARMS)}.")
+    known = ARMS if part == "A" else tuple(LOOKS_INTO)
+    chosen = arms.split(",") if arms else list(known)
+    if unknown := set(chosen) - set(known):
+        raise SystemExit(
+            f"Part {part} has no arm {', '.join(sorted(unknown))}. It has {', '.join(known)}."
+        )
     commit = _version(split)
+    if part == "B":
+        return _run_chats(split, chosen, most, commit)
     questions, results = _questions(split), Results()
     memory = _memory(_projects(questions), results)
     in_indonesian = [arm for arm in chosen if arm in ("A2", "A4")]
@@ -135,30 +186,49 @@ def run(
         print(f"{error} Run the same command again after that.")
     except ModelFailed as error:
         raise SystemExit(str(error)) from None
-    report(split)
+    report(split, "A")
+
+
+def _run_chats(split: Split, arms: Sequence[str], most: int, commit: str) -> None:
+    settings, results = Settings(), Results()
+    memory = Memory(database(settings), OnnxEmbedder(settings.model_dir))
+    try:
+        model = OpenRouter(settings, memory.engine, "benchmark chats")
+        print(f"{model.left_today()} free requests left today.")
+        runner = Runner(model, Arms(memory, lambda _: ""), memory, results, commit)
+        runner.run_chats(_run_name("B", split), chats.load(split)[:most], arms)
+    except QuotaUsedUp as error:
+        print(f"{error} Run the same command again after that.")
+    except ModelFailed as error:
+        raise SystemExit(str(error)) from None
+    report(split, "B")
+
+
+def _all_questions(part: str, split: Split) -> list[Question]:
+    return question_files.load() if part == "A" else [chat.question for chat in chats.load(split)]
 
 
 @app.command()
-def report(split: Which = "dev") -> None:
+def report(split: Which = "dev", part: Part = "A") -> None:
     """Write the tables from the stored answers. Asks nobody anything."""
-    results = Results()
-    if not results.read(f"run-{split}.json"):
-        raise SystemExit(
-            f"Nothing was asked yet. Start with: python -m benchmark run --split {split}"
-        )
-    found = tables(results, split, question_files.load())
-    results.write(f"report-{split}.json", found)
-    file = results.folder_for(PROJECTS[0]) / f"report-{split}.md"
-    file.write_text(markdown(found), "utf-8", newline="\n")
-    print(markdown(found))
+    results, name = Results(), _run_name(part, split)
+    if not results.read(f"run-{name}.json"):
+        raise SystemExit("Nothing was asked yet. Start with: python -m benchmark run")
+    questions = _all_questions(part, split)
+    found = (tables if part == "A" else chat_report)(results, name, questions)
+    text = (markdown if part == "A" else chat_markdown)(found)
+    results.write(f"report-{name}.json", found)
+    file = results.folder_for(PROJECTS[0]) / f"report-{name}.md"
+    file.write_text(text, "utf-8", newline="\n")
+    print(text)
 
 
 @app.command()
-def grade(split: Which = "dev", count: int = 20) -> None:
+def grade(split: Which = "dev", part: Part = "A", count: int = 20) -> None:
     """Grade answers yourself. You see neither the arm nor what the model thought of them."""
     results = Results()
-    known = {question.key: question for question in question_files.load()}
-    ids = dict.fromkeys(results.read(f"run-{split}.json").get("jobs", {}).values())
+    known = {question.key: question for question in _all_questions(part, split)}
+    ids = dict.fromkeys(results.read(f"run-{_run_name(part, split)}.json").get("jobs", {}).values())
     waiting = [
         row
         for answer_id in ids

@@ -96,7 +96,7 @@ class Arms:
             shown = f"Notes about the project:\n\n{self._notes_of(project)}"
         else:
             using = LOOKS_INTO[job.arm]
-            recalled = self._memory.recall(project, question, BUDGET, using).text
+            recalled = self._memory.recall(project.name, question, BUDGET, using).text
             shown = f"From the project's memory:\n\n{recalled}"
         return Given([system, {"role": "user", "content": f"{shown}\n\nQuestion: {question}"}])
 

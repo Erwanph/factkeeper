@@ -1,9 +1,9 @@
 """The memory that the arms ask, in a database of its own that is filled as the service does it."""
 
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 from pydantic import SecretStr
@@ -16,7 +16,7 @@ from factkeeper.client import folder
 from factkeeper.config import Settings
 from factkeeper.db import migrate
 from factkeeper.db.engine import make_engine
-from factkeeper.db.models import Member, ModelCall, Workspace
+from factkeeper.db.models import Member, ModelCall, Passkey, Signature, Workspace
 from factkeeper.embedding import Embedder
 from factkeeper.errors import Refused
 from factkeeper.llm import OpenRouter, Usage
@@ -29,7 +29,7 @@ WORKSPACE = "benchmark"
 
 @dataclass(frozen=True)
 class Filled:
-    """What it took to store one project in the memory. No language model is involved."""
+    """What it took to store one scope in the memory. No language model is involved."""
 
     documents: int
     passages: int
@@ -39,23 +39,19 @@ class Filled:
 
 
 class Memory:
-    def __init__(self, engine: Engine, embedder: Embedder) -> None:
+    def __init__(self, engine: Engine, embedder: Embedder, slug: str = WORKSPACE) -> None:
         self.engine = engine
         self.embedder = embedder
         with Session(self.engine) as session, session.begin():
-            workspace = session.scalar(select(Workspace).where(Workspace.slug == WORKSPACE))
+            workspace = session.scalar(select(Workspace).where(Workspace.slug == slug))
             if workspace is None:
-                workspace = Workspace(slug=WORKSPACE, name="Benchmark")
+                workspace = Workspace(slug=slug, name="Benchmark")
                 session.add(workspace)
                 session.flush()
-            owner = session.scalar(select(Member).where(Member.workspace_id == workspace.id))
-            if owner is None:
-                owner = Member(
-                    workspace_id=workspace.id, subject="b", display_name="B", role="owner"
-                )
-                session.add(owner)
-                session.flush()
-            self._owner = owner.id
+            signature = session.scalar(
+                select(Signature.id).where(Signature.workspace_id == workspace.id).limit(1)
+            )
+            self._signature = signature or _nobody_signs(session, workspace.id)
             self.caller = Caller(workspace.id, frozenset({"recall", "sync"}), "cli", "benchmark")
 
     @contextmanager
@@ -64,50 +60,54 @@ class Memory:
             yield session
 
     def fill(self, project: Project) -> Filled | None:
-        """Read the project, one document after the other so that every run gives the same IDs.
-
-        Returns None when everything was there already.
-        """
-        started = time.perf_counter()
+        """Read the folder of a project. Returns None when everything was there already."""
         found = folder.read(project.folder)
-        files = {file.path: file for file in found.files}
+        filled = self.store(project.name, project.folder.as_uri(), "folder", found.files)
+        return filled and replace(filled, refused=found.refused | filled.refused)
+
+    def store(self, scope: str, uri: str, kind: str, files: Sequence[folder.File]) -> Filled | None:
+        """Store what is new, one document after the other so that every run gives the same IDs."""
+        started = time.perf_counter()
+        by_path = {file.path: file for file in files}
+        workspace = self.caller.workspace_id
         with self._transaction() as session:
-            listed = [sync.Listed(file.path, file.sha256) for file in found.files]
-            workspace, uri = self.caller.workspace_id, project.folder.as_uri()
-            plan = sync.plan(session, workspace, project.name, uri, "folder", listed)
-            # The projects count as the owner's own, so the facts in them need no review.
-            facts.vouch(session, sync.find_source(session, workspace, project.name), self._owner)
-        passages, refused = 0, dict(found.refused)
+            listed = [sync.Listed(file.path, file.sha256) for file in files]
+            plan = sync.plan(session, workspace, scope, uri, kind, listed)
+            # The texts count as the owner's own, so the facts in them need no review.
+            facts.vouch(session, sync.find_source(session, workspace, scope), self._signature)
+        passages, refused = 0, dict[str, str]()
         for path in plan.wanted:
-            file = files[path]
+            file = by_path[path]
             try:
                 with self._transaction() as session:
                     stored = sync.store(
-                        session, self.embedder, workspace, project.name, path, file.body,
-                        file.written_on,
-                    )  # fmt: skip
+                        session, self.embedder, workspace, scope, path, file.body, file.written_on
+                    )
                 passages += stored.passages
             except Refused as error:
                 refused[path] = str(error)
-        documents = len(plan.wanted) - len(refused.keys() & set(plan.wanted))
+        documents = len(plan.wanted) - len(refused)
         if not documents:
             return None
         seconds = round(time.perf_counter() - started, 1)
         now = datetime.now(UTC).isoformat(timespec="seconds")
         return Filled(documents, passages, seconds, refused, now)
 
-    def read_on(self, project: Project, model: OpenRouter) -> extraction.Step | None:
-        """Let the model read the next part of a project for facts. None when all of it is done."""
+    def read_on(
+        self, scope: str, model: OpenRouter, batch_tokens: int = extraction.BATCH_TOKENS
+    ) -> extraction.Step | None:
+        """Let the model read the next part of a scope for facts. None when all of it is done."""
+        workspace = self.caller.workspace_id
         with self._transaction() as session:
-            source = sync.find_source(session, self.caller.workspace_id, project.name).id
-        reader = extraction.Extractor(self.engine, self.embedder, model, self.caller.workspace_id)
+            source = sync.find_source(session, workspace, scope).id
+        reader = extraction.Extractor(self.engine, self.embedder, model, workspace, batch_tokens)
         step = reader.step(source)
         return step if step.passages or step.compared else None
 
-    def forget_facts(self, project: Project) -> None:
+    def forget_facts(self, scope: str) -> None:
         """Another prompt or model has to read everything again."""
         with self._transaction() as session:
-            source = sync.find_source(session, self.caller.workspace_id, project.name)
+            source = sync.find_source(session, self.caller.workspace_id, scope)
             mine = {"workspace": source.workspace_id, "source": source.id}
             session.execute(
                 text("DELETE FROM facts WHERE (workspace_id, source_id) = (:workspace, :source)"),
@@ -130,10 +130,10 @@ class Memory:
                 mine,
             )
 
-    def graph(self, project: Project) -> dict[str, int]:
-        """How many facts the project has, and how many things they are about."""
+    def graph(self, scope: str) -> dict[str, int]:
+        """How many facts the scope has, and how many things they are about."""
         with self._transaction() as session:
-            source = sync.find_source(session, self.caller.workspace_id, project.name)
+            source = sync.find_source(session, self.caller.workspace_id, scope)
             row = session.execute(
                 text(
                     "SELECT count(DISTINCT f.id) AS facts, count(DISTINCT entity) AS things"
@@ -162,12 +162,10 @@ class Memory:
             Usage(),
         )
 
-    def recall(
-        self, project: Project, question: str, budget: int, using: recall.Using
-    ) -> recall.Answer:
+    def recall(self, scope: str, question: str, budget: int, using: recall.Using) -> recall.Answer:
         with self._transaction() as session:
             return recall.recall(
-                session, self.embedder, self.caller, question, budget, project.name, using=using
+                session, self.embedder, self.caller, question, budget, scope, using=using
             )
 
 
@@ -184,3 +182,23 @@ def database(settings: Settings) -> Engine:
     engine = make_engine(settings.model_copy(update={"database_url": SecretStr(url)}))
     migrate.upgrade(engine)
     return engine
+
+
+def _nobody_signs(session: Session, workspace: int) -> int:
+    """There is no person at a benchmark. `factkeeper verify` would say so about this row."""
+    owner = Member(workspace_id=workspace, subject="b", display_name="Benchmark", role="owner")
+    session.add(owner)
+    session.flush()
+    key = Passkey(
+        workspace_id=workspace, member_id=owner.id, name="none",
+        credential_id=f"benchmark-{workspace}".encode(), public_key=b"", sign_count=0,
+    )  # fmt: skip
+    session.add(key)
+    session.flush()
+    signature = Signature(
+        workspace_id=workspace, member_id=owner.id, passkey_id=key.id, document="{}",
+        client_data=b"", authenticator_data=b"", signature=b"",
+    )  # fmt: skip
+    session.add(signature)
+    session.flush()
+    return signature.id
