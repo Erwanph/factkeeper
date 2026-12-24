@@ -26,7 +26,6 @@ factkeeper = "factkeeper.cli:app"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18",
     "mypy>=2.5",
     "pytest>=9.2",
     "ruff>=0.17",

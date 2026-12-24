@@ -35,5 +35,8 @@ class Settings(BaseSettings):
     # only this machine can reach. A public one allows "recall" or nothing.
     open_scopes: str = "recall,propose,sync"
     open_workspace: str = "default"
+    # Reading facts out of documents needs a model. Everything else works without one.
+    openrouter_api_key: SecretStr | None = None
+    model: str = "z-ai/glm-5.3:free"
     # A web page can make a browser send requests to this machine, but it cannot choose these names.
     allowed_hosts: str = "localhost,127.0.0.1,api"
