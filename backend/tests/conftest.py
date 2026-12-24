@@ -4,18 +4,25 @@ The server is the one FACTKEEPER_DATABASE_URL points to: `docker compose up -d d
 laptop, a service container in CI. The database named in that URL is never touched.
 """
 
-from collections.abc import Callable, Iterator
+import re
+import threading
+import time
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from uuid import uuid4
 
+import numpy as np
 import pytest
+import uvicorn
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
+from factkeeper.api.app import create_app
 from factkeeper.config import Settings
 from factkeeper.db import migrate
 from factkeeper.db.engine import make_engine
+from factkeeper.db.models import EMBEDDING_WIDTH
 
 
 @contextmanager
@@ -67,11 +74,63 @@ def session(engine: Engine) -> Iterator[Session]:
         transaction.rollback()
 
 
+class TopicEmbedder:
+    """Stands in for the model. Two texts mean the same when they are about the same topic."""
+
+    TOPICS = (
+        {"database", "postgres", "basis", "sql"},
+        {"bread", "oven", "roti"},
+        {"login", "password", "masuk"},
+        {"deploy", "release", "rilis"},
+    )
+
+    def count(self, text: str) -> int:
+        return len(re.findall(r"\w+|[^\w\s]", text))
+
+    def encode(self, texts: Sequence[str]) -> list[np.ndarray]:
+        vectors = []
+        for one in texts:
+            words = set(re.findall(r"\w+", one.lower()))
+            vector = np.zeros(EMBEDDING_WIDTH, np.float32)
+            for position, topic in enumerate(self.TOPICS):
+                vector[position] = len(words & topic)
+            if not vector.any():
+                vector[-1] = 1
+            vectors.append(vector / np.linalg.norm(vector))
+        return vectors
+
+
 @pytest.fixture
-def cli_database(monkeypatch: pytest.MonkeyPatch) -> Callable[[Settings], None]:
-    """Point the command line at a test database."""
+def embedder() -> TopicEmbedder:
+    return TopicEmbedder()
 
-    def use(settings: Settings) -> None:
-        monkeypatch.setenv("FACTKEEPER_DATABASE_URL", settings.database_url.get_secret_value())
 
-    return use
+@pytest.fixture(scope="module")
+def service() -> Iterator[Settings]:
+    """A running service with an empty memory. The settings are the ones its clients need."""
+    with temporary_database() as settings:
+        engine = make_engine(settings)
+        migrate.upgrade(engine)
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO workspaces (slug, name) VALUES ('default', 'x')"))
+        engine.dispose()
+        config = uvicorn.Config(create_app(settings, TopicEmbedder()), port=0, log_config=None)
+        server = uvicorn.Server(config)
+        thread = threading.Thread(target=server.run)
+        thread.start()
+        while not server.started:
+            time.sleep(0.01)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        try:
+            yield settings.model_copy(update={"url": f"http://127.0.0.1:{port}"})
+        finally:
+            server.should_exit = True
+            thread.join()
+
+
+@pytest.fixture
+def use_service(service: Settings, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    """Point the command line at the running service."""
+    monkeypatch.setenv("FACTKEEPER_URL", service.url)
+    monkeypatch.setenv("FACTKEEPER_DATABASE_URL", service.database_url.get_secret_value())
+    return service

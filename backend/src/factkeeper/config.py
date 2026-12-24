@@ -1,5 +1,6 @@
 """Settings, read from FACTKEEPER_* environment variables."""
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
@@ -19,8 +20,20 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="FACTKEEPER_")
 
+    # Where the command line and `factkeeper mcp` find the service, and what they sign in with.
+    url: str = "http://127.0.0.1:8100"
+    token: SecretStr | None = None
+
+    # The rest is for the service itself.
     database_url: SecretStr = SecretStr(LOCAL_DATABASE_URL)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # The container listens on every interface. Outside one, only this machine can connect.
     host: str = "127.0.0.1"
     port: int = 8100
+    model_dir: Path = Path.home() / ".cache" / "factkeeper" / "model"
+    # What a request without a token may do, separated by commas. The default suits a service that
+    # only this machine can reach. A public one allows "recall" or nothing.
+    open_scopes: str = "recall,propose,sync"
+    open_workspace: str = "default"
+    # A web page can make a browser send requests to this machine, but it cannot choose these names.
+    allowed_hosts: str = "localhost,127.0.0.1,api"

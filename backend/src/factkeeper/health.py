@@ -1,8 +1,9 @@
 """Can Factkeeper work right now? Shared by `factkeeper doctor` and GET /health/ready."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
+import httpx2 as httpx
 import structlog
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import OperationalError
@@ -13,6 +14,7 @@ from factkeeper.db import migrate
 log = structlog.get_logger(__name__)
 
 CHECKS = ("database", "vector", "schema")
+START_SERVICE = "Start it with `docker compose up -d --wait`, or correct FACTKEEPER_URL."
 START_DATABASE = "Start it with `docker compose up -d db`, or correct FACTKEEPER_DATABASE_URL."
 
 
@@ -46,6 +48,24 @@ def no_answer(seconds: float) -> Report:
     detail = f"no answer within {seconds:g} seconds"
     log.warning("the database does not answer", waited_s=seconds)
     return _report([Check("database", "failed", detail, START_DATABASE)])
+
+
+def ask_service(url: str) -> Report | None:
+    """The report of a running service, or nothing when none answers."""
+    try:
+        answer = httpx.get(f"{url}/health/ready", timeout=10)
+        found = answer.json()
+        checks = [Check(**check) for check in found["checks"]]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        log.info("the service does not answer", error=str(error))
+        return None
+    service = Check("service", "ok", f"{url}, version {found['version']}")
+    return Report(found["ready"], found["version"], [service, *checks])
+
+
+def without_service(url: str, database: Report) -> Report:
+    service = Check("service", "failed", f"no answer from {url}", START_SERVICE)
+    return replace(database, ready=False, checks=[service, *database.checks])
 
 
 def _report(done: list[Check]) -> Report:

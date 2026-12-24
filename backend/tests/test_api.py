@@ -4,6 +4,7 @@ import json
 import socket
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -11,25 +12,31 @@ from factkeeper import logs
 from factkeeper.api.app import create_app
 from factkeeper.config import Settings
 
+
+def connect(app: FastAPI) -> TestClient:
+    """The service only answers to names it knows, and the test client's own is not one."""
+    return TestClient(app, base_url="http://localhost")
+
+
 UNREACHABLE = Settings(database_url=SecretStr("postgresql+psycopg://a:secret@127.0.0.1:1/x"))
 
 
 def test_ready_when_the_database_is_migrated(database: Settings) -> None:
-    with TestClient(create_app(database)) as client:
+    with connect(create_app(database)) as client:
         response = client.get("/health/ready")
     assert response.status_code == 200
     assert response.json()["ready"] is True
 
 
 def test_not_ready_before_migration(empty_database: Settings) -> None:
-    with TestClient(create_app(empty_database)) as client:
+    with connect(create_app(empty_database)) as client:
         response = client.get("/health/ready")
     assert response.status_code == 503
     assert response.json()["checks"][1]["fix"] == "Run `factkeeper init`."
 
 
 def test_a_database_outage_does_not_look_like_a_dead_process() -> None:
-    with TestClient(create_app(UNREACHABLE)) as client:
+    with connect(create_app(UNREACHABLE)) as client:
         assert client.get("/health/live").status_code == 200
         response = client.get("/health/ready")
     assert response.status_code == 503
@@ -44,7 +51,7 @@ def test_a_database_that_hangs_does_not_make_the_check_hang(
     # It accepts the connection and then says nothing.
     silent = socket.create_server(("127.0.0.1", 0))
     url = f"postgresql+psycopg://a:secret@127.0.0.1:{silent.getsockname()[1]}/x"
-    with TestClient(create_app(Settings(database_url=SecretStr(url)))) as client:
+    with connect(create_app(Settings(database_url=SecretStr(url)))) as client:
         response = client.get("/health/ready")
         silent.close()
     assert response.status_code == 503
@@ -60,7 +67,7 @@ def test_request_logs_leave_out_the_query_string(
     database: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
     logs.configure("INFO", as_json=True)
-    with TestClient(create_app(database)) as client:
+    with connect(create_app(database)) as client:
         response = client.get("/health/live?question=private")
     captured = capsys.readouterr()
     assert captured.out == ""

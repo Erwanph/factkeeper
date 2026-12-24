@@ -1,5 +1,3 @@
 """Factkeeper: agent memory you can audit."""
 
-from importlib.metadata import version
-
-__version__ = version("factkeeper")
+__version__ = "0.1.0"
