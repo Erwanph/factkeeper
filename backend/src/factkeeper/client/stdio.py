@@ -9,6 +9,7 @@ from mcp.server.mcpserver import Context
 from factkeeper import mcp_tools
 from factkeeper.client.http import Client, Unreachable
 from factkeeper.config import Settings
+from factkeeper.contract import Proposal
 from factkeeper.errors import Refused
 
 
@@ -21,6 +22,20 @@ class OverHttp:
 
     def open_source(self, handle: str, budget: int) -> str:
         return self._text(lambda: self._client.open_source(handle, budget))
+
+    def propose_fact(self, proposal: Proposal) -> str:
+        return self._text(lambda: self._client.propose(proposal))
+
+    def history(self, about: str, budget: int) -> str:
+        return self._text(lambda: self._client.history(about, budget))
+
+    def list_scopes(self) -> str:
+        def ask() -> dict[str, Any]:
+            scopes = self._client.scopes()
+            found = ((s["name"], s["documents"], (s["synced_at"] or "")[:10]) for s in scopes)
+            return {"text": mcp_tools.scopes_in_words(found)}
+
+        return self._text(ask)
 
     @staticmethod
     def _text(ask: Callable[[], dict[str, Any]]) -> str:

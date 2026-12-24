@@ -119,10 +119,28 @@ async def test_an_agent_recalls_and_opens_a_source(service: Settings, agent: Cli
 
 
 @pytest.mark.anyio
+async def test_an_agent_proposes_a_fact_and_cannot_rely_on_it(
+    service: Settings, agent: Client
+) -> None:
+    fact = {"subject": "Oven", "relation": "bakes", "object": "bread", "evidence": "It does."}
+    async with agent as client:
+        proposed = await client.call_tool("propose_fact", fact)
+        assert "only after a person has approved it" in said(proposed)
+        handle = said(proposed).split()[2].rstrip(":")
+        opened = said(await client.call_tool("open_source", {"handle": handle}))
+        assert "Nobody has approved it yet" in opened
+        assert "Oven" not in said(await client.call_tool("recall", {"query": "Oven bread"}))
+        nothing = await client.call_tool("history", {"about": "a thing nobody knows"})
+        assert nothing.is_error
+        assert "agent-notes" not in said(await client.call_tool("list_scopes", {}))
+
+
+@pytest.mark.anyio
 async def test_the_tool_definitions_stay_small(agent: Client) -> None:
     async with agent as client:
         listed = await client.list_tools()
-    assert [tool.name for tool in listed.tools] == ["recall", "open_source"]
+    names = [tool.name for tool in listed.tools]
+    assert names == ["recall", "open_source", "propose_fact", "history", "list_scopes"]
     size = sum(len(tool.model_dump_json(by_alias=True, exclude_none=True)) for tool in listed.tools)
     # 900 tokens is the limit. This kind of JSON has about 3.6 characters per token.
     assert size + len(mcp_tools.INSTRUCTIONS) < 900 * 3.6

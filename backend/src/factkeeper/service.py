@@ -5,26 +5,36 @@ the check of what a caller may do has one place.
 """
 
 import hashlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import date
 
 from sqlalchemy import Engine, func, or_, select
 from sqlalchemy.orm import Session
 
+from factkeeper.contract import Proposal
 from factkeeper.db.models import ApiToken, Workspace
 from factkeeper.embedding import Embedder
 from factkeeper.errors import NotSignedIn, Refused
-from factkeeper.memory import reading, recall, sync
+from factkeeper.extraction import Extractor, Step
+from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
+from factkeeper.memory import proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller, interface_of
+from factkeeper.memory.views import FactView
 
 
 class Service:
     def __init__(
-        self, engine: Engine, embedder: Embedder, open_workspace: str, open_scopes: frozenset[str]
+        self,
+        engine: Engine,
+        embedder: Embedder,
+        open_workspace: str,
+        open_scopes: frozenset[str],
+        model_for: Callable[[int, str], OpenRouter],
     ) -> None:
         self.engine = engine
         self.embedder = embedder
+        self._model_for = model_for
         self._open_workspace = open_workspace
         self._open_scopes = open_scopes
 
@@ -65,18 +75,57 @@ class Service:
         budget: int = 800,
         scope: str | None = None,
         as_of: date | None = None,
+        using: recall.Using = "both",
     ) -> recall.Answer:
         caller.needs("recall")
         with self._transaction() as session:
-            return recall.recall(session, self.embedder, caller, query, budget, scope, as_of)
+            return recall.recall(session, self.embedder, caller, query, budget, scope, as_of, using)
 
-    def open_source(self, caller: Caller, handle: str, budget: int = 1500) -> reading.Opened:
+    def open_source(
+        self, caller: Caller, handle: str, budget: int = 1500
+    ) -> reading.Opened | reading.OpenedFact:
         caller.needs("recall")
         kind, number = reading.parse_handle(handle)
-        if kind != "P":
-            raise Refused("Only passages can be opened so far.")
         with self._transaction() as session:
-            return reading.open_passage(session, self.embedder, caller.workspace_id, number, budget)
+            if kind == "P":
+                return reading.open_passage(
+                    session, self.embedder, caller.workspace_id, number, budget
+                )
+            return reading.open_fact(session, self.embedder, caller.workspace_id, number, budget)
+
+    def history(self, caller: Caller, about: str, budget: int = 800) -> reading.History:
+        caller.needs("recall")
+        with self._transaction() as session:
+            return reading.history(session, self.embedder, caller.workspace_id, about, budget)
+
+    def propose(self, caller: Caller, proposal: Proposal) -> proposing.Proposed:
+        caller.needs("propose")
+        with self._transaction() as session:
+            return proposing.propose(session, self.embedder, caller, proposal)
+
+    def proposals(self, caller: Caller) -> list[FactView]:
+        caller.needs("recall")
+        with self._transaction() as session:
+            return proposing.waiting(session, caller.workspace_id)
+
+    def export(self, caller: Caller, scope: str | None = None) -> list[FactView]:
+        caller.needs("recall")
+        with self._transaction() as session:
+            source = sync.find_source(session, caller.workspace_id, scope).id if scope else None
+            return reading.trusted_facts(session, caller.workspace_id, source)
+
+    def extract(self, caller: Caller, scope: str) -> Step:
+        """Send one request to the model. The caller repeats it until nothing is left."""
+        caller.needs("sync")
+        with self._transaction() as session:
+            source = sync.find_source(session, caller.workspace_id, scope).id
+        try:
+            model = self._model_for(caller.workspace_id, f"read {scope}")
+            return Extractor(self.engine, self.embedder, model, caller.workspace_id).step(source)
+        except QuotaUsedUp as error:
+            raise Refused(str(error), "Run the same command again after that.") from error
+        except ModelFailed as error:
+            raise Refused(str(error)) from error
 
     def scopes(self, caller: Caller) -> list[reading.Scope]:
         caller.needs("recall")

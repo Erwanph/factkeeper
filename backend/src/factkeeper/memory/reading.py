@@ -1,15 +1,19 @@
-"""Open a citation, and list what the memory holds."""
+"""Open a citation, follow a thing through time, and list what the memory holds."""
 
 import re
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from factkeeper.db.models import Document, Passage, Source
+from factkeeper.db.models import Document, Entity, EntityAlias, Fact, Passage, Source
 from factkeeper.embedding import Embedder
 from factkeeper.errors import NotFound, Refused
+from factkeeper.memory.recall import line_of
+from factkeeper.memory.views import FactView, views
+from factkeeper.text.names import key
 
 _HANDLE = re.compile(r"\[?([PF])(\d{1,18})\]?", re.IGNORECASE)
 
@@ -25,6 +29,23 @@ class Opened:
     last_line: int
     written_on: date | None
     current: bool
+
+
+@dataclass(frozen=True)
+class OpenedFact:
+    text: str
+    tokens: int
+    handle: str
+    fact: FactView
+
+
+@dataclass(frozen=True)
+class History:
+    text: str
+    tokens: int
+    about: list[str]
+    facts: list[FactView] = field(default_factory=list)
+    left_out: int = 0
 
 
 @dataclass(frozen=True)
@@ -104,7 +125,124 @@ def open_passage(
     )
 
 
+def open_fact(
+    session: Session, embedder: Embedder, workspace_id: int, fact_id: int, budget: int
+) -> OpenedFact:
+    """A fact with the words it was read from, and how it became trusted."""
+    found = views(session, workspace_id, [fact_id], with_quotes=True)
+    if not found:
+        raise NotFound(f"There is no fact F{fact_id}.", "Recall again to get a current one.")
+    fact = found[0]
+    blocks = [f"{line_of(fact)}\n{_trust_in_words(fact)}"]
+    for quote in fact.quotes:
+        day = f" ({quote.written_on})" if quote.written_on else ""
+        old = "" if quote.current else ", an older version"
+        lines = f"{quote.first_line}-{quote.last_line}"
+        block = f"{quote.scope}: {quote.path}:{lines}{day}{old}\n{quote.text}"
+        if embedder.count("\n\n".join([*blocks, block])) <= budget:
+            blocks.append(block)
+    text = "\n\n".join(blocks)
+    return OpenedFact(text, embedder.count(text), fact.handle, fact)
+
+
+def _trust_in_words(fact: FactView) -> str:
+    who, day = fact.decided_by, fact.decided_at.date() if fact.decided_at else None
+    if fact.trust == "waiting":
+        return "Proposed. Nobody has approved it yet, so do not rely on it."
+    if fact.trust == "rejected":
+        return f"Rejected on {day} ({who}). Do not rely on it."
+    replaced = f" Replaced by {fact.replaced_by.handle}." if fact.replaced_by else ""
+    if fact.trust == "approved":
+        return f"Approved by {who} on {day}.{replaced}"
+    return f"A model read it in the owner's documents. Nobody has reviewed it.{replaced}"
+
+
+def history(
+    session: Session, embedder: Embedder, workspace_id: int, about: str, budget: int
+) -> History:
+    """Everything trusted that was ever said about one thing, the oldest first."""
+    named = _things(session, workspace_id, about)
+    ids = session.scalars(
+        select(Fact.id)
+        .where(
+            Fact.workspace_id == workspace_id,
+            Fact.status.in_(["active", "superseded"]),
+            or_(Fact.subject_id.in_(named), Fact.object_id.in_(named)),
+        )
+        .order_by(func.coalesce(Fact.valid_from, Fact.stated_on).desc(), Fact.id.desc())
+    ).all()
+    facts = views(session, workspace_id, ids)
+    title = ", ".join(named.values())
+
+    def write(shown: Sequence[FactView]) -> str:
+        older = len(facts) - len(shown)
+        more = f" {older} older ones are left out." if older else ""
+        lines = [_with_successor(fact) for fact in reversed(shown)]
+        return "\n".join([f"{title}, the oldest fact first.{more}", *lines])
+
+    # The newest ones matter most when the budget is too small for all of them.
+    shown = 0
+    while shown < len(facts) and embedder.count(write(facts[: shown + 1])) <= budget:
+        shown += 1
+    text = write(facts[:shown])
+    left_out = len(facts) - shown
+    return History(text, embedder.count(text), list(named.values()), facts[:shown][::-1], left_out)
+
+
+def trusted_facts(session: Session, workspace_id: int, source_id: int | None) -> list[FactView]:
+    """All facts that count or once did, with the words behind them."""
+    query = select(Fact.id).where(
+        Fact.workspace_id == workspace_id, Fact.status.in_(["active", "superseded"])
+    )
+    if source_id is not None:
+        query = query.where(Fact.source_id == source_id)
+    return views(session, workspace_id, session.scalars(query.order_by(Fact.id)).all(), True)
+
+
+def _with_successor(fact: FactView) -> str:
+    then = f", replaced by {fact.replaced_by.handle}" if fact.replaced_by else ""
+    trust = "" if fact.trust == "approved" else ", not reviewed"
+    return f"[{fact.handle}] {fact.statement} ({fact.when}{then}{trust})"
+
+
+def _things(session: Session, workspace_id: int, about: str) -> dict[int, str]:
+    """What a name means, or what a cited fact is about."""
+    in_workspace = Entity.workspace_id == workspace_id
+    if _HANDLE.fullmatch(about.strip()):
+        kind, number = parse_handle(about)
+        if kind != "F":
+            raise Refused(f"{about} is a passage.", "Give a name, or a fact such as F12.")
+        same = select(Fact.subject_id).where(Fact.workspace_id == workspace_id, Fact.id == number)
+        rows = session.execute(
+            select(Entity.id, Entity.name).where(in_workspace, Entity.id.in_(same))
+        )
+        if found := {entity: name for entity, name in rows}:
+            return found
+        raise NotFound(f"There is no fact F{number}.", "Recall again to get a current one.")
+    names = select(EntityAlias.entity_id).where(EntityAlias.workspace_id == workspace_id)
+    wanted = key(about)
+    rows = session.execute(
+        select(Entity.id, Entity.name).where(
+            in_workspace, Entity.id.in_(names.where(EntityAlias.key == wanted))
+        )
+    )
+    if found := {entity: name for entity, name in rows}:
+        return found
+    near = session.scalars(
+        select(Entity.name)
+        .where(
+            in_workspace,
+            Entity.id.in_(names.where(EntityAlias.key.contains(wanted, autoescape=True))),
+        )
+        .order_by(func.length(Entity.name), Entity.id)
+        .limit(5)
+    ).all()
+    hint = f"Did you mean one of these: {', '.join(near)}?" if wanted and near else "Try recall."
+    raise NotFound(f"No fact is about {about!r}.", hint)
+
+
 def scopes(session: Session, workspace_id: int) -> list[Scope]:
+    """Without the words of agents, because no question ever finds those."""
     rows = session.execute(
         select(Source, func.count(Document.id.distinct()), func.count(Passage.id))
         .outerjoin(
@@ -117,7 +255,7 @@ def scopes(session: Session, workspace_id: int) -> list[Scope]:
             Passage,
             (Passage.workspace_id == Document.workspace_id) & (Passage.document_id == Document.id),
         )
-        .where(Source.workspace_id == workspace_id)
+        .where(Source.workspace_id == workspace_id, Source.origin != "agent")
         .group_by(Source.workspace_id, Source.id)
         .order_by(Source.name)
     )

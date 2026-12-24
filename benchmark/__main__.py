@@ -10,7 +10,7 @@ import typer
 
 from benchmark import judge
 from benchmark import questions as question_files
-from benchmark.arms import ARMS, BUDGET, Arms
+from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, Arms
 from benchmark.memory import Memory, database
 from benchmark.projects import PROJECTS, ROOT, GitFailed, Project, fetch, git
 from benchmark.questions import KINDS, Language, Question, Split, holds, missing_evidence
@@ -72,28 +72,38 @@ def check() -> None:
 
 
 @app.command()
-def search(split: Which = "dev", budget: int = BUDGET) -> None:
-    """Does the memory return the passage that holds the answer? Asks no language model."""
+def search(split: Which = "dev", budget: int = BUDGET, arm: str = "A2") -> None:
+    """Does the memory return the passage that holds the answer? Asks no language model.
+
+    A fact counts when the lines it was read from hold the answer.
+    """
     questions = [question for question in _questions(split) if question.answer]
     results = Results()
     memory = _memory(_projects(questions), results)
     found: dict[str, dict[str, list[int]]] = {}
     for language in get_args(Language):
         for question in questions:
-            text = memory.recall(question.project, question.asked(language), budget).text
-            hits = [holds(text, one) for one in question.evidence]
+            asked = question.asked(language)
+            answer = memory.recall(question.project, asked, budget, LOOKS_INTO[arm])
+            quotes = [quote.text for i in answer.items if i.fact for quote in i.fact.quotes]
+            hits = [
+                any(holds(text, one) for text in (answer.text, *quotes))
+                for one in question.evidence
+            ]
             for group in (question.kind, "all"):
                 counts = found.setdefault(language, {}).setdefault(group, [0, 0, 0])
                 for place, value in enumerate((1, any(hits), all(hits))):
                     counts[place] += value
             if not all(hits):
                 print(f"{language} {question.key}: {sum(hits)} of {len(hits)} passages")
-    results.write(f"search-{split}.json", {"budget": budget, "questions_some_all": found})
+    file = f"search-{split}.json"
+    row = {"budget": budget, "questions_some_all": found}
+    results.write(file, results.read(file) | {arm: row})
     for language, groups in found.items():
         for group in (*KINDS, "all"):
             if group in groups:
-                asked, some, every = groups[group]
-                print(f"{language} {group}: {asked} questions, {some} with some, {every} with all")
+                count, some, every = groups[group]
+                print(f"{language} {group}: {count} questions, {some} with some, {every} with all")
 
 
 @app.command()
@@ -119,7 +129,7 @@ def run(
     try:
         model = OpenRouter(Settings(), memory.engine, f"benchmark {split}")
         print(f"{model.left_today()} free requests left today.")
-        runner = Runner(model, Arms(memory, notes_of), memory.embedder, results, commit)
+        runner = Runner(model, Arms(memory, notes_of), memory, results, commit)
         runner.run(plan)
     except QuotaUsedUp as error:
         print(f"{error} Run the same command again after that.")

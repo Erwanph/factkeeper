@@ -1,5 +1,6 @@
 """Talk to a running Factkeeper service."""
 
+from dataclasses import asdict
 from datetime import date
 from types import TracebackType
 from typing import Any, Self
@@ -8,6 +9,7 @@ import httpx2 as httpx
 
 from factkeeper import __version__
 from factkeeper.config import Settings
+from factkeeper.contract import Proposal
 from factkeeper.errors import Refused
 
 
@@ -64,6 +66,32 @@ class Client:
         handle = handle.strip().strip("[]")
         opened: dict[str, Any] = self._send("GET", f"/v1/open/{handle}", params={"budget": budget})
         return opened
+
+    def history(self, about: str, budget: int) -> dict[str, Any]:
+        asked = {"about": about, "budget": budget}
+        found: dict[str, Any] = self._send("GET", "/v1/history", params=asked)
+        return found
+
+    def propose(self, proposal: Proposal) -> dict[str, Any]:
+        sent = asdict(proposal) | {"since": _iso(proposal.since)}
+        proposed: dict[str, Any] = self._send("POST", "/v1/facts", json=sent)
+        return proposed
+
+    def proposals(self) -> list[dict[str, Any]]:
+        waiting: list[dict[str, Any]] = self._send("GET", "/v1/proposals")
+        return waiting
+
+    def export(self, scope: str | None) -> list[dict[str, Any]]:
+        asked = {"scope": scope} if scope else {}
+        facts: list[dict[str, Any]] = self._send("GET", "/v1/export", params=asked)
+        return facts
+
+    def extract(self, scope: str) -> dict[str, Any]:
+        """One request to the model, which may think for minutes."""
+        step: dict[str, Any] = self._send(
+            "POST", "/v1/extract", json={"scope": scope}, timeout=httpx.Timeout(1800, connect=5)
+        )
+        return step
 
     def scopes(self) -> list[dict[str, Any]]:
         listed: list[dict[str, Any]] = self._send("GET", "/v1/scopes")

@@ -18,9 +18,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from factkeeper import __version__, health, mcp_tools
 from factkeeper.api import memory
 from factkeeper.config import Settings
+from factkeeper.contract import Proposal
 from factkeeper.db.engine import make_engine
 from factkeeper.embedding import Embedder, OnnxEmbedder
 from factkeeper.errors import NotAllowed, Refused
+from factkeeper.llm import OpenRouter
 from factkeeper.memory.caller import Caller
 from factkeeper.service import Service
 
@@ -31,7 +33,11 @@ log = structlog.get_logger(__name__)
 READY_WITHIN_S = 3.0
 
 
-def create_app(settings: Settings | None = None, embedder: Embedder | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    embedder: Embedder | None = None,
+    model_for: Callable[[int, str], OpenRouter] | None = None,
+) -> FastAPI:
     settings = settings or Settings()
     engine = make_engine(settings)
     service = Service(
@@ -39,6 +45,7 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
         embedder or OnnxEmbedder(settings.model_dir),
         settings.open_workspace,
         frozenset(scope for scope in settings.open_scopes.split(",") if scope),
+        model_for or (lambda workspace, run: OpenRouter(settings, engine, run, workspace)),
     )
     tools = mcp_tools.build(lambda context: InProcess(service, context))
     # One host check for the whole service, further down, instead of a second one with its own list.
@@ -105,6 +112,18 @@ class InProcess:
 
     def open_source(self, handle: str, budget: int) -> str:
         return self._service.open_source(self._caller(), handle, budget).text
+
+    def propose_fact(self, proposal: Proposal) -> str:
+        return self._service.propose(self._caller(), proposal).text
+
+    def history(self, about: str, budget: int) -> str:
+        return self._service.history(self._caller(), about, budget).text
+
+    def list_scopes(self) -> str:
+        return mcp_tools.scopes_in_words(
+            (scope.name, scope.documents, f"{scope.synced_at:%Y-%m-%d}" if scope.synced_at else "")
+            for scope in self._service.scopes(self._caller())
+        )
 
 
 def explain(_: Request, error: Exception) -> JSONResponse:

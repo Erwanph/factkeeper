@@ -32,6 +32,7 @@ from factkeeper.db.models import Document, Passage, Workspace
 from factkeeper.embedding import OnnxEmbedder
 from factkeeper.memory import recall, search, sync
 from factkeeper.memory.caller import Caller
+from factkeeper.memory.visible import Where
 
 HERE = Path(__file__).parent
 REPOS = HERE.parents[1] / ".cache" / "repos"
@@ -67,7 +68,7 @@ def ranks(order: list[int]) -> dict[int, int]:
 
 
 def by(hits: list[search.Hit], key: Callable[[search.Hit], float]) -> list[int]:
-    return [hit.passage_id for hit in sorted(hits, key=key, reverse=True)]
+    return [hit.id for hit in sorted(hits, key=key, reverse=True)]
 
 
 def fused(hits: list[search.Hit]) -> list[int]:
@@ -200,7 +201,7 @@ def main() -> None:
 
         def ask(workspace: int, question: str, most: int) -> list[search.Hit]:
             vector = embedder.encode([question])[0]
-            return list(search.search(session, search.Where(workspace), question, vector, most))
+            return list(search.passages(session, Where(workspace), question, vector, most))
 
         report: dict[str, Any] = {"passages": sizes, "ranking": {}, "silence": {}, "budget": {}}
         lowest = []

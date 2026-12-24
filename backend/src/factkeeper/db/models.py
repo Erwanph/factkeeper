@@ -27,6 +27,7 @@ from sqlalchemy import (
     Numeric,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -35,6 +36,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Every embedding model that was compared gives vectors of this width. See benchmark/embedding.
 EMBEDDING_WIDTH = 384
+ENTITY_KINDS = ("person", "team", "system", "tool", "decision", "topic")
 
 
 class Base(DeclarativeBase):
@@ -97,6 +99,17 @@ class InWorkspace:
     # A small number rather than a UUID, because agents pay for it: a citation such as F1234
     # costs about 3 tokens, a UUID about 23.
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True, sort_order=-1)
+
+
+class Searchable:
+    """What search needs to find a row by its words and by its meaning. See memory/search.py."""
+
+    tokens: Mapped[int]
+    # Stemmed for English and for Indonesian. A passage adds its path and heading.
+    search: Mapped[Any] = mapped_column(TSVECTOR, deferred=True)
+    # Has no index on purpose. Reading every vector is exact, and fast enough up to the size
+    # measured in docs/adr/0005-search.md.
+    embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_WIDTH), deferred=True)
 
 
 class Member(InWorkspace, Base):
@@ -193,7 +206,7 @@ class Document(InWorkspace, Base):
     retired_at: Mapped[datetime | None]
 
 
-class Passage(InWorkspace, Base):
+class Passage(InWorkspace, Searchable, Base):
     """An exact slice of a document, the unit that search returns."""
 
     __tablename__ = "passages"
@@ -212,19 +225,15 @@ class Passage(InWorkspace, Base):
     body: Mapped[str]
     start_char: Mapped[int]
     end_char: Mapped[int]
-    tokens: Mapped[int]
-    # Path, heading and body, stemmed for English and for Indonesian.
-    search: Mapped[Any] = mapped_column(TSVECTOR)
-    # Has no index on purpose. Reading every vector is exact, and fast enough up to the size
-    # measured in docs/adr/0005-search.md.
-    embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_WIDTH))
+    # When a model looked for facts in it. Text that did not change is not read a second time.
+    read_at: Mapped[datetime | None]
 
 
 class Entity(InWorkspace, Base):
-    """A person, project, service or decision that facts talk about."""
+    """A person, team, system, tool, decision or topic that facts talk about."""
 
     __tablename__ = "entities"
-    __table_args__ = (UniqueConstraint("workspace_id", "kind", "name"),)
+    __table_args__ = (one_of("kind", *ENTITY_KINDS),)
 
     kind: Mapped[str]
     name: Mapped[str]
@@ -232,34 +241,40 @@ class Entity(InWorkspace, Base):
 
 
 class EntityAlias(InWorkspace, Base):
-    """Another name for an entity. Two entities may share one, so recall can say so."""
+    """A name of an entity, its own name included. Two entities may share one."""
 
     __tablename__ = "entity_aliases"
     __table_args__ = (
         part_of("entities", "entity_id"),
         UniqueConstraint("workspace_id", "entity_id", "alias"),
-        Index("ix_entity_aliases_lower_alias", "workspace_id", text("lower(alias)")),
+        Index(None, "workspace_id", "key"),
     )
 
     entity_id: Mapped[int]
     alias: Mapped[str]
+    # The same for every way of writing the name. See text/names.py.
+    key: Mapped[str]
 
 
-class Fact(InWorkspace, Base):
+class Fact(InWorkspace, Searchable, Base):
     """One statement, when it was true, and how it became trusted.
 
     Two clocks run side by side. valid_from and valid_to say when the statement was true in
     the world. recorded_at, decided_at and retired_at say what Factkeeper believed, and when.
+
+    A trigger refuses to let a fact that no person approved replace one that a person did.
     """
 
     __tablename__ = "facts"
     __table_args__ = (
+        refers_to("sources", "source_id"),
         refers_to("entities", "subject_id"),
         refers_to("entities", "object_id"),
         refers_to("members", "proposed_by_member_id"),
         refers_to("api_tokens", "proposed_by_token_id"),
         refers_to("members", "decided_by_member_id"),
         refers_to("facts", "superseded_by_id"),
+        refers_to("facts", "replaces_id"),
         one_of("status", "proposed", "active", "superseded", "rejected"),
         one_of("origin", "owner", "imported", "agent"),
         CheckConstraint("num_nonnulls(object_id, object_text) = 1", name="one_object"),
@@ -294,19 +309,25 @@ class Fact(InWorkspace, Base):
         Index(None, "workspace_id", "object_id", "status"),
     )
 
+    # The scope it belongs to. Empty when an agent proposed it without naming one.
+    source_id: Mapped[int | None]
     subject_id: Mapped[int]
     predicate: Mapped[str]
     # What the subject relates to: another entity, or a plain value such as "PostgreSQL 18".
     object_id: Mapped[int | None]
     object_text: Mapped[str | None]
+    # Subject, predicate and object as one line. This is what a person approves, so it stays as it
+    # was even when an entity gets another name later.
     statement: Mapped[str]
 
     # Days, not instants, because documents date decisions by day. NULL means unknown or open.
     valid_from: Mapped[date | None]
     valid_to: Mapped[date | None]
+    # The date of the first text that says so. The fact may have been true for longer.
+    stated_on: Mapped[date]
 
     status: Mapped[str]
-    # The least trusted origin among the sources this fact was read from.
+    # The most trusted origin among the texts that state this fact.
     origin: Mapped[str]
     recorded_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # Both empty means the extraction pipeline found the fact.
@@ -318,6 +339,27 @@ class Fact(InWorkspace, Base):
     decided_at: Mapped[datetime | None]
     superseded_by_id: Mapped[int | None]
     retired_at: Mapped[datetime | None]
+    # The fact that a proposal wants to replace. Nothing happens to it before a person agrees.
+    replaces_id: Mapped[int | None]
+
+
+class FactPair(Base):
+    """Two facts about the same thing that may not both be true."""
+
+    __tablename__ = "fact_pairs"
+    __table_args__ = (
+        part_of("facts", "older_id"),
+        part_of("facts", "newer_id"),
+        CheckConstraint("older_id < newer_id", name="order"),
+        one_of("verdict", "same", "replaced", "contradiction", "fine"),
+    )
+
+    workspace_id: Mapped[int] = mapped_column(primary_key=True)
+    # The order in which they were recorded. Which of them is true is another question.
+    older_id: Mapped[int] = mapped_column(primary_key=True)
+    newer_id: Mapped[int] = mapped_column(primary_key=True)
+    # Empty until a model has compared them.
+    verdict: Mapped[str | None]
 
 
 class FactQuote(Base):
@@ -325,12 +367,16 @@ class FactQuote(Base):
 
     Only the position is stored. The words are read from the document, so a quote cannot say
     something its source does not.
+
+    An agent may cite a place as well. Such a quote is there for a reviewer, and never makes a fact
+    count as something that the owner wrote.
     """
 
     __tablename__ = "fact_quotes"
     __table_args__ = (
         part_of("facts", "fact_id"),
         refers_to("documents", "document_id"),
+        Index(None, "workspace_id", "document_id"),
         CheckConstraint("start_char >= 0 AND end_char > start_char", name="range"),
     )
 
@@ -339,6 +385,7 @@ class FactQuote(Base):
     document_id: Mapped[int] = mapped_column(primary_key=True)
     start_char: Mapped[int] = mapped_column(primary_key=True)
     end_char: Mapped[int]
+    by_agent: Mapped[bool] = mapped_column(server_default=false())
 
 
 class Recall(InWorkspace, Base):

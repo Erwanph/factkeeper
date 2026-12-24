@@ -14,9 +14,11 @@ from pydantic import BaseModel, ConfigDict
 
 from benchmark import judge
 from benchmark.arms import SYSTEM, Answered, Arms, Job
+from benchmark.memory import Memory
 from benchmark.projects import Project
 from benchmark.questions import Question
 from benchmark.results import Results, Row
+from factkeeper import extraction
 from factkeeper.client import folder
 from factkeeper.embedding import Embedder
 from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp, Usage
@@ -78,14 +80,14 @@ class Runner:
         self,
         model: OpenRouter,
         arms: Arms,
-        embedder: Embedder,
+        memory: Memory,
         results: Results,
         commit: str,
         say: Callable[[str], None] = print,
     ) -> None:
         self._model = model
         self._arms = arms
-        self._embedder = embedder
+        self._memory = memory
         self._results = results
         self._commit = commit
         self._say = say
@@ -93,9 +95,11 @@ class Runner:
     def run(self, plan: Plan) -> None:
         """Raises QuotaUsedUp when the requests of today are gone. Call it again tomorrow."""
         projects = {question.project.name: question.project for question in plan.questions}
-        if "A1" in plan.arms:
-            for project in projects.values():
+        for project in projects.values():
+            if "A1" in plan.arms:
                 self._write_notes(project)
+            if {"A3", "A4"} & set(plan.arms):
+                self._read_facts(project)
         jobs = {job.name: (job, self._arms.given(job)) for job in plan.jobs()}
         ids = {name: given.id_for(self._model.model, job) for name, (job, given) in jobs.items()}
         batches = [
@@ -186,10 +190,33 @@ class Runner:
             raise ModelFailed(f"The notes about {project.name} were cut off.")
         file = self._results.folder_for(project) / "notes" / f"{project.name}.md"
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(_first_lines(reply.text, self._embedder), "utf-8", newline="\n")
+        file.write_text(_first_lines(reply.text, self._memory.embedder), "utf-8", newline="\n")
         costs.setdefault(project.name, {})["A1"] = {"id": notes_id} | cost_of(reply.usage)
         self._results.write("ingestion.json", costs)
         self._say(f"Notes about {project.name} written.")
+
+    def _read_facts(self, project: Project) -> None:
+        """Fill the graph of A3 and A4. Another prompt or another model starts from nothing."""
+        prompts = extraction.READ, extraction.COMPARE, extraction.BATCH_TOKENS
+        reading_id = _hash(self._model.model, project.commit, *prompts)
+        costs = self._results.read("ingestion.json")
+        before = costs.get(project.name, {}).get("A3", {})
+        if before.get("id") != reading_id:
+            self._memory.forget_facts(project)
+        elif before["finished"]:
+            return
+        self._model.run_id = reading_id
+        finished = False
+        try:
+            while step := self._memory.read_on(project, self._model):
+                done = f"{step.facts} facts, {step.left} passages left"
+                self._say(f"{project.name}: {done if step.passages else 'compared facts'}")
+            finished = True
+        finally:
+            spent = cost_of(self._memory.spent(reading_id))
+            row = {"id": reading_id, "finished": finished, **self._memory.graph(project), **spent}
+            costs.setdefault(project.name, {}).update({"A3": row, "A4": row})
+            self._results.write("ingestion.json", costs)
 
     def _closed_book_id(self, asked: Sequence[Question], question: Question, attempt: int) -> str:
         questions = [one.en for one in asked]

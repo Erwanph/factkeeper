@@ -1,0 +1,355 @@
+"""How facts come in, how they get trusted, and how one replaces another.
+
+Three roads lead to a trusted fact, and an agent can take none of them alone:
+
+- A rule trusts what one of the owner's own documents says. Such a fact counts as unreviewed.
+- A person approves a proposal.
+- A person writes the fact.
+
+docs/adr/0002-database-enforces-trust.md and docs/adr/0008-facts.md have the reasons.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Literal
+
+import numpy as np
+from sqlalchemy import BigInteger, func, literal, literal_column, or_, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session, aliased
+
+from factkeeper.db.models import Fact, FactPair, FactQuote, Source
+from factkeeper.embedding import Embedder
+from factkeeper.memory import entities, visible
+from factkeeper.memory.entities import Named
+from factkeeper.memory.visible import Where
+from factkeeper.text.names import key
+from factkeeper.text.words import words
+
+OWNER_RULE = "owner-file"
+SAME_RULE = "same-fact"
+OUTDATED_RULE = "outdated"
+
+# Two facts that share a thing and are at least this alike get compared, and at most so many for
+# each new fact. Measured in docs/adr/0008-facts.md.
+ALIKE = 0.5
+MOST_COMPARED = 3
+
+Verdict = Literal["same", "replaced", "contradiction", "fine"]
+
+
+@dataclass(frozen=True)
+class Quote:
+    """Where a document says it."""
+
+    document: int
+    start: int
+    end: int
+
+
+@dataclass(frozen=True)
+class Claim:
+    """What a text says, before anybody decided whether to trust it."""
+
+    subject: Named
+    predicate: str
+    object: Named | str  # a plain string is a value, such as "90 days"
+    quote: Quote
+    stated_on: date
+    valid_from: date | None = None
+    valid_to: date | None = None
+
+    @property
+    def statement(self) -> str:
+        end = self.object if isinstance(self.object, str) else self.object.name
+        return f"{self.subject.name} {self.predicate} {end}"
+
+
+@dataclass(frozen=True)
+class Author:
+    """Who says it. A token means an agent. Nobody means that a model read it in a document."""
+
+    origin: str
+    token_id: int | None = None
+    member_id: int | None = None
+
+
+def record(
+    session: Session,
+    embedder: Embedder,
+    workspace: int,
+    source: Source | None,
+    claims: Sequence[Claim],
+    author: Author,
+    explained: Mapping[str, str] | None = None,
+    replaces: Fact | None = None,
+) -> list[Fact]:
+    """Store claims as facts. One that is known already only gets another quote.
+
+    Gives back one fact for each claim. A fact that a person rejected stays rejected, however often
+    a text repeats it. An agent changes nothing about a fact that is trusted already.
+    """
+    things = [claim.subject for claim in claims]
+    things += [claim.object for claim in claims if isinstance(claim.object, Named)]
+    ids = entities.resolve(session, workspace, things, explained or {})
+    recorded, new = [], []
+    vectors = embedder.encode([claim.statement for claim in claims])
+    for claim, vector in zip(claims, vectors, strict=True):
+        subject = ids[claim.subject.name]
+        thing = ids[claim.object.name] if isinstance(claim.object, Named) else None
+        source_id = source.id if source else None
+        fact = _known(session, workspace, source_id, subject, thing, claim)
+        if fact and author.origin == "agent" and fact.status == "active":
+            if is_current(session, fact):
+                recorded.append(fact)
+                continue
+            fact = None  # the owner's documents do not say it any more, so a person has to agree
+        if fact is None:
+            fact = _new(workspace, source_id, subject, thing, claim, vector, author)
+            fact.tokens = embedder.count(claim.statement)
+            session.add(fact)
+            session.flush()
+            new.append(fact.id)
+        elif author.origin == "owner" and fact.status == "proposed":
+            fact.source_id = source_id
+            _trust_by_rule(fact)
+        if fact.decided_by_member_id is None:
+            fact.valid_from = fact.valid_from or claim.valid_from
+            fact.valid_to = fact.valid_to or claim.valid_to
+            fact.replaces_id = fact.replaces_id or (replaces.id if replaces else None)
+        add_quote(session, workspace, fact.id, claim.quote, author.origin == "agent")
+        recorded.append(fact)
+    session.flush()
+    if new:
+        session.execute(_FIND_PAIRS, {"workspace": workspace, "new": new})
+    return recorded
+
+
+def _new(
+    workspace: int,
+    source_id: int | None,
+    subject: int,
+    thing: int | None,
+    claim: Claim,
+    vector: np.ndarray,
+    author: Author,
+) -> Fact:
+    found = " ".join(words(claim.statement))
+    fact = Fact(
+        workspace_id=workspace,
+        source_id=source_id,
+        subject_id=subject,
+        predicate=claim.predicate,
+        object_id=thing,
+        object_text=claim.object if isinstance(claim.object, str) else None,
+        statement=claim.statement,
+        valid_from=claim.valid_from,
+        valid_to=claim.valid_to,
+        stated_on=claim.stated_on,
+        status="proposed",
+        origin=author.origin,
+        proposed_by_token_id=author.token_id,
+        proposed_by_member_id=author.member_id,
+        search=func.setweight(func.to_tsvector("english", found), literal_column("'A'")).op("||")(
+            func.setweight(func.to_tsvector("indonesian", found), literal_column("'B'"))
+        ),
+        embedding=vector,
+    )
+    if author.origin == "owner" and author.member_id is None:
+        _trust_by_rule(fact)
+    return fact
+
+
+def _trust_by_rule(fact: Fact) -> None:
+    fact.status, fact.origin = "active", "owner"
+    fact.decided_by_rule, fact.decided_at = OWNER_RULE, func.now()
+
+
+def _known(
+    session: Session,
+    workspace: int,
+    source: int | None,
+    subject: int,
+    thing: int | None,
+    new: Claim,
+) -> Fact | None:
+    """The fact that says the same already, whether it is trusted, waiting or rejected.
+
+    One that was dropped because another fact says the same leads to that other fact.
+    """
+    about_the_same = session.scalars(
+        select(Fact)
+        .where(
+            Fact.workspace_id == workspace,
+            or_(
+                literal(source, BigInteger).is_(None),
+                Fact.source_id == source,
+                Fact.source_id.is_(None),
+            ),
+            Fact.subject_id == subject,
+            Fact.object_id.is_not_distinct_from(thing),
+            Fact.status != "superseded",
+        )
+        .order_by((Fact.status == "active").desc(), Fact.id)
+    )
+    for fact in about_the_same:
+        same_dates = None in (fact.valid_from, new.valid_from) or fact.valid_from == new.valid_from
+        if (
+            same_dates
+            and key(fact.predicate) == key(new.predicate)
+            and (thing or key(fact.object_text or "") == key(str(new.object)))
+        ):
+            return _same_as(session, fact) if fact.decided_by_rule == SAME_RULE else fact
+    return None
+
+
+def _same_as(session: Session, dropped: Fact) -> Fact:
+    pair, other = aliased(FactPair), aliased(Fact)
+    ends = pair.older_id, pair.newer_id
+    kept = session.scalar(
+        select(other)
+        .join(pair, (pair.workspace_id == other.workspace_id) & other.id.in_(ends))
+        .where(
+            other.workspace_id == dropped.workspace_id,
+            other.id != dropped.id,
+            literal(dropped.id).in_(ends),
+            pair.verdict == "same",
+            other.status.in_(["active", "proposed"]),
+        )
+        .order_by(other.id)
+        .limit(1)
+    )
+    return kept or dropped
+
+
+def is_current(session: Session, fact: Fact) -> bool:
+    """Does a recall find it today?"""
+    where = Where(fact.workspace_id)
+    return bool(session.scalar(_IS_CURRENT, where.values | {"fact": fact.id}))
+
+
+_IS_CURRENT = text(
+    f"SELECT EXISTS (SELECT FROM facts f WHERE f.id = :fact AND {visible.FACTS})"  # noqa: S608
+)
+
+
+def add_quote(
+    session: Session, workspace: int, fact: int, quote: Quote, by_agent: bool = False
+) -> None:
+    new = insert(FactQuote).values(
+        workspace_id=workspace,
+        fact_id=fact,
+        document_id=quote.document,
+        start_char=quote.start,
+        end_char=quote.end,
+        by_agent=by_agent,
+    )
+    session.execute(
+        new.on_conflict_do_update(
+            index_elements=[
+                FactQuote.workspace_id,
+                FactQuote.fact_id,
+                FactQuote.document_id,
+                FactQuote.start_char,
+            ],
+            # What a model read in a document stays that, also when an agent cites the same place.
+            set_={"by_agent": FactQuote.by_agent & new.excluded.by_agent},
+        )
+    )
+
+
+# Which facts might a new one contradict? Those that share a thing with it and sound alike.
+_FIND_PAIRS = text(f"""
+INSERT INTO fact_pairs (workspace_id, older_id, newer_id)
+SELECT :workspace, least(new.id, other.id), greatest(new.id, other.id)
+FROM facts new CROSS JOIN LATERAL (
+    SELECT id FROM facts o
+    WHERE o.workspace_id = :workspace AND o.id <> new.id AND o.status IN ('proposed', 'active')
+        AND (o.source_id = new.source_id OR o.source_id IS NULL OR new.source_id IS NULL)
+        AND (o.subject_id IN (new.subject_id, new.object_id)
+            OR o.object_id IN (new.subject_id, new.object_id))
+        AND 1 - (o.embedding <=> new.embedding) >= {ALIKE}
+    ORDER BY o.embedding <=> new.embedding, o.id LIMIT {MOST_COMPARED}
+) AS other
+WHERE new.workspace_id = :workspace AND new.id = ANY(:new)
+ON CONFLICT DO NOTHING
+""")  # noqa: S608 (only constants from this file are inserted)
+
+
+def vouch(session: Session, source: Source, member_id: int) -> int:
+    """A person says that a folder is their own. From now on a rule trusts what it states.
+
+    Gives back how many facts that were waiting count now.
+    """
+    source.origin, source.vouched_by_member_id = "owner", member_id
+    waiting = session.scalars(
+        select(Fact).where(
+            Fact.workspace_id == source.workspace_id,
+            Fact.source_id == source.id,
+            Fact.status == "proposed",
+            Fact.origin == "imported",
+        )
+    ).all()
+    for fact in waiting:
+        _trust_by_rule(fact)
+    session.flush()
+    return len(waiting)
+
+
+def replace(old: Fact, new: Fact) -> None:
+    """Close a fact on the day its successor began. It stays, and names the successor."""
+    ended = new.valid_from or new.stated_on
+    if old.valid_from and ended <= old.valid_from:
+        ended = old.valid_from + timedelta(days=1)
+    old.valid_to = min(old.valid_to, ended) if old.valid_to else ended
+    old.status, old.superseded_by_id, old.retired_at = "superseded", new.id, func.now()
+
+
+def settle(session: Session, workspace: int, pair: FactPair, verdict: Verdict) -> None:
+    """Act on what the comparison of two facts said, as far as no person has to agree."""
+    pair.verdict = verdict
+    facts = session.scalars(
+        select(Fact).where(
+            Fact.workspace_id == workspace, Fact.id.in_([pair.older_id, pair.newer_id])
+        )
+    ).all()
+    if any(fact.status not in ("active", "proposed") for fact in facts):
+        return
+    if verdict == "same":
+        keep, extra = sorted(facts, key=lambda f: (-_trust(f), f.id))
+        if extra.decided_by_member_id is None:
+            _give_quotes(session, extra, keep)
+            _reject_by_rule(extra, SAME_RULE)
+    elif verdict == "replaced":
+        old, new = sorted(facts, key=lambda f: (f.valid_from or f.stated_on, f.id))
+        if _trust(new) > _trust(old) == 0:
+            _reject_by_rule(old, OUTDATED_RULE)
+        elif _trust(new) >= _trust(old) > 0:
+            replace(old, new)
+        else:
+            # The new one is trusted less. A person decides, and sees what it would replace.
+            new.replaces_id = old.id
+            pair.verdict = "contradiction"
+
+
+def _trust(fact: Fact) -> int:
+    """2 for a fact that a person approved, 1 for one that a rule trusts, 0 for a proposal."""
+    if fact.status == "proposed":
+        return 0
+    return 2 if fact.decided_by_member_id else 1
+
+
+def _reject_by_rule(fact: Fact, rule: str) -> None:
+    fact.status, fact.decided_by_rule, fact.decided_at = "rejected", rule, func.now()
+
+
+def _give_quotes(session: Session, giver: Fact, taker: Fact) -> None:
+    quotes = session.scalars(
+        select(FactQuote).where(
+            FactQuote.workspace_id == giver.workspace_id, FactQuote.fact_id == giver.id
+        )
+    ).all()
+    for one in quotes:
+        quote = Quote(one.document_id, one.start_char, one.end_char)
+        add_quote(session, taker.workspace_id, taker.id, quote, one.by_agent)

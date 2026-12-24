@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from factkeeper.db.models import (
+    EMBEDDING_WIDTH,
     ApiToken,
     AuditEvent,
     Entity,
@@ -42,7 +43,7 @@ class World:
                 scopes=["recall", "propose"],
             )
         )
-        self.service = self.add(Entity(kind="service", name="billing"))
+        self.service = self.add(Entity(kind="system", name="billing"))
 
     def add[Row: (Member, ApiToken, Entity, Fact, AuditEvent)](self, row: Row) -> Row:
         row.workspace_id = self.workspace.id
@@ -57,6 +58,10 @@ class World:
             "predicate": "runs on",
             "object_text": "PostgreSQL 18",
             "statement": "The billing service runs on PostgreSQL 18.",
+            "stated_on": NOW.date(),
+            "tokens": 9,
+            "search": "",
+            "embedding": [0.0] * EMBEDDING_WIDTH,
             "status": "proposed",
             "origin": "agent",
             "proposed_by_token_id": self.token.id,
@@ -152,6 +157,33 @@ def test_replacing_a_fact_closes_it_and_keeps_it(world: World) -> None:
     world.session.execute(replace.values(link | {"valid_to": NOW.date(), "retired_at": NOW}))
     world.session.refresh(old)
     assert old.decided_by_member_id == world.person.id
+
+
+def test_an_unreviewed_fact_cannot_replace_an_approved_one(world: World) -> None:
+    old = world.fact(status="active", decided_at=NOW, decided_by_member_id=world.person.id)
+    by_rule = {"origin": "owner", "proposed_by_token_id": None, "decided_by_rule": "owner-file"}
+    new = world.fact(status="active", decided_at=NOW, **by_rule)
+    closed = {"superseded_by_id": new.id, "valid_to": NOW.date(), "retired_at": NOW}
+    with pytest.raises(IntegrityError, match="an unreviewed fact cannot replace"):
+        world.session.execute(
+            update(Fact).where(Fact.id == old.id).values(status="superseded", **closed)
+        )
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        pytest.param({"statement": "It runs on MySQL."}, id="other words"),
+        pytest.param(
+            {"decided_by_member_id": None, "decided_by_rule": "x", "status": "rejected"},
+            id="other decider",
+        ),
+    ],
+)
+def test_only_a_person_changes_what_a_person_decided(world: World, tamper: dict[str, Any]) -> None:
+    fact = world.fact(status="active", decided_at=NOW, decided_by_member_id=world.person.id)
+    with pytest.raises(IntegrityError, match="only a person can change"):
+        world.session.execute(update(Fact).where(Fact.id == fact.id).values(**tamper))
 
 
 @pytest.mark.parametrize("scopes", [["approve"], ["recall", "approve"], []])

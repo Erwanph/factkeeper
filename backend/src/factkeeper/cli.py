@@ -19,6 +19,7 @@ from factkeeper import __version__
 from factkeeper.client import syncing
 from factkeeper.client.http import Client, Unreachable
 from factkeeper.config import Settings
+from factkeeper.contract import Proposal
 from factkeeper.errors import Refused
 
 
@@ -163,6 +164,90 @@ def open_(handle: str, budget: Budget = 1500, as_json: AsJson = False) -> None:
     with _service(as_json) as client:
         opened = client.open_source(handle, budget)
     _print_json(opened) if as_json else typer.echo(opened["text"])
+
+
+@app.command()
+def history(about: str, budget: Budget = 800, as_json: AsJson = False) -> None:
+    """Show what was true about one thing over time. Takes a name, or a fact such as F12."""
+    with _service(as_json) as client:
+        found = client.history(about, budget)
+    _print_json(found) if as_json else typer.echo(found["text"])
+
+
+@app.command()
+def propose(
+    subject: Annotated[str, typer.Argument(help="The full name of a thing.")],
+    relation: Annotated[str, typer.Argument(help='Such as "runs on" or "was chosen because".')],
+    object_: Annotated[str, typer.Argument(metavar="OBJECT", help="A thing, value or reason.")],
+    evidence: Annotated[
+        str, typer.Option(help="The exact words it is based on, or a citation such as P12.")
+    ],
+    scope: Annotated[str | None, typer.Option(help="The project it belongs to.")] = None,
+    since: Annotated[
+        datetime | None, typer.Option(formats=["%Y-%m-%d"], help="The first day it was true.")
+    ] = None,
+    replaces: Annotated[str | None, typer.Option(help="An outdated fact, such as F12.")] = None,
+    as_json: AsJson = False,
+) -> None:
+    """Propose a fact. It counts only after a person has approved it in the web app."""
+    day = since.date() if since else None
+    proposal = Proposal(subject, relation, object_, evidence, scope, day, replaces)
+    with _service(as_json) as client:
+        proposed = client.propose(proposal)
+    _print_json(proposed) if as_json else typer.echo(proposed["text"])
+
+
+@app.command()
+def review(as_json: AsJson = False) -> None:
+    """List what waits for a decision. Decide in the web app, where a person signs in."""
+    with _service(as_json) as client:
+        waiting = client.proposals()
+    if as_json:
+        _print_json({"proposals": waiting})
+        return
+    for fact in waiting:
+        typer.echo(f"[{fact['handle']}] {fact['statement']} ({fact['when']})")
+        for quote in fact["quotes"][:1]:
+            typer.echo(f"  {quote['scope']}: {quote['path']}:{quote['first_line']}")
+    typer.echo(f"{len(waiting)} waiting." if waiting else "Nothing is waiting.")
+
+
+@app.command()
+def extract(
+    scope: str,
+    most: Annotated[int, typer.Option(min=1, help="Stop after so many requests.")] = 1000,
+    as_json: AsJson = False,
+) -> None:
+    """Let a model read the documents of a scope for facts. Needs a key for OpenRouter.
+
+    Every request is saved, so it can be stopped at any time and run again. Text that did not change
+    is not read twice.
+    """
+    with _service(as_json) as client:
+        for number in range(1, most + 1):
+            step = client.extract(scope)
+            if as_json:
+                _print_json(step)
+            elif step["passages"]:
+                dropped = sum(step["dropped"].values())
+                typer.echo(
+                    f"{number}: {step['facts']} facts from {step['passages']} passages,"
+                    f" {dropped} dropped, {step['left']} passages left"
+                )
+            elif step["compared"]:
+                typer.echo(f"{number}: compared {step['compared']} pairs of facts")
+            if not step["passages"] and not step["compared"]:
+                break
+
+
+@app.command()
+def export(
+    scope: Annotated[str | None, typer.Option(help="Only this project.")] = None,
+) -> None:
+    """Print every trusted fact with its sources, as one JSON object per line."""
+    with _service(as_json=True) as client:
+        for fact in client.export(scope):
+            _print_json(fact)
 
 
 @app.command()

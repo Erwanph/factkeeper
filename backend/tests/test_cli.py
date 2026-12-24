@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import sqlalchemy
 from pydantic import SecretStr
 from typer.testing import CliRunner
 
@@ -100,6 +101,52 @@ def test_a_folder_goes_in_and_a_cited_answer_comes_out(
     assert "shop" in runner.invoke(app, ["scopes"]).stdout
 
 
+def test_facts_go_from_a_document_to_an_answer(use_service: Settings, tmp_path: Path) -> None:
+    root = tmp_path / "plant"
+    root.mkdir()
+    (root / "a.md").write_text("Billing runs on Oracle.\n")
+    (root / "b.md").write_text("Billing runs on Postgres.\n")
+    runner.invoke(app, ["add", str(root)])
+
+    def run(*arguments: str) -> str:
+        result = runner.invoke(app, list(arguments))
+        assert result.exit_code == ExitCode.OK, result.output
+        return result.stdout
+
+    assert run("extract", "plant") == "1: 2 facts from 2 passages, 0 dropped, 0 passages left\n"
+    # Nobody has said that the folder is theirs, so both facts wait for a person.
+    listed = run("review").splitlines()
+    assert [line.split("] ")[-1].split(" (")[0] for line in listed if line.startswith("[")] == [
+        "Billing runs on Oracle",
+        "Billing runs on Postgres",
+    ]
+    assert "  plant: a.md:1" in listed
+    assert run("export") == ""
+
+    engine = sqlalchemy.create_engine(use_service.database_url.get_secret_value())
+    with engine.begin() as database:
+        database.execute(
+            sqlalchemy.text(
+                "WITH me AS (INSERT INTO members (workspace_id, subject, display_name, role)"
+                " SELECT id, 'me', 'Rina', 'owner' FROM workspaces RETURNING id)"
+                " UPDATE facts SET status = 'active', decided_by_member_id = me.id,"
+                " decided_at = now() FROM me"
+            )
+        )
+    engine.dispose()
+    assert run("recall", "database", "--scope", "plant").startswith("Facts that a person approved:")
+    assert run("history", "billing").count("Billing runs on") == 2
+    exported = [json.loads(line) for line in run("export", "--scope", "plant").splitlines()]
+    assert [fact["quotes"][0]["path"] for fact in exported] == ["a.md", "b.md"]
+
+
+def test_a_proposal_from_the_command_line_waits_too(use_service: Settings) -> None:
+    fact = ["propose", "Oven", "bakes", "bread", "--evidence", "It does.", "--since", "2026-01-02"]
+    proposed = json.loads(runner.invoke(app, [*fact, "--json"]).stdout)
+    assert proposed["fact"]["trust"] == "waiting"
+    assert proposed["fact"]["valid_from"] == "2026-01-02"
+
+
 @pytest.mark.parametrize(
     ("arguments", "code", "says"),
     [
@@ -107,6 +154,8 @@ def test_a_folder_goes_in_and_a_cited_answer_comes_out(
         (["open", "hello"], ExitCode.REFUSED, "is not a citation"),
         (["recall", "x", "--scope", "nope"], ExitCode.REFUSED, "no scope called"),
         (["sync", "nope"], ExitCode.REFUSED, "no scope called"),
+        (["extract", "nope"], ExitCode.REFUSED, "no scope called"),
+        (["history", "nope"], ExitCode.REFUSED, "No fact is about"),
         (["recall", ""], ExitCode.REFUSED, "query: "),
         (["recall", "x", "--budget", "5"], ExitCode.USAGE, "budget"),
         (["add", "does-not-exist"], ExitCode.USAGE, "does-not-exist"),

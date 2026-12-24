@@ -1,51 +1,15 @@
 """Storing documents and finding them again."""
 
-import hashlib
 from datetime import date
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from conftest import TopicEmbedder
-from factkeeper.db.models import Document, Passage, Recall, Workspace
+from factkeeper.db.models import Document, Passage, Recall
 from factkeeper.errors import Conflict, NotFound, Refused
-from factkeeper.memory import reading, recall, sync
-from factkeeper.memory.caller import Caller
-
-
-class Memory:
-    """One workspace, with short names for the calls under test."""
-
-    def __init__(self, session: Session, slug: str) -> None:
-        self.session = session
-        self.embedder = TopicEmbedder()
-        workspace = Workspace(slug=slug, name=slug)
-        session.add(workspace)
-        session.flush()
-        self.id = workspace.id
-
-    def plan(self, files: dict[str, str], name: str = "notes", uri: str = "") -> sync.Plan:
-        listed = [
-            sync.Listed(path, hashlib.sha256(body.encode()).hexdigest())
-            for path, body in files.items()
-        ]
-        return sync.plan(self.session, self.id, name, uri or name, "folder", listed)
-
-    def add(self, files: dict[str, str], day: date | None = None, name: str = "notes") -> None:
-        for path in self.plan(files, name).wanted:
-            self.store(path, files[path], day, name)
-
-    def store(
-        self, path: str, body: str, day: date | None = None, name: str = "notes"
-    ) -> sync.Stored:
-        return sync.store(self.session, self.embedder, self.id, name, path, body, day)
-
-    def ask(
-        self, query: str, budget: int = 800, scope: str | None = None, as_of: date | None = None
-    ) -> recall.Answer:
-        caller = Caller(self.id, frozenset(), "cli", "pytest")
-        return recall.recall(self.session, self.embedder, caller, query, budget, scope, as_of)
+from factkeeper.memory import reading, sync
+from helpers import Memory
 
 
 @pytest.fixture

@@ -6,15 +6,16 @@ transaction, so an interrupted sync is simply repeated and carries on where it s
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 import numpy as np
-from sqlalchemy import func, select, text, update
+from sqlalchemy import ColumnElement, func, or_, select, text, update
 from sqlalchemy.orm import Session
 
-from factkeeper.db.models import Document, Passage, Source
+from factkeeper.db.models import Document, FactQuote, Passage, Source
 from factkeeper.embedding import Embedder
 from factkeeper.errors import Conflict, NotFound, Refused
+from factkeeper.memory.facts import Quote, add_quote
 from factkeeper.memory.search import to_sql
 from factkeeper.text import passages, secrets
 from factkeeper.text.words import words
@@ -81,14 +82,19 @@ def store(
             f"{path} was not stored. Line {first.line} looks like a secret ({first.kind}).",
             "Remove it, or mark an example with the comment gitleaks:allow.",
         )
-    source = find_source(session, workspace_id, source_name)
+    source = _not_the_agents(find_source(session, workspace_id, source_name))
     digest = func.sha256(func.convert_to(body, "UTF8"))
     cut = passages.split(body)
-    known = _known_vectors(session, source, path)
+    before = _version_before(session, source, path, digest)
+    known = _known_passages(session, before) if before else {}
+    # A document under a new path gets new vectors, because the path is part of what is embedded.
+    same_path = before is not None and before.path == path
     texts = [(p.heading, body[p.start : p.end]) for p in cut]
-    missing = [key for key in dict.fromkeys(texts) if key not in known]
-    vectors = embedder.encode([f"{path}\n{heading or ''}\n{part}" for heading, part in missing])
-    known.update((key, to_sql(vector)) for key, vector in zip(missing, vectors, strict=True))
+    missing = [key for key in dict.fromkeys(texts) if not (same_path and key in known)]
+    embedded = embedder.encode([f"{path}\n{heading or ''}\n{part}" for heading, part in missing])
+    vectors = {key: one.vector for key, one in known.items()} | {
+        key: to_sql(vector) for key, vector in zip(missing, embedded, strict=True)
+    }
 
     # From here on, a second sync of the same source waits.
     session.refresh(source, with_for_update=True)
@@ -129,11 +135,16 @@ def store(
                     "tokens": embedder.count(part),
                     "head_words": " ".join(words(f"{path} {passage.heading or ''}")),
                     "body_words": " ".join(words(part)),
-                    "vector": known[passage.heading, part],
+                    "vector": vectors[passage.heading, part],
+                    "read_at": known[passage.heading, part].read_at
+                    if (passage.heading, part) in known
+                    else None,
                 }
                 for position, (passage, (_, part)) in enumerate(zip(cut, texts, strict=True))
             ],
         )
+    if before is not None:
+        _carry_quotes_over(session, before, document)
     return Stored(path, len(cut), len(missing))
 
 
@@ -141,14 +152,14 @@ def store(
 _INSERT_PASSAGE = text("""
 INSERT INTO passages (
     workspace_id, document_id, position, heading, body, start_char, end_char, tokens, search,
-    embedding
+    embedding, read_at
 ) VALUES (
     :workspace, :document, :position, :heading, :body, :start, :end, :tokens,
     setweight(to_tsvector('english', :body_words), 'A')
     || setweight(to_tsvector('indonesian', :body_words), 'B')
     || setweight(to_tsvector('english', :head_words), 'C')
     || setweight(to_tsvector('indonesian', :head_words), 'D'),
-    CAST(:vector AS vector)
+    CAST(:vector AS vector), :read_at
 )
 """)
 
@@ -173,7 +184,7 @@ def _find_or_create(session: Session, workspace_id: int, name: str, uri: str, ki
         .with_for_update()
     )
     if same_uri is not None:
-        return same_uri
+        return _not_the_agents(same_uri)
     taken = session.scalar(
         select(Source).where(Source.workspace_id == workspace_id, Source.name == name)
     )
@@ -187,27 +198,60 @@ def _find_or_create(session: Session, workspace_id: int, name: str, uri: str, ki
     return source
 
 
-def _known_vectors(
-    session: Session, source: Source, path: str
-) -> dict[tuple[str | None, str], str]:
-    """Vectors of the latest version of this file. Most edits leave most passages alone."""
-    latest = (
-        select(Document.id)
+def _not_the_agents(source: Source) -> Source:
+    if source.origin == "agent":
+        raise Refused(f"{source.name} holds the words of agents. No folder can be stored there.")
+    return source
+
+
+def _version_before(
+    session: Session, source: Source, path: str, digest: ColumnElement[bytes]
+) -> Document | None:
+    """The latest version of this file, or the same text under the path it had before."""
+    return session.scalar(
+        select(Document)
         .where(
             Document.workspace_id == source.workspace_id,
             Document.source_id == source.id,
-            Document.path == path,
+            or_(Document.path == path, Document.sha256 == digest),
         )
-        .order_by(Document.id.desc())
+        .order_by((Document.path == path).desc(), Document.id.desc())
         .limit(1)
-        .scalar_subquery()
     )
+
+
+@dataclass(frozen=True)
+class _Known:
+    vector: str
+    read_at: datetime | None
+
+
+def _known_passages(session: Session, document: Document) -> dict[tuple[str | None, str], _Known]:
+    """Most edits leave most passages alone. Those need no new vector, and no model reads them."""
     rows = session.execute(
-        select(Passage.heading, Passage.body, Passage.embedding).where(
-            Passage.workspace_id == source.workspace_id, Passage.document_id == latest
+        select(Passage.heading, Passage.body, Passage.embedding, Passage.read_at).where(
+            Passage.workspace_id == document.workspace_id, Passage.document_id == document.id
         )
     )
-    return {(heading, body): to_sql(np.asarray(vector)) for heading, body, vector in rows}
+    return {
+        (heading, body): _Known(to_sql(np.asarray(vector)), read_at)
+        for heading, body, vector, read_at in rows
+    }
+
+
+def _carry_quotes_over(session: Session, before: Document, now: Document) -> None:
+    """A fact stays as long as its words are still in the document, wherever they moved to."""
+    quotes = session.scalars(
+        select(FactQuote).where(
+            FactQuote.workspace_id == before.workspace_id, FactQuote.document_id == before.id
+        )
+    ).all()
+    for quote in quotes:
+        words_of_it = before.body[quote.start_char : quote.end_char]
+        start = now.body.find(words_of_it)
+        if start >= 0:
+            place = Quote(now.id, start, start + len(words_of_it))
+            add_quote(session, now.workspace_id, quote.fact_id, place, quote.by_agent)
 
 
 def _retire(session: Session, document: Document, replaced_on: date | None) -> None:

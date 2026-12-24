@@ -12,9 +12,11 @@ from benchmark.memory import Memory
 from benchmark.projects import Files, Project
 from benchmark.questions import Language, Question
 from factkeeper.llm import Message, OpenRouter, Usage
+from factkeeper.memory.recall import Using
 
-# A0 reads files, A1 has a notes file, A2 has a memory that searches text.
-ARMS = ("A0", "A1", "A2")
+# A0 reads files, and A1 has a notes file. The others have a memory, and look into it in three ways.
+LOOKS_INTO: dict[str, Using] = {"A2": "text", "A3": "graph", "A4": "both"}
+ARMS = ("A0", "A1", *LOOKS_INTO)
 BUDGET = 800  # tokens of recalled text
 MOST_REQUESTS = 10  # for one answer with file tools
 
@@ -93,7 +95,8 @@ class Arms:
         if job.arm == "A1":
             shown = f"Notes about the project:\n\n{self._notes_of(project)}"
         else:
-            recalled = self._memory.recall(project, question, BUDGET).text
+            using = LOOKS_INTO[job.arm]
+            recalled = self._memory.recall(project, question, BUDGET, using).text
             shown = f"From the project's memory:\n\n{recalled}"
         return Given([system, {"role": "user", "content": f"{shown}\n\nQuestion: {question}"}])
 

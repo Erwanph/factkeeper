@@ -6,8 +6,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 
-from factkeeper.memory import reading, recall, sync
+from factkeeper.contract import Proposal
+from factkeeper.extraction import Step
+from factkeeper.memory import proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller
+from factkeeper.memory.views import FactView
 from factkeeper.service import Service
 
 router = APIRouter(prefix="/v1")
@@ -39,6 +42,24 @@ class RecallRequest(BaseModel):
     budget: Budget = 800
     scope: str | None = None
     as_of: date | None = None
+    using: recall.Using = "both"
+
+
+Short = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class ProposalRequest(BaseModel):
+    subject: Short
+    relation: Short
+    object: Annotated[str, Field(min_length=1, max_length=300)]
+    evidence: Annotated[str, Field(min_length=1, max_length=1400)]
+    scope: str | None = None
+    since: date | None = None
+    replaces: str | None = None
+
+
+class ExtractRequest(BaseModel):
+    scope: Name
 
 
 class ListedFile(BaseModel):
@@ -62,14 +83,45 @@ class DocumentUpload(BaseModel):
 
 @router.post("/recall")
 def post_recall(service: TheService, caller: TheCaller, asked: RecallRequest) -> recall.Answer:
-    return service.recall(caller, asked.query, asked.budget, asked.scope, asked.as_of)
+    return service.recall(caller, asked.query, asked.budget, asked.scope, asked.as_of, asked.using)
 
 
 @router.get("/open/{handle}")
 def get_open(
     service: TheService, caller: TheCaller, handle: str, budget: Budget = 1500
-) -> reading.Opened:
+) -> reading.Opened | reading.OpenedFact:
     return service.open_source(caller, handle, budget)
+
+
+@router.get("/history")
+def get_history(
+    service: TheService, caller: TheCaller, about: str, budget: Budget = 800
+) -> reading.History:
+    return service.history(caller, about, budget)
+
+
+@router.post("/facts")
+def post_fact(
+    service: TheService, caller: TheCaller, proposal: ProposalRequest
+) -> proposing.Proposed:
+    """Propose a fact. There is no request that approves one with a token."""
+    return service.propose(caller, Proposal(**proposal.model_dump()))
+
+
+@router.get("/proposals")
+def get_proposals(service: TheService, caller: TheCaller) -> list[FactView]:
+    return service.proposals(caller)
+
+
+@router.get("/export")
+def get_export(service: TheService, caller: TheCaller, scope: str | None = None) -> list[FactView]:
+    return service.export(caller, scope)
+
+
+@router.post("/extract")
+def post_extract(service: TheService, caller: TheCaller, asked: ExtractRequest) -> Step:
+    """Let the model read the next documents of a scope for facts. Takes up to a few minutes."""
+    return service.extract(caller, asked.scope)
 
 
 @router.get("/scopes")

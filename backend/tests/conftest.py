@@ -4,14 +4,12 @@ The server is the one FACTKEEPER_DATABASE_URL points to: `docker compose up -d d
 laptop, a service container in CI. The database named in that URL is never touched.
 """
 
-import re
 import threading
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import contextmanager
 from uuid import uuid4
 
-import numpy as np
 import pytest
 import uvicorn
 from pydantic import SecretStr
@@ -22,7 +20,8 @@ from factkeeper.api.app import create_app
 from factkeeper.config import Settings
 from factkeeper.db import migrate
 from factkeeper.db.engine import make_engine
-from factkeeper.db.models import EMBEDDING_WIDTH
+from factkeeper.llm import OpenRouter
+from helpers import SimpleModel, TopicEmbedder
 
 
 @contextmanager
@@ -74,32 +73,6 @@ def session(engine: Engine) -> Iterator[Session]:
         transaction.rollback()
 
 
-class TopicEmbedder:
-    """Stands in for the model. Two texts mean the same when they are about the same topic."""
-
-    TOPICS = (
-        {"database", "postgres", "basis", "sql"},
-        {"bread", "oven", "roti"},
-        {"login", "password", "masuk"},
-        {"deploy", "release", "rilis"},
-    )
-
-    def count(self, text: str) -> int:
-        return len(re.findall(r"\w+|[^\w\s]", text))
-
-    def encode(self, texts: Sequence[str]) -> list[np.ndarray]:
-        vectors = []
-        for one in texts:
-            words = set(re.findall(r"\w+", one.lower()))
-            vector = np.zeros(EMBEDDING_WIDTH, np.float32)
-            for position, topic in enumerate(self.TOPICS):
-                vector[position] = len(words & topic)
-            if not vector.any():
-                vector[-1] = 1
-            vectors.append(vector / np.linalg.norm(vector))
-        return vectors
-
-
 @pytest.fixture
 def embedder() -> TopicEmbedder:
     return TopicEmbedder()
@@ -114,8 +87,13 @@ def service() -> Iterator[Settings]:
         with engine.begin() as connection:
             connection.execute(text("INSERT INTO workspaces (slug, name) VALUES ('default', 'x')"))
         engine.dispose()
-        config = uvicorn.Config(create_app(settings, TopicEmbedder()), port=0, log_config=None)
-        server = uvicorn.Server(config)
+
+        def model_for(workspace: int, run: str) -> OpenRouter:
+            return SimpleModel().connect(calls, run, workspace)
+
+        calls = make_engine(settings)
+        service = create_app(settings, TopicEmbedder(), model_for)
+        server = uvicorn.Server(uvicorn.Config(service, port=0, log_config=None))
         thread = threading.Thread(target=server.run)
         thread.start()
         while not server.started:
@@ -126,6 +104,7 @@ def service() -> Iterator[Settings]:
         finally:
             server.should_exit = True
             thread.join()
+            calls.dispose()
 
 
 @pytest.fixture

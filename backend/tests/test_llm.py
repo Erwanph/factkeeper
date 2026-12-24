@@ -1,9 +1,7 @@
 """The model client: what it sends, what it does after a failure, and what it writes down."""
 
-import json
 from collections.abc import Callable, Iterator
 from decimal import Decimal
-from typing import Any
 
 import httpx2 as httpx
 import pytest
@@ -14,6 +12,7 @@ from sqlalchemy.orm import Session
 from factkeeper.config import Settings
 from factkeeper.db.models import ModelCall
 from factkeeper.llm import ATTEMPTS, ModelFailed, OpenRouter, QuotaUsedUp, Usage
+from helpers import Endpoint, answer
 
 ASKED = [{"role": "user", "content": "Hello"}]
 
@@ -23,51 +22,12 @@ class Colour(BaseModel):
     name: str
 
 
-def answer(content: str | None = "Hi", finish: str = "stop", **message: Any) -> httpx.Response:
-    usage = {
-        "prompt_tokens": 1000,
-        "completion_tokens": 100,
-        "prompt_tokens_details": {"cached_tokens": 400},
-        "cost": 0,
-    }
-    choice = {"finish_reason": finish, "message": {"role": "assistant", "content": content}}
-    choice["message"] |= message  # type: ignore[operator]
-    named = {"provider": "Decart", "model": "z-ai/glm-5.3:free"}
-    return httpx.Response(200, json={**named, "choices": [choice], "usage": usage})
-
-
-class Endpoint:
-    """OpenRouter with a script: it gives these answers one after the other."""
-
-    def __init__(self, *answers: httpx.Response | Exception, left: int = 50) -> None:
-        self.answers = list(answers)
-        self.left = left
-        self.bodies: list[dict[str, Any]] = []
-        self.slept: list[float] = []
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/key"):
-            requests = {"remaining": self.left}
-            return httpx.Response(200, json={"data": {"free_model_daily_requests": requests}})
-        self.bodies.append(json.loads(request.content))
-        given = self.answers.pop(0)
-        if isinstance(given, Exception):
-            raise given
-        return given
-
-
 Connect = Callable[[Endpoint], OpenRouter]
 
 
 @pytest.fixture
 def connect(engine: Engine) -> Iterator[Connect]:
-    settings = Settings(openrouter_api_key="sk-test")  # type: ignore[arg-type]
-
-    def to(endpoint: Endpoint) -> OpenRouter:
-        transport = httpx.MockTransport(endpoint)
-        return OpenRouter(settings, engine, "r", transport=transport, sleep=endpoint.slept.append)
-
-    yield to
+    yield lambda endpoint: endpoint.connect(engine)
     with Session(engine) as session, session.begin():
         session.execute(delete(ModelCall))
 

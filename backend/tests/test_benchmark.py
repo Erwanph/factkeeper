@@ -23,10 +23,10 @@ from benchmark.questions import DEVELOPMENT, KINDS, Question
 from benchmark.report import markdown, report
 from benchmark.results import Results
 from benchmark.runner import Plan, Runner
-from conftest import TopicEmbedder
 from factkeeper.config import Settings
-from factkeeper.db.models import ModelCall, Workspace
+from factkeeper.db.models import Fact, ModelCall, Workspace
 from factkeeper.llm import OpenRouter, QuotaUsedUp
+from helpers import TopicEmbedder
 
 
 def test_the_questions_are_split_as_the_protocol_says() -> None:
@@ -119,6 +119,11 @@ class Endpoint:
             return {"content": json.dumps({"grades": grades})}
         if shown.startswith("<document"):
             return {"content": "The oven runs at 230 degrees.\n" + "more\n" * 3000}
+        if "The project is called shop." in shown:
+            line = next(line for line in shown.splitlines() if "Postgres" in line).split()[0]
+            return {
+                "content": f"{line} | shop | system | uses the database | Postgres | tool | - | -"
+            }
         if "tools" in body and body["messages"][-1]["role"] == "user":
             function = {"name": "search", "arguments": '{"pattern": "postgres|oven"}'}
             return {"tool_calls": [{"id": "1", "type": "function", "function": function}]}
@@ -134,6 +139,7 @@ class Bench:
 
     def __init__(self, shop: Project, engine: Engine, settings: Settings, folder: Path) -> None:
         self.endpoint = Endpoint()
+        self.said: list[str] = []
         self.folder = folder
         self.questions = [
             Question("sh-why-1", shop, "why", "Which database?", "Basis data apa?", "Postgres", ()),
@@ -160,7 +166,7 @@ class Bench:
             return (results.folder_for(project) / f"notes/{project.name}.md").read_text("utf-8")
 
         arms_ = Arms(self._memory, notes_of)
-        runner = Runner(self._model, arms_, TopicEmbedder(), results, "v1", lambda _: None)
+        runner = Runner(self._model, arms_, self._memory, results, "v1", self.said.append)
         runner.run(Plan("dev", self.questions, arms, rounds, control=self.questions))
         return self.results()
 
@@ -170,6 +176,8 @@ def bench(shop: Project, tmp_path: Path, database: Settings, engine: Engine) -> 
     yield Bench(shop, engine, database, tmp_path / "results")
     with Session(engine) as session, session.begin():
         session.execute(delete(ModelCall))
+        # A document cannot go while a fact quotes it, so the facts go first.
+        session.execute(delete(Fact))
         session.execute(delete(Workspace).where(Workspace.slug == WORKSPACE))
 
 
@@ -200,6 +208,22 @@ def test_a_run_from_the_questions_to_the_tables(bench: Bench, engine: Engine) ->
     assert {tuple(item) for item in items} == {
         ("number", "question", "correct_answer", "given_answer")
     }
+
+
+def test_the_graph_is_filled_once_and_its_cost_is_known(bench: Bench, engine: Engine) -> None:
+    bench.endpoint.left = 100
+    results = bench.run("A3")
+    assert bench.said[0] == "shop: 1 facts, 0 passages left"
+    cost = results.read("ingestion.json")["shop"]["A3"]
+    assert (cost["finished"], cost["facts"], cost["things"]) == (True, 1, 2)
+    with Session(engine) as session:
+        read = select(ModelCall.list_price_usd).where(ModelCall.role == "extract")
+        assert [Decimal(cost["list_price_usd"])] == session.scalars(read).all()
+    jobs = results.read("run-dev.json")["jobs"]
+    given = {name.split()[1]: results.answers[one]["answer"] for name, one in jobs.items()}
+    assert given == {"sh-why-1": "Postgres", "sh-where-1": "UNKNOWN", "sh-absent-1": "UNKNOWN"}
+    bench.run("A3", "A4")
+    assert sum("facts" in line for line in bench.said) == 1
 
 
 def test_a_run_stops_before_a_conversation_it_cannot_finish(bench: Bench) -> None:

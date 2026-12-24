@@ -36,6 +36,10 @@ siapa suatu sudah supaya tanpa tapi telah tentang tersebut tetapi tiap tidak unt
 _FILLERS = frozenset(f"{_ENGLISH_FILLERS} {_INDONESIAN_FILLERS}".split())
 
 
+def is_filler(word: str) -> bool:
+    return word.lower() in _FILLERS
+
+
 def words(text: str) -> list[str]:
     found = []
     for token in _TOKEN.findall(text):
