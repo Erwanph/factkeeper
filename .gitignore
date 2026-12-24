@@ -1,0 +1,34 @@
+# Secrets. Only the example file is committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Private study notes
+notes/
+
+# Python
+__pycache__/
+.venv/
+*.egg-info/
+dist/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Node and Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+playwright-report/
+
+# Local tools
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

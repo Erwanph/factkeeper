@@ -1,0 +1,381 @@
+"""The tables behind Factkeeper.
+
+Three rules shape them. docs/adr explains why.
+
+1. Every key starts with workspace_id, and so does every foreign key. A row cannot point
+   into another workspace, and code cannot load a row without naming its workspace.
+2. The original text is kept, with every past version. Facts point at positions in it.
+3. How a fact became trusted is part of the fact, and the database refuses the combinations
+   that would let an agent trust its own writing.
+"""
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Identity,
+    Index,
+    MetaData,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_N_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+    type_annotation_map = {  # noqa: RUF012 (SQLAlchemy reads this as a plain class attribute)
+        str: Text,
+        int: BigInteger,
+        datetime: DateTime(timezone=True),
+        dict[str, Any]: JSONB,
+        list[str]: ARRAY(Text),
+    }
+
+
+def refers_to(table: str, column: str) -> ForeignKeyConstraint:
+    """A foreign key that also has to match on workspace_id. Deleting the target is refused."""
+    return ForeignKeyConstraint(["workspace_id", column], [f"{table}.workspace_id", f"{table}.id"])
+
+
+def part_of(table: str, column: str) -> ForeignKeyConstraint:
+    """Like refers_to, for rows that have no meaning without the target and go with it."""
+    return ForeignKeyConstraint(
+        ["workspace_id", column],
+        [f"{table}.workspace_id", f"{table}.id"],
+        ondelete="CASCADE",
+    )
+
+
+def one_of(column: str, *values: str) -> CheckConstraint:
+    """Text plus a check instead of a Postgres enum, which is awkward to change later."""
+    allowed = ", ".join(f"'{value}'" for value in values)
+    return CheckConstraint(f"{column} IN ({allowed})", name=column)
+
+
+class Workspace(Base):
+    """One separate memory. Nothing is shared between two workspaces."""
+
+    __tablename__ = "workspaces"
+    __table_args__ = (CheckConstraint("slug ~ '^[a-z0-9][a-z0-9-]{0,62}$'", name="slug"),)
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    slug: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class InWorkspace:
+    """The two columns that identify a row in every table below."""
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True, sort_order=-2
+    )
+    # A small number rather than a UUID, because agents pay for it: a citation such as F1234
+    # costs about 3 tokens, a UUID about 23.
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True, sort_order=-1)
+
+
+class Member(InWorkspace, Base):
+    """A person. Only people can approve what an agent proposes."""
+
+    __tablename__ = "members"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "subject"),
+        one_of("role", "owner", "reviewer", "reader"),
+    )
+
+    # The user ID from the identity provider. Factkeeper stores no passwords.
+    subject: Mapped[str]
+    display_name: Mapped[str]
+    role: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ApiToken(InWorkspace, Base):
+    """What an agent or a script signs in with. There is no scope for approving facts."""
+
+    __tablename__ = "api_tokens"
+    __table_args__ = (
+        refers_to("members", "created_by_member_id"),
+        CheckConstraint(
+            "cardinality(scopes) > 0 AND scopes <@ ARRAY['recall', 'propose']", name="scopes"
+        ),
+    )
+
+    created_by_member_id: Mapped[int]
+    name: Mapped[str]
+    token_sha256: Mapped[bytes] = mapped_column(unique=True)
+    scopes: Mapped[list[str]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class Source(InWorkspace, Base):
+    """Something Factkeeper reads from: a folder, one note, or one agent session."""
+
+    __tablename__ = "sources"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "uri"),
+        one_of("kind", "folder", "note", "session"),
+        one_of("origin", "owner", "imported", "agent"),
+    )
+
+    kind: Mapped[str]
+    uri: Mapped[str]
+    # Who wrote the text. It decides whether a rule may trust facts found in it.
+    origin: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Document(InWorkspace, Base):
+    """One version of one file. A changed file adds a row and retires the previous one."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        part_of("sources", "source_id"),
+        Index(
+            "uq_documents_current_version",
+            "workspace_id",
+            "source_id",
+            "path",
+            unique=True,
+            postgresql_where=text("retired_at IS NULL"),
+        ),
+    )
+
+    source_id: Mapped[int]
+    path: Mapped[str]
+    body: Mapped[str]
+    sha256: Mapped[bytes]
+    recorded_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    retired_at: Mapped[datetime | None]
+
+
+class Chunk(InWorkspace, Base):
+    """A passage of a document, the unit that search returns.
+
+    The search and embedding columns arrive with recall in phase 1, because the width of an
+    embedding depends on a model that has not been chosen yet.
+    """
+
+    __tablename__ = "chunks"
+    __table_args__ = (
+        part_of("documents", "document_id"),
+        UniqueConstraint("workspace_id", "document_id", "position"),
+        CheckConstraint(
+            "start_char >= 0 AND end_char - start_char = char_length(body)", name="range"
+        ),
+    )
+
+    document_id: Mapped[int]
+    position: Mapped[int]
+    heading: Mapped[str | None]
+    body: Mapped[str]
+    start_char: Mapped[int]
+    end_char: Mapped[int]
+
+
+class Entity(InWorkspace, Base):
+    """A person, project, service or decision that facts talk about."""
+
+    __tablename__ = "entities"
+    __table_args__ = (UniqueConstraint("workspace_id", "kind", "name"),)
+
+    kind: Mapped[str]
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class EntityAlias(InWorkspace, Base):
+    """Another name for an entity. Two entities may share one, so recall can say so."""
+
+    __tablename__ = "entity_aliases"
+    __table_args__ = (
+        part_of("entities", "entity_id"),
+        UniqueConstraint("workspace_id", "entity_id", "alias"),
+        Index("ix_entity_aliases_lower_alias", "workspace_id", text("lower(alias)")),
+    )
+
+    entity_id: Mapped[int]
+    alias: Mapped[str]
+
+
+class Fact(InWorkspace, Base):
+    """One statement, when it was true, and how it became trusted.
+
+    Two clocks run side by side. valid_from and valid_to say when the statement was true in
+    the world. recorded_at, decided_at and retired_at say what Factkeeper believed, and when.
+    """
+
+    __tablename__ = "facts"
+    __table_args__ = (
+        refers_to("entities", "subject_id"),
+        refers_to("entities", "object_id"),
+        refers_to("members", "proposed_by_member_id"),
+        refers_to("api_tokens", "proposed_by_token_id"),
+        refers_to("members", "decided_by_member_id"),
+        refers_to("facts", "superseded_by_id"),
+        one_of("status", "proposed", "active", "superseded", "rejected"),
+        one_of("origin", "owner", "imported", "agent"),
+        CheckConstraint("num_nonnulls(object_id, object_text) = 1", name="one_object"),
+        CheckConstraint("valid_to > valid_from", name="valid_range"),
+        CheckConstraint(
+            "num_nonnulls(proposed_by_member_id, proposed_by_token_id) <= 1", name="one_author"
+        ),
+        # A token belongs to an agent, so it cannot claim that the owner wrote something.
+        CheckConstraint(
+            "proposed_by_token_id IS NULL OR origin = 'agent'", name="token_writes_as_agent"
+        ),
+        # Nothing leaves 'proposed' without a recorded decision by exactly one person or rule.
+        CheckConstraint(
+            "CASE WHEN status = 'proposed'"
+            " THEN decided_at IS NULL AND num_nonnulls(decided_by_member_id, decided_by_rule) = 0"
+            " ELSE decided_at IS NOT NULL"
+            " AND num_nonnulls(decided_by_member_id, decided_by_rule) = 1 END",
+            name="decision_is_recorded",
+        ),
+        # A rule may trust what the owner wrote. Anything else needs a person.
+        CheckConstraint(
+            "decided_by_rule IS NULL OR origin = 'owner' OR status = 'rejected'",
+            name="rule_trusts_only_owner",
+        ),
+        CheckConstraint(
+            "CASE WHEN status = 'superseded'"
+            " THEN num_nonnulls(superseded_by_id, valid_to, retired_at) = 3"
+            " ELSE num_nonnulls(superseded_by_id, retired_at) = 0 END",
+            name="superseded_is_closed",
+        ),
+        Index(None, "workspace_id", "subject_id", "status"),
+        Index(None, "workspace_id", "object_id", "status"),
+    )
+
+    subject_id: Mapped[int]
+    predicate: Mapped[str]
+    # What the subject relates to: another entity, or a plain value such as "PostgreSQL 18".
+    object_id: Mapped[int | None]
+    object_text: Mapped[str | None]
+    statement: Mapped[str]
+
+    # Days, not instants, because documents date decisions by day. NULL means unknown or open.
+    valid_from: Mapped[date | None]
+    valid_to: Mapped[date | None]
+
+    status: Mapped[str]
+    # The least trusted origin among the sources this fact was read from.
+    origin: Mapped[str]
+    recorded_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Both empty means the extraction pipeline found the fact.
+    proposed_by_member_id: Mapped[int | None]
+    proposed_by_token_id: Mapped[int | None]
+    # An active fact with decided_by_rule set is what the interface calls "unreviewed".
+    decided_by_member_id: Mapped[int | None]
+    decided_by_rule: Mapped[str | None]
+    decided_at: Mapped[datetime | None]
+    superseded_by_id: Mapped[int | None]
+    retired_at: Mapped[datetime | None]
+
+
+class FactQuote(Base):
+    """Where a document supports a fact.
+
+    Only the position is stored. The words are read from the document, so a quote cannot say
+    something its source does not.
+    """
+
+    __tablename__ = "fact_quotes"
+    __table_args__ = (
+        part_of("facts", "fact_id"),
+        refers_to("documents", "document_id"),
+        CheckConstraint("start_char >= 0 AND end_char > start_char", name="range"),
+    )
+
+    workspace_id: Mapped[int] = mapped_column(primary_key=True)
+    fact_id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(primary_key=True)
+    start_char: Mapped[int] = mapped_column(primary_key=True)
+    end_char: Mapped[int]
+
+
+class Recall(InWorkspace, Base):
+    """One question asked of the memory. Shows how often agents use it and what it costs them."""
+
+    __tablename__ = "recalls"
+    __table_args__ = (
+        refers_to("api_tokens", "token_id"),
+        one_of("interface", "mcp", "cli", "rest", "web"),
+    )
+
+    token_id: Mapped[int | None]
+    interface: Mapped[str]
+    query: Mapped[str]
+    as_of: Mapped[date | None]
+    budget_tokens: Mapped[int]
+    returned_tokens: Mapped[int]
+    item_count: Mapped[int]
+    latency_ms: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ModelCall(Base):
+    """One call to a language model. Every cost shown anywhere is computed from these rows."""
+
+    __tablename__ = "model_calls"
+    __table_args__ = (one_of("outcome", "ok", "truncated", "refused", "error"),)
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    # Empty for benchmark runs, which belong to no workspace.
+    workspace_id: Mapped[int | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="SET NULL")
+    )
+    run_id: Mapped[str] = mapped_column(index=True)
+    role: Mapped[str]
+    provider: Mapped[str]
+    model: Mapped[str]
+    input_tokens: Mapped[int]
+    cached_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    # What was charged, and what the same tokens cost at the paid model's list price.
+    # With a free model the first is zero, and only the second makes a comparison possible.
+    billed_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+    list_price_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+    latency_ms: Mapped[int]
+    outcome: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AuditEvent(InWorkspace, Base):
+    """Who did what. A trigger refuses to change or delete a row, unless its workspace goes."""
+
+    __tablename__ = "audit_events"
+    __table_args__ = (
+        one_of("actor_kind", "member", "agent", "rule", "system"),
+        Index(None, "workspace_id", "happened_at"),
+    )
+
+    happened_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    actor_kind: Mapped[str]
+    actor: Mapped[str]
+    action: Mapped[str]
+    subject: Mapped[str]
+    detail: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))

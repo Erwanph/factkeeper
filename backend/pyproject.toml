@@ -1,0 +1,56 @@
+[project]
+name = "factkeeper"
+version = "0.1.0"
+description = "Agent memory you can audit: every fact keeps its source, its history and who approved it."
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20",
+    "fastapi>=0.168",
+    "psycopg[binary]>=3.3",
+    "pydantic-settings>=2.16",
+    "sqlalchemy>=2.1",
+    "structlog>=26.1",
+    "typer>=0.29",
+    "uvicorn>=0.58",
+]
+
+[project.scripts]
+factkeeper = "factkeeper.cli:app"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "mypy>=2.5",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/factkeeper"]
+
+[tool.alembic]
+script_location = "%(here)s/src/factkeeper/migrations"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S", "PT", "DTZ", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"] # assert is how pytest works
+"src/factkeeper/migrations/versions/*" = ["E501"] # generated column lists, long by nature
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
