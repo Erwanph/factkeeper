@@ -31,7 +31,7 @@ How to run and test it is in the [README](../README.md).
 | The page is usable | Automatic accessibility checks at 1280 and 375 pixels, in light and dark mode, and once with the keyboard only |
 | The images have no known serious holes | Trivy finds nothing rated high or critical that has a fix |
 | The secret guards work | A random fake key was refused by the commit hook, and found by the CI scan even after a later commit had removed it |
-| CI | Not run yet, because the repository is not on GitHub |
+| CI | Not run yet. GitHub did not start the jobs, because Actions is blocked on the account |
 
 ## Weak or not verified
 
@@ -47,7 +47,8 @@ How to run and test it is in the [README](../README.md).
 - **`/health/ready` tells everyone the versions in use.** Hide it before the public demo.
 - **The benchmark numbers for quota and size are guesses** until the pilot of five questions.
 - **The neighbours were read, not tried.**
-- **Only Windows 11 and the Ubuntu of GitHub Actions were tested**, not macOS.
+- **Only this Windows 11 laptop was tested.** The backend checks also passed in a Linux container.
+  The browser tests have not run on Linux, and nothing has run on macOS.
 
 ## Next: phase 1, a thin slice
 
@@ -77,4 +78,5 @@ through Factkeeper, with sources, using at most 800 tokens of recalled text for 
 | Decision | Needed before | Why |
 | --- | --- | --- |
 | Buy $10 of OpenRouter credit once, or not | Phase 2 | It raises the free quota from 50 to 1,000 requests a day. The benchmark needs about 13,000 requests, so 262 days or 15. The credit itself stays unspent |
+| Unblock GitHub Actions | CI can run | The reason is on the Billing and licensing page of the account, which only he can open |
 | Licence | The repository goes public | Without one nobody may use the code |

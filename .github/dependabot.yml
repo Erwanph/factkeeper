@@ -1,5 +1,12 @@
-# Once a month, one pull request per ecosystem. The cooldown skips releases younger than a week,
-# because a hijacked release is usually found and pulled within days.
+# Once a month, one pull request per ecosystem with minor and patch updates. Major versions are
+# raised by hand, because they move together: Node with its types and its runtime image, ESLint
+# with Node, Python with the type checks, and pgvector with the version that Neon runs.
+#
+# The cooldown skips releases younger than a week, because a hijacked release is usually found and
+# pulled within days. Images have none. Their tags are rebuilt so often that a cooldown would also
+# skip the security fixes.
+#
+# Dependabot does not see the uv image in backend/Dockerfile or the tools in ci.yml.
 version: 2
 updates:
   - package-ecosystem: uv
@@ -7,20 +14,28 @@ updates:
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     groups: { python: { patterns: ["*"] } }
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     groups: { npm: { patterns: ["*"] } }
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule: { interval: monthly }
-    cooldown: { default-days: 7 }
     groups: { images: { patterns: ["*"] } }
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
+      - { dependency-name: python, update-types: ["version-update:semver-minor"] }
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: monthly }
-    cooldown: { default-days: 7 }
+    ignore:
+      - dependency-name: pgvector/pgvector
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
