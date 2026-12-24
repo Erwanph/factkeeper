@@ -9,10 +9,13 @@ import httpx2 as httpx
 import pytest
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.orm import Session
 
 from factkeeper import mcp_tools
 from factkeeper.config import Settings
+from factkeeper.db.models import Member, Workspace
+from passkey import unsigned
 
 
 @pytest.fixture(scope="module")
@@ -25,22 +28,23 @@ def tokens(service: Settings) -> dict[str, str]:
         "expired": (["recall"], "2020-01-01", None),
         "revoked": (["recall"], None, "2020-01-01"),
     }
+    with Session(engine) as session, session.begin():
+        workspace = session.scalar(select(Workspace.id))
+        person = Member(workspace_id=workspace, subject="x", display_name="Rina", role="owner")
+        session.add(person)
+        session.flush()
+        signature = unsigned(session, person)
     with engine.begin() as connection:
-        member = connection.scalar(
-            text(
-                "INSERT INTO members (workspace_id, subject, display_name, role)"
-                " SELECT id, 'x', 'Rina', 'owner' FROM workspaces RETURNING id"
-            )
-        )
         for name, (scopes, expires, revoked) in cases.items():
             connection.execute(
                 text(
-                    "INSERT INTO api_tokens (workspace_id, created_by_member_id, name,"
+                    "INSERT INTO api_tokens (workspace_id, signature_id, name,"
                     " token_sha256, scopes, expires_at, revoked_at)"
-                    " SELECT id, :member, :name, :hash, :scopes, :expires, :revoked FROM workspaces"
+                    " SELECT id, :signature, :name, :hash, :scopes, :expires, :revoked"
+                    " FROM workspaces"
                 ),
                 {
-                    "member": member,
+                    "signature": signature,
                     "name": name,
                     "hash": hashlib.sha256(name.encode()).digest(),
                     "scopes": scopes,

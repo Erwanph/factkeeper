@@ -38,5 +38,8 @@ class Settings(BaseSettings):
     # Reading facts out of documents needs a model. Everything else works without one.
     openrouter_api_key: SecretStr | None = None
     model: str = "z-ai/glm-5.3:free"
+    # Where people open the web app. A passkey belongs to one address, so this has to match it. The
+    # name localhost works without HTTPS, and 127.0.0.1 cannot have a passkey at all.
+    web_origin: str = "http://localhost:3100"
     # A web page can make a browser send requests to this machine, but it cannot choose these names.
     allowed_hosts: str = "localhost,127.0.0.1,api"

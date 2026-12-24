@@ -113,7 +113,7 @@ class Searchable:
 
 
 class Member(InWorkspace, Base):
-    """A person. Only people can approve what an agent proposes."""
+    """A person. Only people can decide about what an agent proposes."""
 
     __tablename__ = "members"
     __table_args__ = (
@@ -121,11 +121,97 @@ class Member(InWorkspace, Base):
         one_of("role", "owner", "reviewer", "reader"),
     )
 
-    # The user ID from the identity provider. Factkeeper stores no passwords.
+    # What identifies them to a passkey, or "issuer|user" for an identity provider.
     subject: Mapped[str]
     display_name: Mapped[str]
     role: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    removed_at: Mapped[datetime | None]
+
+
+class Passkey(InWorkspace, Base):
+    """What a person signs in and decides with. The secret half never leaves their device.
+
+    A passkey that is not used any more stays here, because it proves what was signed with it.
+    """
+
+    __tablename__ = "passkeys"
+    __table_args__ = (refers_to("members", "member_id"),)
+
+    member_id: Mapped[int]
+    name: Mapped[str]
+    credential_id: Mapped[bytes] = mapped_column(unique=True)
+    public_key: Mapped[bytes]
+    sign_count: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class Invitation(InWorkspace, Base):
+    """Lets somebody create a passkey, once."""
+
+    __tablename__ = "invitations"
+    __table_args__ = (
+        refers_to("signatures", "signature_id"),
+        refers_to("members", "member_id"),
+        one_of("role", "owner", "reviewer", "reader"),
+    )
+
+    # Empty when it was made on the command line, by somebody who can open the database.
+    signature_id: Mapped[int | None]
+    # Set when a member wants to use one more device.
+    member_id: Mapped[int | None]
+    name: Mapped[str]
+    role: Mapped[str]
+    code_sha256: Mapped[bytes] = mapped_column(unique=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+class SignIn(InWorkspace, Base):
+    """One browser in which a person is signed in. It may look. Every change needs the passkey."""
+
+    __tablename__ = "sign_ins"
+    __table_args__ = (part_of("members", "member_id"),)
+
+    member_id: Mapped[int]
+    token_sha256: Mapped[bytes] = mapped_column(unique=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+
+
+class Challenge(Base):
+    """What a passkey is asked to sign. It goes with the answer, so no answer counts twice."""
+
+    __tablename__ = "challenges"
+    __table_args__ = (one_of("purpose", "join", "sign_in", "sign"),)
+
+    value: Mapped[bytes] = mapped_column(primary_key=True)
+    purpose: Mapped[str]
+    detail: Mapped[dict[str, Any]]
+    expires_at: Mapped[datetime]
+
+
+class Signature(InWorkspace, Base):
+    """What a person decided with one touch of their passkey: about facts, folders and access.
+
+    The document is kept word for word. Its hash is what the passkey signed, so anybody can check
+    later that the person decided exactly this, without having to trust this database. A trigger
+    refuses to change or delete a row.
+    """
+
+    __tablename__ = "signatures"
+    __table_args__ = (refers_to("members", "member_id"), refers_to("passkeys", "passkey_id"))
+
+    member_id: Mapped[int]
+    passkey_id: Mapped[int]
+    document: Mapped[str]
+    client_data: Mapped[bytes]
+    authenticator_data: Mapped[bytes]
+    signature: Mapped[bytes]
+    signed_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class ApiToken(InWorkspace, Base):
@@ -133,14 +219,14 @@ class ApiToken(InWorkspace, Base):
 
     __tablename__ = "api_tokens"
     __table_args__ = (
-        refers_to("members", "created_by_member_id"),
+        refers_to("signatures", "signature_id"),
         CheckConstraint(
             "cardinality(scopes) > 0 AND scopes <@ ARRAY['recall', 'propose', 'sync']",
             name="scopes",
         ),
     )
 
-    created_by_member_id: Mapped[int]
+    signature_id: Mapped[int]
     name: Mapped[str]
     token_sha256: Mapped[bytes] = mapped_column(unique=True)
     scopes: Mapped[list[str]]
@@ -154,16 +240,14 @@ class Source(InWorkspace, Base):
 
     __tablename__ = "sources"
     __table_args__ = (
-        refers_to("members", "vouched_by_member_id"),
+        refers_to("signatures", "signature_id"),
         UniqueConstraint("workspace_id", "uri"),
         UniqueConstraint("workspace_id", "name"),
         CheckConstraint("name ~ '^[a-z0-9][a-z0-9._-]{0,62}$'", name="name"),
         one_of("kind", "folder", "note", "session"),
         one_of("origin", "owner", "imported", "agent"),
-        # Saying "I wrote this" lets a rule trust the facts in it, so a person has to say it.
-        CheckConstraint(
-            "origin <> 'owner' OR vouched_by_member_id IS NOT NULL", name="owner_is_vouched_for"
-        ),
+        # Saying "I wrote this" lets a rule trust the facts in it, so a person has to sign it.
+        CheckConstraint("origin <> 'owner' OR signature_id IS NOT NULL", name="owner_signed"),
     )
 
     kind: Mapped[str]
@@ -171,7 +255,7 @@ class Source(InWorkspace, Base):
     uri: Mapped[str]
     # Who wrote the text. It decides whether a rule may trust facts found in it.
     origin: Mapped[str]
-    vouched_by_member_id: Mapped[int | None]
+    signature_id: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     synced_at: Mapped[datetime | None]
 
@@ -262,7 +346,7 @@ class Fact(InWorkspace, Searchable, Base):
     Two clocks run side by side. valid_from and valid_to say when the statement was true in
     the world. recorded_at, decided_at and retired_at say what Factkeeper believed, and when.
 
-    A trigger refuses to let a fact that no person approved replace one that a person did.
+    A trigger keeps what a person decided: only another signed decision can change it.
     """
 
     __tablename__ = "facts"
@@ -273,6 +357,7 @@ class Fact(InWorkspace, Searchable, Base):
         refers_to("members", "proposed_by_member_id"),
         refers_to("api_tokens", "proposed_by_token_id"),
         refers_to("members", "decided_by_member_id"),
+        refers_to("signatures", "signature_id"),
         refers_to("facts", "superseded_by_id"),
         refers_to("facts", "replaces_id"),
         one_of("status", "proposed", "active", "superseded", "rejected"),
@@ -293,6 +378,10 @@ class Fact(InWorkspace, Searchable, Base):
             " ELSE decided_at IS NOT NULL"
             " AND num_nonnulls(decided_by_member_id, decided_by_rule) = 1 END",
             name="decision_is_recorded",
+        ),
+        # A person decides with a signature. `factkeeper verify` checks that it is a real one.
+        CheckConstraint(
+            "num_nonnulls(decided_by_member_id, signature_id) <> 1", name="person_signed"
         ),
         # A rule may trust what the owner wrote. Anything else needs a person.
         CheckConstraint(
@@ -333,10 +422,13 @@ class Fact(InWorkspace, Searchable, Base):
     # Both empty means the extraction pipeline found the fact.
     proposed_by_member_id: Mapped[int | None]
     proposed_by_token_id: Mapped[int | None]
+    # The program of the agent, such as "claude-code 2.1", as it names itself.
+    proposed_with: Mapped[str | None]
     # An active fact with decided_by_rule set is what the interface calls "unreviewed".
     decided_by_member_id: Mapped[int | None]
     decided_by_rule: Mapped[str | None]
     decided_at: Mapped[datetime | None]
+    signature_id: Mapped[int | None]
     superseded_by_id: Mapped[int | None]
     retired_at: Mapped[datetime | None]
     # The fact that a proposal wants to replace. Nothing happens to it before a person agrees.
@@ -380,7 +472,9 @@ class FactQuote(Base):
         CheckConstraint("start_char >= 0 AND end_char > start_char", name="range"),
     )
 
-    workspace_id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
     fact_id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(primary_key=True)
     start_char: Mapped[int] = mapped_column(primary_key=True)

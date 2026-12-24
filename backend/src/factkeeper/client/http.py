@@ -86,6 +86,10 @@ class Client:
         facts: list[dict[str, Any]] = self._send("GET", "/v1/export", params=asked)
         return facts
 
+    def signatures(self) -> list[dict[str, Any]]:
+        signed: list[dict[str, Any]] = self._send("GET", "/v1/signatures")
+        return signed
+
     def extract(self, scope: str) -> dict[str, Any]:
         """One request to the model, which may think for minutes."""
         step: dict[str, Any] = self._send(

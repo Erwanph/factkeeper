@@ -1,15 +1,16 @@
-"""What `factkeeper init` and `factkeeper doctor` do. No other command needs the database."""
+"""What `factkeeper init`, `doctor` and `invite` do. No other command needs the database."""
 
 from dataclasses import asdict
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import OperationalError
 
-from factkeeper import health, logs
+from factkeeper import accounts, audit, health, logs
 from factkeeper.config import Settings
 from factkeeper.db import migrate
-from factkeeper.db.engine import make_engine
+from factkeeper.db.engine import make_engine, transaction
 from factkeeper.db.models import Workspace
 
 
@@ -44,3 +45,20 @@ def doctor() -> dict[str, Any]:
         report = health.without_service(settings.url, health.run_checks(engine))
         engine.dispose()
     return asdict(report)
+
+
+def invite(name: str, role: str) -> str:
+    """Whoever can open the database can do this. It shows in the activity log."""
+    logs.configure("WARNING", as_json=False)
+    settings = Settings()
+    engine = make_engine(settings)
+    try:
+        with transaction(engine) as session:
+            workspace = session.scalars(
+                select(Workspace.id).where(Workspace.slug == settings.open_workspace)
+            ).one()
+            code = accounts.invite(session, workspace, name, role)
+            audit.note(session, workspace, "system", "factkeeper invite", "invite", name, role=role)
+    finally:
+        engine.dispose()
+    return f"{settings.web_origin}/join?code={code}"

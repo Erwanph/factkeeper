@@ -17,6 +17,7 @@ from factkeeper.db.models import EMBEDDING_WIDTH, Member, Workspace
 from factkeeper.llm import OpenRouter
 from factkeeper.memory import recall, sync
 from factkeeper.memory.caller import Caller
+from passkey import unsigned
 
 
 class TopicEmbedder:
@@ -79,7 +80,7 @@ class Memory:
     def vouch(self, scope: str = "notes") -> None:
         """Its owner says: I wrote this folder."""
         source = sync.find_source(self.session, self.id, scope)
-        source.origin, source.vouched_by_member_id = "owner", self.person.id
+        source.origin, source.signature_id = "owner", unsigned(self.session, self.person)
         self.session.flush()
 
     def ask(

@@ -6,11 +6,14 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 
+from factkeeper import decisions
+from factkeeper.api.people import Session, get_people
 from factkeeper.contract import Proposal
 from factkeeper.extraction import Step
-from factkeeper.memory import proposing, reading, recall, sync
+from factkeeper.memory import graph, proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller
 from factkeeper.memory.views import FactView
+from factkeeper.people import People
 from factkeeper.service import Service
 
 router = APIRouter(prefix="/v1")
@@ -23,9 +26,15 @@ def get_service(request: Request) -> Service:
 
 def get_caller(
     service: Annotated[Service, Depends(get_service)],
+    people: Annotated[People, Depends(get_people)],
     authorization: Annotated[str | None, Header()] = None,
     user_agent: Annotated[str | None, Header()] = None,
+    session: Session = None,
 ) -> Caller:
+    """A program with its token, or a signed-in person who looks at their own workspace."""
+    if session and not authorization:
+        person = people.who(session)
+        return Caller(person.workspace_id, frozenset({"recall"}), "web", person.name)
     return service.caller(authorization, user_agent)
 
 
@@ -116,6 +125,17 @@ def get_proposals(service: TheService, caller: TheCaller) -> list[FactView]:
 @router.get("/export")
 def get_export(service: TheService, caller: TheCaller, scope: str | None = None) -> list[FactView]:
     return service.export(caller, scope)
+
+
+@router.get("/graph")
+def get_graph(service: TheService, caller: TheCaller, scope: str | None = None) -> graph.Graph:
+    return service.graph(caller, scope)
+
+
+@router.get("/signatures")
+def get_signatures(service: TheService, caller: TheCaller) -> list[decisions.SignedDocument]:
+    """What `factkeeper verify` checks, on a computer that does not have to trust this one."""
+    return service.signed_documents(caller)
 
 
 @router.post("/extract")

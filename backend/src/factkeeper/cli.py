@@ -29,6 +29,7 @@ class ExitCode(IntEnum):
     USAGE = 2  # wrong arguments, reported by Typer
     NOT_READY = 3  # the service or the database does not answer, or needs `factkeeper init`
     REFUSED = 4  # understood, but not possible or not allowed. The message says what to do
+    NOT_SIGNED = 5  # `factkeeper verify` found something that no person signed
 
 
 app = typer.Typer(
@@ -36,7 +37,8 @@ app = typer.Typer(
     add_completion=False,
     pretty_exceptions_enable=False,
     help="Agent memory you can audit.",
-    epilog="Exit codes: 0 ok, 1 unexpected error, 2 wrong arguments, 3 not ready, 4 refused.",
+    epilog="Exit codes: 0 ok, 1 unexpected error, 2 wrong arguments, 3 not ready, 4 refused,"
+    " 5 not signed.",
 )
 
 AsJson = Annotated[bool, typer.Option("--json", help="Print the result as one JSON object.")]
@@ -248,6 +250,57 @@ def export(
     with _service(as_json=True) as client:
         for fact in client.export(scope):
             _print_json(fact)
+
+
+@app.command()
+def verify(
+    key: Annotated[
+        list[str] | None,
+        typer.Option(help="Accept only this fingerprint. Can be given more than once."),
+    ] = None,
+    as_json: AsJson = False,
+) -> None:
+    """Check on this computer that a person signed what counts as approved.
+
+    Compare the fingerprint with the one the web app shows on the Access page.
+    """
+    # Checking signatures needs a library that no other command loads.
+    from factkeeper.client import verifying
+
+    with _service(as_json) as client:
+        signed, facts, scopes = client.signatures(), client.export(None), client.scopes()
+    report = verifying.verify(signed, facts, scopes, Settings().web_origin, key or ())
+    if as_json:
+        _print_json(asdict(report))
+    else:
+        for one in report.keys:
+            typer.echo(
+                f"key {one.fingerprint}  {one.signed_by}, {one.decisions} decisions in"
+                f" {one.documents} signatures, the last on {one.last}"
+            )
+        typer.echo(f"{report.approved} approved facts, {report.unreviewed} that a rule trusts")
+        for problem in report.problems:
+            typer.echo(f"  {problem}", err=True)
+        typer.echo("Something is not signed." if report.problems else "Everything is signed.")
+    if report.problems:
+        raise typer.Exit(ExitCode.NOT_SIGNED)
+
+
+@app.command()
+def invite(
+    name: str,
+    role: Annotated[str, typer.Option(help="owner, reviewer or reader")] = "owner",
+    as_json: AsJson = False,
+) -> None:
+    """Make a link that lets somebody create a passkey. Needs the database, like init.
+
+    The first owner of a service that others can reach needs one. Later, owners invite people in the
+    web app.
+    """
+    from factkeeper import setup
+
+    link = setup.invite(name, role)
+    _print_json({"link": link}) if as_json else typer.echo(link)
 
 
 @app.command()

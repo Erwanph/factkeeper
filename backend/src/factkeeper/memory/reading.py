@@ -57,6 +57,7 @@ class Scope:
     documents: int
     passages: int
     synced_at: datetime | None
+    signature: int | None  # where its owner said that they wrote it
 
 
 def parse_handle(handle: str) -> tuple[str, int]:
@@ -260,6 +261,6 @@ def scopes(session: Session, workspace_id: int) -> list[Scope]:
         .order_by(Source.name)
     )
     return [
-        Scope(s.name, s.kind, s.uri, s.origin, documents, passages, s.synced_at)
+        Scope(s.name, s.kind, s.uri, s.origin, documents, passages, s.synced_at, s.signature_id)
         for s, documents, passages in rows
     ]

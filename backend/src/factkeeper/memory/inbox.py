@@ -1,0 +1,107 @@
+"""What waits for a person, with everything they need to decide it."""
+
+from dataclasses import dataclass
+from typing import Literal, get_args
+
+from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session, aliased
+
+from factkeeper.db.models import Fact, FactPair, Source
+from factkeeper.memory.reading import parse_handle
+from factkeeper.memory.views import FactView, views
+
+# In the order in which they matter: what an agent wants the memory to believe, what cannot all be
+# true, and what a model read in a folder that nobody has called their own.
+Kind = Literal["agent", "contradiction", "imported"]
+KINDS: tuple[Kind, ...] = get_args(Kind)
+
+
+@dataclass(frozen=True)
+class Item:
+    kind: Kind
+    fact: FactView
+    # What it would replace, contradicts or sounds like, with the words those rest on.
+    against: list[FactView]
+
+
+@dataclass(frozen=True)
+class Folder:
+    """An imported scope with facts that wait. One decision about the folder settles all of them."""
+
+    scope: str
+    uri: str
+    waiting: int
+
+
+@dataclass(frozen=True)
+class Inbox:
+    items: list[Item]
+    waiting: dict[Kind, int]
+    folders: list[Folder]
+
+
+def inbox(session: Session, workspace: int, most: int) -> Inbox:
+    items, waiting = list[Item](), dict[Kind, int]()
+    for kind in KINDS:
+        query = _of_kind(workspace, kind)
+        waiting[kind] = session.scalar(select(func.count()).select_from(query.subquery())) or 0
+        ids = session.scalars(query.order_by(Fact.id).limit(most - len(items))).all()
+        items += _items(session, workspace, kind, views(session, workspace, ids, True))
+    return Inbox(items, waiting, _folders(session, workspace))
+
+
+def _of_kind(workspace: int, kind: Kind) -> Select[int]:
+    query = select(Fact.id).where(Fact.workspace_id == workspace)
+    if kind != "contradiction":
+        return query.where(Fact.status == "proposed", Fact.origin == kind)
+    # Two facts that count and cannot both be true. The one that was found later stands for both.
+    older = aliased(Fact)
+    clash = (
+        select(FactPair.newer_id)
+        .join(
+            older, (older.workspace_id == FactPair.workspace_id) & (older.id == FactPair.older_id)
+        )
+        .where(
+            FactPair.workspace_id == workspace,
+            FactPair.verdict == "contradiction",
+            older.status == "active",
+        )
+    )
+    return query.where(Fact.status == "active", Fact.id.in_(clash))
+
+
+def _items(session: Session, workspace: int, kind: Kind, facts: list[FactView]) -> list[Item]:
+    named = {
+        fact.handle: [
+            one.handle
+            for one in (
+                *([fact.would_replace] if fact.would_replace else []),
+                *fact.disagrees_with,
+                *fact.similar,
+            )
+        ]
+        for fact in facts
+    }
+    wanted = {handle for handles in named.values() for handle in handles}
+    ids = [parse_handle(handle)[1] for handle in wanted]
+    others = {fact.handle: fact for fact in views(session, workspace, ids, True)}
+    return [
+        Item(kind, fact, [others[one] for one in dict.fromkeys(named[fact.handle])])
+        for fact in facts
+    ]
+
+
+def _folders(session: Session, workspace: int) -> list[Folder]:
+    rows = session.execute(
+        select(Source.name, Source.uri, func.count(Fact.id))
+        .join(Fact, (Fact.workspace_id == Source.workspace_id) & (Fact.source_id == Source.id))
+        .where(
+            Source.workspace_id == workspace,
+            Source.origin == "imported",
+            Fact.status == "proposed",
+            Fact.origin == "imported",
+        )
+        .group_by(Source.workspace_id, Source.id)
+        .order_by(Source.name)
+    )
+    return [Folder(*row) for row in rows]

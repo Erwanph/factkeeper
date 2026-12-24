@@ -1,24 +1,24 @@
-"""Everything a caller can ask for, one transaction each.
+"""Everything a program can ask for, one transaction each.
 
 REST and MCP are two thin layers over this class, so neither can do something the other cannot, and
-the check of what a caller may do has one place.
+the check of what a caller may do has one place. What only a person can do is in people.py.
 """
 
 import hashlib
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Sequence
 from datetime import date
 
 from sqlalchemy import Engine, func, or_, select
-from sqlalchemy.orm import Session
 
+from factkeeper import decisions
 from factkeeper.contract import Proposal
+from factkeeper.db.engine import transaction
 from factkeeper.db.models import ApiToken, Workspace
 from factkeeper.embedding import Embedder
 from factkeeper.errors import NotSignedIn, Refused
 from factkeeper.extraction import Extractor, Step
 from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
-from factkeeper.memory import proposing, reading, recall, sync
+from factkeeper.memory import graph, proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller, interface_of
 from factkeeper.memory.views import FactView
 
@@ -38,15 +38,10 @@ class Service:
         self._open_workspace = open_workspace
         self._open_scopes = open_scopes
 
-    @contextmanager
-    def _transaction(self) -> Iterator[Session]:
-        with Session(self.engine, expire_on_commit=False) as session, session.begin():
-            yield session
-
     def caller(self, authorization: str | None, user_agent: str | None) -> Caller:
         """Work out who is calling. A wrong token is refused and never treated as no token."""
         interface, client = interface_of(user_agent)
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             if authorization is None:
                 workspace_id = session.scalar(
                     select(Workspace.id).where(Workspace.slug == self._open_workspace)
@@ -78,7 +73,7 @@ class Service:
         using: recall.Using = "both",
     ) -> recall.Answer:
         caller.needs("recall")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             return recall.recall(session, self.embedder, caller, query, budget, scope, as_of, using)
 
     def open_source(
@@ -86,7 +81,7 @@ class Service:
     ) -> reading.Opened | reading.OpenedFact:
         caller.needs("recall")
         kind, number = reading.parse_handle(handle)
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             if kind == "P":
                 return reading.open_passage(
                     session, self.embedder, caller.workspace_id, number, budget
@@ -95,29 +90,41 @@ class Service:
 
     def history(self, caller: Caller, about: str, budget: int = 800) -> reading.History:
         caller.needs("recall")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             return reading.history(session, self.embedder, caller.workspace_id, about, budget)
 
     def propose(self, caller: Caller, proposal: Proposal) -> proposing.Proposed:
         caller.needs("propose")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             return proposing.propose(session, self.embedder, caller, proposal)
 
     def proposals(self, caller: Caller) -> list[FactView]:
         caller.needs("recall")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             return proposing.waiting(session, caller.workspace_id)
 
     def export(self, caller: Caller, scope: str | None = None) -> list[FactView]:
         caller.needs("recall")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             source = sync.find_source(session, caller.workspace_id, scope).id if scope else None
             return reading.trusted_facts(session, caller.workspace_id, source)
+
+    def graph(self, caller: Caller, scope: str | None = None) -> graph.Graph:
+        caller.needs("recall")
+        with transaction(self.engine) as session:
+            source = sync.find_source(session, caller.workspace_id, scope).id if scope else None
+            return graph.graph(session, caller.workspace_id, source)
+
+    def signed_documents(self, caller: Caller) -> list[decisions.SignedDocument]:
+        """Everybody who may read the facts may check who approved them."""
+        caller.needs("recall")
+        with transaction(self.engine) as session:
+            return decisions.signed_documents(session, caller.workspace_id)
 
     def extract(self, caller: Caller, scope: str) -> Step:
         """Send one request to the model. The caller repeats it until nothing is left."""
         caller.needs("sync")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             source = sync.find_source(session, caller.workspace_id, scope).id
         try:
             model = self._model_for(caller.workspace_id, f"read {scope}")
@@ -129,21 +136,21 @@ class Service:
 
     def scopes(self, caller: Caller) -> list[reading.Scope]:
         caller.needs("recall")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             return reading.scopes(session, caller.workspace_id)
 
     def plan_sync(
         self, caller: Caller, name: str, uri: str, kind: str, files: Sequence[sync.Listed]
     ) -> sync.Plan:
         caller.needs("sync")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             return sync.plan(session, caller.workspace_id, name, uri, kind, files)
 
     def store_document(
         self, caller: Caller, scope: str, path: str, body: str, written_on: date | None
     ) -> sync.Stored:
         caller.needs("sync")
-        with self._transaction() as session:
+        with transaction(self.engine) as session:
             return sync.store(
                 session, self.embedder, caller.workspace_id, scope, path, body, written_on
             )

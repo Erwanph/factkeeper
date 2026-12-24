@@ -54,8 +54,12 @@ class FactView:
     scope: str | None
     status: str
     trust: Trust
+    origin: str  # who said it first: the owner, an imported text or an agent
+    proposed_with: str | None  # the program of the agent
+    recorded_at: datetime
     decided_by: str | None  # a person, or the name of a rule
     decided_at: datetime | None
+    signature: int | None  # what the person signed for it
     when: str
     valid_from: date | None
     valid_to: date | None
@@ -127,8 +131,12 @@ def views(
             scope=scope,
             status=fact.status,
             trust=trust_of(fact),
+            origin=fact.origin,
+            proposed_with=fact.proposed_with,
+            recorded_at=fact.recorded_at,
             decided_by=member or fact.decided_by_rule,
             decided_at=fact.decided_at,
+            signature=fact.signature_id,
             when=period(fact),
             valid_from=fact.valid_from,
             valid_to=fact.valid_to,

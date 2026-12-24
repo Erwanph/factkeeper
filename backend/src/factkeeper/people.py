@@ -1,0 +1,171 @@
+"""Everything a signed-in person can ask for in the web app, one transaction each.
+
+MCP and the command line have no way in here. A program signs in with a token, and no token leads to
+a person. See service.py for what programs can do.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session
+
+from factkeeper import accounts, decisions
+from factkeeper.accounts import Json, Person, Site
+from factkeeper.activity import Activity, Kind, activity
+from factkeeper.db.engine import transaction
+from factkeeper.db.models import ApiToken, Invitation, Member, Passkey, Workspace
+from factkeeper.embedding import Embedder
+from factkeeper.errors import Refused
+from factkeeper.memory.inbox import Inbox, inbox
+
+
+@dataclass(frozen=True)
+class Key:
+    id: int
+    name: str
+    fingerprint: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+@dataclass(frozen=True)
+class Known:
+    """A member, with the passkeys they can sign with."""
+
+    id: int
+    name: str
+    role: str
+    passkeys: list[Key]
+
+
+@dataclass(frozen=True)
+class Token:
+    id: int
+    name: str
+    scopes: list[str]
+    created_at: datetime
+    expires_at: datetime | None
+
+
+@dataclass(frozen=True)
+class Invited:
+    name: str
+    role: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class Access:
+    """Who gets in, and with what. What was revoked is left out."""
+
+    people: list[Known]
+    tokens: list[Token]
+    invitations: list[Invited]
+
+
+class People:
+    def __init__(self, engine: Engine, embedder: Embedder, site: Site, workspace: str) -> None:
+        self._engine = engine
+        self._embedder = embedder
+        self._site = site
+        self._workspace = workspace
+
+    def has_owner(self) -> bool:
+        with transaction(self._engine) as session:
+            return accounts.has_people(session, self._default(session))
+
+    def ask_to_join(self, name: str, code: str | None) -> Json:
+        with transaction(self._engine) as session:
+            return accounts.ask_to_join(session, self._site, self._default(session), name, code)
+
+    def join(self, credential: Json, device: str) -> accounts.SignedIn:
+        with transaction(self._engine) as session:
+            return accounts.join(session, self._site, credential, device)
+
+    def ask_to_sign_in(self) -> Json:
+        with transaction(self._engine) as session:
+            return accounts.ask_to_sign_in(session, self._site)
+
+    def sign_in(self, credential: Json) -> accounts.SignedIn:
+        with transaction(self._engine) as session:
+            return accounts.sign_in(session, self._site, credential)
+
+    def sign_out(self, token: str) -> None:
+        with transaction(self._engine) as session:
+            accounts.sign_out(session, token)
+
+    def who(self, token: str) -> Person:
+        with transaction(self._engine) as session:
+            return accounts.who(session, token)
+
+    def inbox(self, person: Person, most: int) -> Inbox:
+        with transaction(self._engine) as session:
+            return inbox(session, person.workspace_id, most)
+
+    def ask_to_decide(
+        self, person: Person, wanted: Sequence[decisions.Decision]
+    ) -> decisions.Asked:
+        with transaction(self._engine) as session:
+            return decisions.ask(session, self._site, person, wanted)
+
+    def decide(self, person: Person, credential: Json) -> list[decisions.Done]:
+        with transaction(self._engine) as session:
+            return decisions.carry_out(session, self._embedder, self._site, person, credential)
+
+    def activity(
+        self, person: Person, kind: Kind | None, before: datetime | None, most: int
+    ) -> Activity:
+        with transaction(self._engine) as session:
+            return activity(session, person.workspace_id, kind, before, most)
+
+    def access(self, person: Person) -> Access:
+        here = person.workspace_id
+        with transaction(self._engine) as session:
+            keys = session.scalars(
+                select(Passkey)
+                .where(Passkey.workspace_id == here, Passkey.revoked_at.is_(None))
+                .order_by(Passkey.id)
+            ).all()
+            people = session.scalars(
+                select(Member)
+                .where(Member.workspace_id == here, Member.removed_at.is_(None))
+                .order_by(Member.id)
+            )
+            tokens = session.scalars(
+                select(ApiToken)
+                .where(ApiToken.workspace_id == here, ApiToken.revoked_at.is_(None))
+                .order_by(ApiToken.id)
+            )
+            invitations = session.scalars(
+                select(Invitation)
+                .where(
+                    Invitation.workspace_id == here,
+                    Invitation.used_at.is_(None),
+                    Invitation.expires_at > func.now(),
+                )
+                .order_by(Invitation.id)
+            )
+            return Access(
+                [
+                    Known(
+                        m.id, m.display_name, m.role, [_key(k) for k in keys if k.member_id == m.id]
+                    )
+                    for m in people
+                ],
+                [Token(t.id, t.name, t.scopes, t.created_at, t.expires_at) for t in tokens],
+                [Invited(i.name, i.role, i.expires_at) for i in invitations],
+            )
+
+    def _default(self, session: Session) -> int:
+        found = session.scalar(select(Workspace.id).where(Workspace.slug == self._workspace))
+        if found is None:
+            raise Refused("The memory is not set up yet.", "Run `factkeeper init`.")
+        return found
+
+
+def _key(key: Passkey) -> Key:
+    return Key(
+        key.id, key.name, accounts.fingerprint(key.public_key), key.created_at, key.last_used_at
+    )

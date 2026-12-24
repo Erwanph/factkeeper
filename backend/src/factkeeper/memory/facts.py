@@ -15,11 +15,11 @@ from datetime import date, timedelta
 from typing import Literal
 
 import numpy as np
-from sqlalchemy import BigInteger, func, literal, literal_column, or_, select, text
+from sqlalchemy import BigInteger, func, literal, literal_column, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from factkeeper.db.models import Fact, FactPair, FactQuote, Source
+from factkeeper.db.models import Entity, Fact, FactPair, FactQuote, Source
 from factkeeper.embedding import Embedder
 from factkeeper.memory import entities, visible
 from factkeeper.memory.entities import Named
@@ -73,6 +73,7 @@ class Author:
     origin: str
     token_id: int | None = None
     member_id: int | None = None
+    program: str | None = None  # as the program of an agent names itself
 
 
 def record(
@@ -151,6 +152,7 @@ def _new(
         origin=author.origin,
         proposed_by_token_id=author.token_id,
         proposed_by_member_id=author.member_id,
+        proposed_with=author.program,
         search=func.setweight(func.to_tsvector("english", found), literal_column("'A'")).op("||")(
             func.setweight(func.to_tsvector("indonesian", found), literal_column("'B'"))
         ),
@@ -277,24 +279,141 @@ ON CONFLICT DO NOTHING
 """)  # noqa: S608 (only constants from this file are inserted)
 
 
-def vouch(session: Session, source: Source, member_id: int) -> int:
+def approve(session: Session, fact: Fact, member: int, signature: int, old: Fact | None) -> None:
+    """A person says that a fact is true, and perhaps that an older one ended with it."""
+    if fact.status == "superseded":
+        _reopen(fact)
+    fact.status, fact.replaces_id = "active", old.id if old else None
+    _signed(fact, member, signature)
+    session.flush()  # the database lets only an approved fact replace another approved one
+    if old:
+        replace(old, fact)
+        return
+    # The person saw what disagrees with it, and says that both are true.
+    session.execute(
+        update(FactPair)
+        .where(
+            FactPair.workspace_id == fact.workspace_id,
+            or_(FactPair.older_id == fact.id, FactPair.newer_id == fact.id),
+            FactPair.verdict == "contradiction",
+        )
+        .values(verdict="fine")
+    )
+
+
+def reject(session: Session, fact: Fact, member: int, signature: int) -> None:
+    """A person says that a fact is not true. What it had replaced counts again."""
+    for old in replaced_by(session, fact):
+        _reopen(old)
+        if old.decided_by_member_id:
+            _signed(old, member, signature)
+    fact.status = "rejected"
+    _signed(fact, member, signature)
+    session.flush()
+
+
+def replaced_by(session: Session, fact: Fact) -> Sequence[Fact]:
+    return session.scalars(
+        select(Fact)
+        .where(Fact.workspace_id == fact.workspace_id, Fact.superseded_by_id == fact.id)
+        .order_by(Fact.id)
+        .with_for_update()
+    ).all()
+
+
+def write_instead(
+    session: Session,
+    embedder: Embedder,
+    wrong: Fact,
+    member: int,
+    subject: str,
+    predicate: str,
+    thing: str,
+    since: date | None,
+    until: date | None,
+) -> Fact:
+    """What a person writes in place of a fact. It rests on the same words of the same texts."""
+    workspace = wrong.workspace_id
+    kind = session.get_one(Entity, (workspace, wrong.subject_id)).kind
+    is_a_name = entities.is_name(session, workspace, thing)
+    claim = Claim(
+        subject=Named(subject, kind),
+        predicate=predicate,
+        object=Named(thing, "topic") if is_a_name else thing,
+        quote=Quote(0, 0, 0),
+        stated_on=wrong.stated_on,
+        valid_from=since,
+        valid_to=until,
+    )
+    named = [claim.subject, *([claim.object] if isinstance(claim.object, Named) else [])]
+    ids = entities.resolve(session, workspace, named, {})
+    [vector] = embedder.encode([claim.statement])
+    author = Author("owner", member_id=member)
+    end = ids[thing] if is_a_name else None
+    fact = _new(workspace, wrong.source_id, ids[subject], end, claim, vector, author)
+    fact.tokens = embedder.count(claim.statement)
+    session.add(fact)
+    session.flush()
+    _give_quotes(session, wrong, fact)
+    return fact
+
+
+def _signed(fact: Fact, member: int, signature: int) -> None:
+    fact.decided_by_member_id, fact.decided_by_rule = member, None
+    fact.signature_id, fact.decided_at = signature, func.now()
+
+
+def _reopen(fact: Fact) -> None:
+    """Its successor turned out to be wrong, so nothing is known about its end any more."""
+    fact.status, fact.superseded_by_id, fact.retired_at, fact.valid_to = "active", None, None, None
+
+
+def vouch(session: Session, source: Source, signature: int) -> int:
     """A person says that a folder is their own. From now on a rule trusts what it states.
 
     Gives back how many facts that were waiting count now.
     """
-    source.origin, source.vouched_by_member_id = "owner", member_id
+    source.origin, source.signature_id = "owner", signature
     waiting = session.scalars(
-        select(Fact).where(
+        select(Fact)
+        .where(
             Fact.workspace_id == source.workspace_id,
             Fact.source_id == source.id,
             Fact.status == "proposed",
             Fact.origin == "imported",
         )
+        .order_by(func.coalesce(Fact.valid_from, Fact.stated_on), Fact.id)
     ).all()
     for fact in waiting:
         _trust_by_rule(fact)
     session.flush()
+    for fact in waiting:
+        old = session.get(Fact, (fact.workspace_id, fact.replaces_id)) if fact.replaces_id else None
+        if old and old.status == "active" and _trust(old) == 1:
+            replace(old, fact)
+    session.flush()
     return len(waiting)
+
+
+def disown(session: Session, source: Source, signature: int) -> int:
+    """The folder was not theirs. What only the rule trusted in it waits for a person again."""
+    source.origin, source.signature_id = "imported", signature
+    trusted = session.scalars(
+        select(Fact).where(
+            Fact.workspace_id == source.workspace_id,
+            Fact.source_id == source.id,
+            Fact.decided_by_rule == OWNER_RULE,
+        )
+    ).all()
+    for fact in trusted:
+        for old in replaced_by(session, fact):
+            _reopen(old)
+        if fact.status == "superseded":
+            _reopen(fact)
+        fact.status, fact.origin = "proposed", "imported"
+        fact.decided_by_rule = fact.decided_at = None
+    session.flush()
+    return len(trusted)
 
 
 def replace(old: Fact, new: Fact) -> None:

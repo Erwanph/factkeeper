@@ -2,15 +2,17 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
+import httpx2 as httpx
 import pytest
-import sqlalchemy
 from pydantic import SecretStr
 from typer.testing import CliRunner
 
 from factkeeper import __version__
 from factkeeper.cli import ExitCode, app
 from factkeeper.config import Settings
+from passkey import Device
 
 runner = CliRunner()
 
@@ -123,17 +125,30 @@ def test_facts_go_from_a_document_to_an_answer(use_service: Settings, tmp_path: 
     assert "  plant: a.md:1" in listed
     assert run("export") == ""
 
-    engine = sqlalchemy.create_engine(use_service.database_url.get_secret_value())
-    with engine.begin() as database:
-        database.execute(
-            sqlalchemy.text(
-                "WITH me AS (INSERT INTO members (workspace_id, subject, display_name, role)"
-                " SELECT id, 'me', 'Rina', 'owner' FROM workspaces RETURNING id)"
-                " UPDATE facts SET status = 'active', decided_by_member_id = me.id,"
-                " decided_at = now() FROM me"
-            )
-        )
-    engine.dispose()
+    # A person signs in, and approves both with one touch.
+    laptop = Device()
+
+    def post(path: str, session: str = "", **sent: Any) -> Any:
+        headers = {"Factkeeper-Session": session} if session else {}
+        answer = httpx.post(f"{use_service.url}/v1/{path}", json=sent, headers=headers)
+        assert answer.is_success, answer.text
+        return answer.json()
+
+    passkey = laptop.create(post("join/ask", name="Rina"))
+    session = post("join", credential=passkey, device="laptop")["token"]
+    waiting = [line[1:].split("]")[0] for line in listed if line.startswith("[")]
+    wanted = [{"decision": "approve", "fact": handle} for handle in waiting]
+    asked = post("decisions/ask", session, decisions=wanted)
+    done = post("decisions", session, credential=laptop.get(asked["options"]))
+    assert [one["subject"] for one in done] == waiting
+    assert run("review") == "Nothing is waiting.\n"
+    checked = run("verify").splitlines()
+    assert "Rina, 2 decisions in 1 signatures" in checked[0]
+    assert checked[1:] == ["2 approved facts, 0 that a rule trusts", "Everything is signed."]
+    unknown = runner.invoke(app, ["verify", "--key", "0000 0000 0000 0000"])
+    assert unknown.exit_code == ExitCode.NOT_SIGNED
+    assert "unknown key" in unknown.stderr
+
     assert run("recall", "database", "--scope", "plant").startswith("Facts that a person approved:")
     assert run("history", "billing").count("Billing runs on") == 2
     exported = [json.loads(line) for line in run("export", "--scope", "plant").splitlines()]

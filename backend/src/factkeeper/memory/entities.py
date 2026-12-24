@@ -5,6 +5,7 @@ Two names are one thing when they are written alike, or when a text says so: "Op
 while two entries for one thing only cost a little recall.
 """
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
@@ -14,6 +15,10 @@ from sqlalchemy.orm import Session, aliased
 
 from factkeeper.db.models import Entity, EntityAlias, Fact
 from factkeeper.text.names import key
+
+# Agents and people do not say whether the object is a thing or a value. Up to four words that all
+# begin with a capital letter are read as a name, and so is everything that has an entry already.
+_LIKE_A_NAME = re.compile(r"[^\W\d_a-z]\S*(?: [^\W\d_a-z]\S*){0,3}")
 
 
 @dataclass(frozen=True)
@@ -86,8 +91,8 @@ def _called(session: Session, workspace: int, name: str) -> list[tuple[int, bool
     return [(entity, only) for entity, only in rows]
 
 
-def is_known(session: Session, workspace: int, name: str) -> bool:
-    return bool(_called(session, workspace, key(name)))
+def is_name(session: Session, workspace: int, words: str) -> bool:
+    return bool(_LIKE_A_NAME.fullmatch(words) or _called(session, workspace, key(words)))
 
 
 def merge(session: Session, workspace: int, keep: int, gone: int) -> None:

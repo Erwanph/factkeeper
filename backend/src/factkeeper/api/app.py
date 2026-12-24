@@ -16,7 +16,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from factkeeper import __version__, health, mcp_tools
-from factkeeper.api import memory
+from factkeeper.accounts import Site
+from factkeeper.api import memory, people
 from factkeeper.config import Settings
 from factkeeper.contract import Proposal
 from factkeeper.db.engine import make_engine
@@ -24,6 +25,7 @@ from factkeeper.embedding import Embedder, OnnxEmbedder
 from factkeeper.errors import NotAllowed, Refused
 from factkeeper.llm import OpenRouter
 from factkeeper.memory.caller import Caller
+from factkeeper.people import People
 from factkeeper.service import Service
 
 log = structlog.get_logger(__name__)
@@ -40,9 +42,10 @@ def create_app(
 ) -> FastAPI:
     settings = settings or Settings()
     engine = make_engine(settings)
+    embedder = embedder or OnnxEmbedder(settings.model_dir)
     service = Service(
         engine,
-        embedder or OnnxEmbedder(settings.model_dir),
+        embedder,
         settings.open_workspace,
         frozenset(scope for scope in settings.open_scopes.split(",") if scope),
         model_for or (lambda workspace, run: OpenRouter(settings, engine, run, workspace)),
@@ -65,7 +68,9 @@ def create_app(
 
     app = FastAPI(title="Factkeeper", version=__version__, lifespan=lifespan)
     app.state.service = service
+    app.state.people = People(engine, embedder, Site(settings.web_origin), settings.open_workspace)
     app.include_router(memory.router)
+    app.include_router(people.router)
     app.mount("/mcp", over_http)
     app.exception_handler(Refused)(explain)
     allowed = settings.allowed_hosts.split(",")

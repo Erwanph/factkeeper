@@ -20,8 +20,10 @@ from factkeeper.db.models import (
     Entity,
     Fact,
     Member,
+    Signature,
     Workspace,
 )
+from passkey import unsigned
 
 NOW = datetime(2026, 12, 24, tzinfo=UTC)
 
@@ -35,15 +37,25 @@ class World:
         session.add(self.workspace)
         session.flush()
         self.person = self.add(Member(subject="p1", display_name="Rina", role="owner"))
+        self.signature = unsigned(session, self.person)
         self.token = self.add(
             ApiToken(
-                created_by_member_id=self.person.id,
+                signature_id=self.signature,
                 name="agent",
                 token_sha256=slug.encode(),
                 scopes=["recall", "propose"],
             )
         )
         self.service = self.add(Entity(kind="system", name="billing"))
+
+    @property
+    def signed(self) -> dict[str, Any]:
+        return {
+            "status": "active",
+            "decided_at": NOW,
+            "decided_by_member_id": self.person.id,
+            "signature_id": self.signature,
+        }
 
     def add[Row: (Member, ApiToken, Entity, Fact, AuditEvent)](self, row: Row) -> Row:
         row.workspace_id = self.workspace.id
@@ -76,8 +88,7 @@ def world(session: Session) -> World:
 
 def test_an_agent_can_propose_and_a_person_can_approve(world: World) -> None:
     fact = world.fact()
-    fact.status, fact.decided_at, fact.decided_by_member_id = "active", NOW, world.person.id
-    world.session.flush()
+    world.session.execute(update(Fact).where(Fact.id == fact.id).values(world.signed))
     assert world.session.scalar(select(Fact.status)) == "active"
 
 
@@ -100,6 +111,11 @@ def test_a_rule_can_trust_what_the_owner_wrote(world: World) -> None:
             {"status": "active", "decided_at": NOW},
             "decision_is_recorded",
             id="active, decider not named",
+        ),
+        pytest.param(
+            {"status": "active", "decided_at": NOW, "decided_by_member_id": 1},
+            "person_signed",
+            id="a person without a signature",
         ),
         pytest.param(
             {"status": "active", "decided_at": NOW, "decided_by_rule": "owner-file"},
@@ -144,8 +160,7 @@ def test_the_database_refuses(world: World, changes: dict[str, Any], constraint:
 
 
 def test_replacing_a_fact_closes_it_and_keeps_it(world: World) -> None:
-    decided = {"status": "active", "decided_at": NOW, "decided_by_member_id": world.person.id}
-    old, new = world.fact(**decided), world.fact(**decided)
+    old, new = world.fact(**world.signed), world.fact(**world.signed)
 
     replace = update(Fact).where(Fact.id == old.id)
     link = {"status": "superseded", "superseded_by_id": new.id}
@@ -160,7 +175,7 @@ def test_replacing_a_fact_closes_it_and_keeps_it(world: World) -> None:
 
 
 def test_an_unreviewed_fact_cannot_replace_an_approved_one(world: World) -> None:
-    old = world.fact(status="active", decided_at=NOW, decided_by_member_id=world.person.id)
+    old = world.fact(**world.signed)
     by_rule = {"origin": "owner", "proposed_by_token_id": None, "decided_by_rule": "owner-file"}
     new = world.fact(status="active", decided_at=NOW, **by_rule)
     closed = {"superseded_by_id": new.id, "valid_to": NOW.date(), "retired_at": NOW}
@@ -175,22 +190,27 @@ def test_an_unreviewed_fact_cannot_replace_an_approved_one(world: World) -> None
     [
         pytest.param({"statement": "It runs on MySQL."}, id="other words"),
         pytest.param(
-            {"decided_by_member_id": None, "decided_by_rule": "x", "status": "rejected"},
+            {
+                "decided_by_member_id": None,
+                "signature_id": None,
+                "decided_by_rule": "x",
+                "status": "rejected",
+            },
             id="other decider",
         ),
+        pytest.param({"valid_from": date(2020, 1, 1)}, id="other date"),
+        pytest.param({"status": "rejected"}, id="rejected without a new signature"),
     ],
 )
 def test_only_a_person_changes_what_a_person_decided(world: World, tamper: dict[str, Any]) -> None:
-    fact = world.fact(status="active", decided_at=NOW, decided_by_member_id=world.person.id)
+    fact = world.fact(**world.signed)
     with pytest.raises(IntegrityError, match="only a person can change"):
         world.session.execute(update(Fact).where(Fact.id == fact.id).values(**tamper))
 
 
 @pytest.mark.parametrize("scopes", [["approve"], ["recall", "approve"], []])
 def test_no_token_can_hold_a_scope_to_approve(world: World, scopes: list[str]) -> None:
-    token = ApiToken(
-        created_by_member_id=world.person.id, name="x", token_sha256=b"x", scopes=scopes
-    )
+    token = ApiToken(signature_id=world.signature, name="x", token_sha256=b"x", scopes=scopes)
     with pytest.raises(IntegrityError, match="ck_api_tokens_scopes"):
         world.add(token)
 
@@ -202,7 +222,7 @@ def test_a_fact_cannot_point_into_another_workspace(world: World, session: Sessi
 
 
 def test_a_person_who_decided_something_cannot_be_deleted(world: World) -> None:
-    world.fact(status="active", decided_at=NOW, decided_by_member_id=world.person.id)
+    world.fact(**world.signed)
     with pytest.raises(IntegrityError, match="members"):
         world.session.execute(delete(Member).where(Member.id == world.person.id))
 
@@ -220,8 +240,14 @@ def test_the_audit_trail_only_grows(world: World, tamper: Callable[[Session], No
         tamper(world.session)
 
 
+@pytest.mark.parametrize("change", [update(Signature).values(document="x"), delete(Signature)])
+def test_nobody_changes_what_was_signed(world: World, change: Any) -> None:
+    with pytest.raises(IntegrityError, match="signatures is append-only"):
+        world.session.execute(change)
+
+
 def test_deleting_a_workspace_takes_everything_with_it(world: World, session: Session) -> None:
-    world.fact(status="active", decided_at=NOW, decided_by_member_id=world.person.id)
+    world.fact(**world.signed)
     world.add(AuditEvent(actor_kind="member", actor="p1", action="approve", subject="F1"))
     session.execute(delete(Workspace).where(Workspace.id == world.workspace.id))
     left = [session.scalar(text(f"SELECT count(*) FROM {t}")) for t in ("facts", "audit_events")]  # noqa: S608

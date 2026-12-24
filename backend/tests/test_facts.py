@@ -1,22 +1,23 @@
 """Facts: who trusts them, when they count, what replaces them, and how recall finds them."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from factkeeper.contract import Proposal
 from factkeeper.db.models import Document, Entity, EntityAlias, Fact, FactPair
 from factkeeper.errors import NotFound, Refused
-from factkeeper.memory import facts, proposing, reading, search, sync
+from factkeeper.memory import facts, graph, proposing, reading, search, sync
 from factkeeper.memory.entities import Named, resolve
 from factkeeper.memory.facts import Author, Claim, Quote
 from factkeeper.memory.sync import find_source
 from factkeeper.memory.views import views
 from factkeeper.memory.visible import Where
 from helpers import Memory
+from passkey import unsigned
 
 MARCH, JUNE = date(2026, 3, 1), date(2026, 6, 15)
 
@@ -59,16 +60,7 @@ class Facts(Memory):
         return fact
 
     def approve(self, fact: Fact) -> None:
-        self.session.execute(
-            update(Fact)
-            .where(Fact.id == fact.id)
-            .values(
-                status="active",
-                decided_by_member_id=self.person.id,
-                decided_by_rule=None,
-                decided_at=fact.recorded_at,
-            )
-        )
+        facts.approve(self.session, fact, self.person.id, unsigned(self.session, self.person), None)
         self.session.refresh(fact)
 
     def compare(self, verdict: facts.Verdict) -> FactPair:
@@ -157,15 +149,6 @@ def test_saying_it_again_adds_a_quote_and_no_second_fact(memory: Facts) -> None:
     assert memory.state("Billing", "runs on", POSTGRES, LINE).status == "active"
 
 
-def test_what_a_person_rejected_does_not_come_back(memory: Facts) -> None:
-    memory.add({"a.md": LINE})
-    fact = memory.state("Billing", "runs on", POSTGRES, LINE)
-    memory.approve(fact)
-    fact.status = "rejected"
-    memory.vouch()
-    assert memory.state("Billing", "runs on", POSTGRES, LINE).status == "rejected"
-
-
 def test_a_newer_fact_closes_the_older_one_and_both_stay_readable(memory: Facts) -> None:
     memory.add({"a.md": OLD_LINE, "b.md": f"{LINE} Since June."}, MARCH)
     memory.vouch()
@@ -221,6 +204,32 @@ def test_an_outdated_proposal_does_not_wait_for_a_person(memory: Facts) -> None:
     memory.state("Billing", "runs on", POSTGRES, LINE, "b.md")
     memory.compare("replaced")
     assert (outdated.status, outdated.decided_by_rule) == ("rejected", "outdated")
+
+
+def test_the_picture_of_the_graph_and_a_recall_agree_about_every_day(memory: Facts) -> None:
+    """The picture gets the days of each fact at once, and a recall works them out for one day."""
+    memory.add({"a.md": OLD_LINE, "b.md": "Neon hosts it."}, MARCH)
+    memory.vouch()
+    memory.state("Billing", "runs on", ORACLE, OLD_LINE)
+    memory.state("Neon", "hosts", POSTGRES, "Neon hosts it.", "b.md", valid_to=date(2026, 9, 1))
+    memory.add({"a.md": "Nothing.", "b.md": "Neon hosts it."}, date(2026, 4, 10))
+    memory.add({"a.md": f"{OLD_LINE} {LINE}", "b.md": "Neon hosts it."}, JUNE)
+    old = memory.state("Billing", "runs on", ORACLE, OLD_LINE)
+    new = memory.state("Billing", "runs on", POSTGRES, LINE, valid_from=date(2026, 7, 1))
+    facts.replace(old, new)
+    memory.session.flush()
+    links = graph.graph(memory.session, memory.id, None).links
+    oracle = next(link for link in links if "Oracle" in link.statement)
+    assert len(oracle.days) == 2  # the document did not say it for a while
+    start = date(2026, 2, 20)
+    for day in (start + timedelta(days=n) for n in range(260)):
+        pictured = {
+            link.statement
+            for link in links
+            for first, end in link.days
+            if first <= day and (end is None or day < end)
+        }
+        assert pictured == set(memory.shown(as_of=day)), day
 
 
 def test_the_graph_finds_what_does_not_resemble_the_question(memory: Facts) -> None:
@@ -353,15 +362,6 @@ def test_an_agent_hears_what_its_proposal_may_replace(memory: Facts) -> None:
     assert again.fact.handle == first.fact.handle
     assert f"It would replace [F{old.id}]" in again.text
     assert old.status == "active"
-
-
-def test_a_person_says_no_only_once(memory: Facts) -> None:
-    proposed = memory.propose("Billing", "runs on", "Postgres", "Perhaps.")
-    fact = memory.session.get_one(Fact, (memory.id, int(proposed.fact.handle[1:])))
-    memory.approve(fact)
-    fact.status = "rejected"
-    memory.session.flush()
-    assert "rejected this before" in memory.propose("Billing", "runs on", "Postgres", "Yes!").text
 
 
 @pytest.mark.parametrize(

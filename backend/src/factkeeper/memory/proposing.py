@@ -4,20 +4,20 @@ A proposal is stored, and nobody sees it in a recall. docs/adr/0002-database-enf
 why no agent can change that, not even with a token of its own.
 """
 
-import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from factkeeper import audit
 from factkeeper.contract import Proposal
 from factkeeper.db.models import Document, Fact, Passage, Source
 from factkeeper.embedding import Embedder
 from factkeeper.errors import NotFound, Refused
 from factkeeper.memory import facts
 from factkeeper.memory.caller import Caller
-from factkeeper.memory.entities import Named, is_known
+from factkeeper.memory.entities import Named, is_name
 from factkeeper.memory.facts import OUTDATED_RULE, Author, Claim, Quote
 from factkeeper.memory.reading import parse_handle
 from factkeeper.memory.sync import find_source
@@ -27,9 +27,6 @@ from factkeeper.text.passages import LONGEST
 
 # Where the words of agents are kept. They are evidence for a reviewer, and no search finds them.
 AGENTS_SOURCE = "agent-notes"
-# An agent does not say whether the object is a thing or a value. Up to four words that all begin
-# with a capital letter are read as a name, and so is everything that has an entry already.
-_LIKE_A_NAME = re.compile(r"[^\W\d_a-z]\S*(?: [^\W\d_a-z]\S*){0,3}")
 # A person has to read every proposal, so nobody may pile up more than one can read.
 MOST_WAITING = 200
 
@@ -56,9 +53,7 @@ def propose(session: Session, embedder: Embedder, caller: Caller, proposal: Prop
             "Ask the user to look at the inbox.",
         )
     quote, day = _evidence(session, caller, proposal.evidence)
-    is_a_thing = _LIKE_A_NAME.fullmatch(proposal.object) or is_known(
-        session, workspace, proposal.object
-    )
+    is_a_thing = is_name(session, workspace, proposal.object)
     claim = Claim(
         subject=Named(proposal.subject, "topic"),
         predicate=proposal.relation,
@@ -67,9 +62,10 @@ def propose(session: Session, embedder: Embedder, caller: Caller, proposal: Prop
         stated_on=day,
         valid_from=proposal.since,
     )
-    author = Author("agent", token_id=caller.token_id)
+    author = Author("agent", token_id=caller.token_id, program=caller.client or caller.interface)
     [fact] = facts.record(session, embedder, workspace, source, [claim], author, replaces=old)
     [view] = views(session, workspace, [fact.id])
+    audit.note_caller(session, caller, "propose", view.handle)
     return Proposed(_answer(view), view)
 
 
