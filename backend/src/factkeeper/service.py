@@ -1,0 +1,100 @@
+"""Everything a caller can ask for, one transaction each.
+
+REST and MCP are two thin layers over this class, so neither can do something the other cannot, and
+the check of what a caller may do has one place.
+"""
+
+import hashlib
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from datetime import date
+
+from sqlalchemy import Engine, func, or_, select
+from sqlalchemy.orm import Session
+
+from factkeeper.db.models import ApiToken, Workspace
+from factkeeper.embedding import Embedder
+from factkeeper.errors import NotSignedIn, Refused
+from factkeeper.memory import reading, recall, sync
+from factkeeper.memory.caller import Caller, interface_of
+
+
+class Service:
+    def __init__(
+        self, engine: Engine, embedder: Embedder, open_workspace: str, open_scopes: frozenset[str]
+    ) -> None:
+        self.engine = engine
+        self.embedder = embedder
+        self._open_workspace = open_workspace
+        self._open_scopes = open_scopes
+
+    @contextmanager
+    def _transaction(self) -> Iterator[Session]:
+        with Session(self.engine, expire_on_commit=False) as session, session.begin():
+            yield session
+
+    def caller(self, authorization: str | None, user_agent: str | None) -> Caller:
+        """Work out who is calling. A wrong token is refused and never treated as no token."""
+        interface, client = interface_of(user_agent)
+        with self._transaction() as session:
+            if authorization is None:
+                workspace_id = session.scalar(
+                    select(Workspace.id).where(Workspace.slug == self._open_workspace)
+                )
+                if workspace_id is None or not self._open_scopes:
+                    raise NotSignedIn("This service needs a token.", "Set FACTKEEPER_TOKEN.")
+                return Caller(workspace_id, self._open_scopes, interface, client)
+            kind, _, secret = authorization.partition(" ")
+            token = session.scalar(
+                select(ApiToken).where(
+                    ApiToken.token_sha256 == hashlib.sha256(secret.strip().encode()).digest(),
+                    ApiToken.revoked_at.is_(None),
+                    or_(ApiToken.expires_at.is_(None), ApiToken.expires_at > func.now()),
+                )
+            )
+            if kind.lower() != "bearer" or token is None:
+                raise NotSignedIn(
+                    "This token is not valid.", "It may be mistyped, expired or revoked."
+                )
+            return Caller(token.workspace_id, frozenset(token.scopes), interface, client, token.id)
+
+    def recall(
+        self,
+        caller: Caller,
+        query: str,
+        budget: int = 800,
+        scope: str | None = None,
+        as_of: date | None = None,
+    ) -> recall.Answer:
+        caller.needs("recall")
+        with self._transaction() as session:
+            return recall.recall(session, self.embedder, caller, query, budget, scope, as_of)
+
+    def open_source(self, caller: Caller, handle: str, budget: int = 1500) -> reading.Opened:
+        caller.needs("recall")
+        kind, number = reading.parse_handle(handle)
+        if kind != "P":
+            raise Refused("Only passages can be opened so far.")
+        with self._transaction() as session:
+            return reading.open_passage(session, self.embedder, caller.workspace_id, number, budget)
+
+    def scopes(self, caller: Caller) -> list[reading.Scope]:
+        caller.needs("recall")
+        with self._transaction() as session:
+            return reading.scopes(session, caller.workspace_id)
+
+    def plan_sync(
+        self, caller: Caller, name: str, uri: str, kind: str, files: Sequence[sync.Listed]
+    ) -> sync.Plan:
+        caller.needs("sync")
+        with self._transaction() as session:
+            return sync.plan(session, caller.workspace_id, name, uri, kind, files)
+
+    def store_document(
+        self, caller: Caller, scope: str, path: str, body: str, written_on: date | None
+    ) -> sync.Stored:
+        caller.needs("sync")
+        with self._transaction() as session:
+            return sync.store(
+                session, self.embedder, caller.workspace_id, scope, path, body, written_on
+            )
