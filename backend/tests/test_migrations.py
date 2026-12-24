@@ -10,8 +10,12 @@ from factkeeper.db.models import Base
 # Alembic's own comparison skips check constraints, and those carry the trust rules.
 DESCRIBE = {
     "columns": """
-        SELECT table_name, column_name, data_type, is_nullable, column_default, identity_generation
-        FROM information_schema.columns WHERE table_schema = 'public'""",
+        SELECT attrelid::regclass::text, attname, format_type(atttypid, atttypmod), attnotnull,
+               attidentity, pg_get_expr(adbin, adrelid)
+        FROM pg_attribute JOIN pg_class ON pg_class.oid = attrelid
+        LEFT JOIN pg_attrdef ON (adrelid, adnum) = (attrelid, attnum)
+        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
+          AND attnum > 0 AND NOT attisdropped""",
     "constraints": """
         SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid)
         FROM pg_constraint WHERE connamespace = 'public'::regnamespace""",
@@ -32,6 +36,8 @@ def test_migrations_build_exactly_what_the_models_describe(
     engine: Engine, empty_database: Settings
 ) -> None:
     from_models = make_engine(empty_database)
+    with from_models.begin() as connection:
+        connection.execute(text("CREATE EXTENSION vector"))
     Base.metadata.create_all(from_models)
     migrated, modelled = describe(engine), describe(from_models)
     from_models.dispose()

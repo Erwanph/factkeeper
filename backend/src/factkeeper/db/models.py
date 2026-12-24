@@ -13,6 +13,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     ARRAY,
     BigInteger,
@@ -29,8 +30,11 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+# Every embedding model that was compared gives vectors of this width. See benchmark/embedding.
+EMBEDDING_WIDTH = 384
 
 
 class Base(DeclarativeBase):
@@ -118,7 +122,8 @@ class ApiToken(InWorkspace, Base):
     __table_args__ = (
         refers_to("members", "created_by_member_id"),
         CheckConstraint(
-            "cardinality(scopes) > 0 AND scopes <@ ARRAY['recall', 'propose']", name="scopes"
+            "cardinality(scopes) > 0 AND scopes <@ ARRAY['recall', 'propose', 'sync']",
+            name="scopes",
         ),
     )
 
@@ -136,20 +141,34 @@ class Source(InWorkspace, Base):
 
     __tablename__ = "sources"
     __table_args__ = (
+        refers_to("members", "vouched_by_member_id"),
         UniqueConstraint("workspace_id", "uri"),
+        UniqueConstraint("workspace_id", "name"),
+        CheckConstraint("name ~ '^[a-z0-9][a-z0-9._-]{0,62}$'", name="name"),
         one_of("kind", "folder", "note", "session"),
         one_of("origin", "owner", "imported", "agent"),
+        # Saying "I wrote this" lets a rule trust the facts in it, so a person has to say it.
+        CheckConstraint(
+            "origin <> 'owner' OR vouched_by_member_id IS NOT NULL", name="owner_is_vouched_for"
+        ),
     )
 
     kind: Mapped[str]
+    name: Mapped[str]
     uri: Mapped[str]
     # Who wrote the text. It decides whether a rule may trust facts found in it.
     origin: Mapped[str]
+    vouched_by_member_id: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    synced_at: Mapped[datetime | None]
 
 
 class Document(InWorkspace, Base):
-    """One version of one file. A changed file adds a row and retires the previous one."""
+    """One version of one file. A changed file adds a row and retires the previous one.
+
+    recorded_at and retired_at say when Factkeeper had this version. written_on and ended_on
+    say when it was the text of the file, as far as Git or the file system knows.
+    """
 
     __tablename__ = "documents"
     __table_args__ = (
@@ -168,24 +187,23 @@ class Document(InWorkspace, Base):
     path: Mapped[str]
     body: Mapped[str]
     sha256: Mapped[bytes]
+    written_on: Mapped[date | None]
+    ended_on: Mapped[date | None]
     recorded_at: Mapped[datetime] = mapped_column(server_default=func.now())
     retired_at: Mapped[datetime | None]
 
 
-class Chunk(InWorkspace, Base):
-    """A passage of a document, the unit that search returns.
+class Passage(InWorkspace, Base):
+    """An exact slice of a document, the unit that search returns."""
 
-    The search and embedding columns arrive with recall in phase 1, because the width of an
-    embedding depends on a model that has not been chosen yet.
-    """
-
-    __tablename__ = "chunks"
+    __tablename__ = "passages"
     __table_args__ = (
         part_of("documents", "document_id"),
         UniqueConstraint("workspace_id", "document_id", "position"),
         CheckConstraint(
             "start_char >= 0 AND end_char - start_char = char_length(body)", name="range"
         ),
+        Index(None, "search", postgresql_using="gin"),
     )
 
     document_id: Mapped[int]
@@ -194,6 +212,12 @@ class Chunk(InWorkspace, Base):
     body: Mapped[str]
     start_char: Mapped[int]
     end_char: Mapped[int]
+    tokens: Mapped[int]
+    # Path, heading and body, stemmed for English and for Indonesian.
+    search: Mapped[Any] = mapped_column(TSVECTOR)
+    # Has no index on purpose. Reading every vector is exact, and fast enough up to the size
+    # measured in docs/adr/0005-search.md.
+    embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_WIDTH))
 
 
 class Entity(InWorkspace, Base):
@@ -328,10 +352,14 @@ class Recall(InWorkspace, Base):
 
     token_id: Mapped[int | None]
     interface: Mapped[str]
+    # What called: "claude-code 2.1", as the program names itself.
+    client: Mapped[str | None]
     query: Mapped[str]
+    scope: Mapped[str | None]
     as_of: Mapped[date | None]
     budget_tokens: Mapped[int]
     returned_tokens: Mapped[int]
+    # Zero when nothing relevant was found.
     item_count: Mapped[int]
     latency_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
