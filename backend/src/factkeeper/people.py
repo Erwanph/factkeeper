@@ -71,6 +71,8 @@ class Welcome:
 
     has_owner: bool  # without one, the next person to join becomes the owner
     origin: str  # the only address where passkeys work
+    api: str  # where programs connect
+    open_scopes: list[str]  # what a program may do without a token
 
 
 @dataclass(frozen=True)
@@ -81,16 +83,27 @@ class Me:
 
 
 class People:
-    def __init__(self, engine: Engine, embedder: Embedder, site: Site, workspace: str) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        embedder: Embedder,
+        site: Site,
+        workspace: str,
+        *,
+        public_url: str,
+        open_scopes: frozenset[str],
+    ) -> None:
         self._engine = engine
         self._embedder = embedder
         self._site = site
         self._workspace = workspace
+        self._public_url = public_url.rstrip("/")
+        self._open_scopes = open_scopes
 
     def welcome(self) -> Welcome:
         with transaction(self._engine) as session:
             has_owner = accounts.has_people(session, self._default(session))
-        return Welcome(has_owner, self._site.origin)
+        return Welcome(has_owner, self._site.origin, self._public_url, sorted(self._open_scopes))
 
     def ask_to_join(self, name: str, code: str | None) -> Json:
         with transaction(self._engine) as session:

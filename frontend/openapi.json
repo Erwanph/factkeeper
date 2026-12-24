@@ -4029,12 +4029,25 @@
      "origin": {
       "type": "string",
       "title": "Origin"
+     },
+     "api": {
+      "type": "string",
+      "title": "Api"
+     },
+     "open_scopes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Open Scopes"
      }
     },
     "type": "object",
     "required": [
      "has_owner",
-     "origin"
+     "origin",
+     "api",
+     "open_scopes"
     ],
     "title": "Welcome",
     "description": "What somebody hears who is not signed in yet."

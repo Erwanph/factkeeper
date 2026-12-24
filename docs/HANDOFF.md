@@ -1,9 +1,32 @@
 # Handoff
 
-Updated 24 December 2026, at the end of phase 1. Keep this current. A new session has to be able to
-continue from this file alone.
+Updated 25 December 2026, in the middle of phase 4. Keep this current. A new session has to be able
+to continue from this file alone.
 
-## State
+## Where it stands
+
+Phases 3 and 4 are written and tested in parts, and the sections further down still describe the end
+of phase 1. They have to be brought up to date.
+
+- **Done.** Facts with their history and the graph, reading them out of documents, the benchmark
+  runner for parts A and B, sign-in with passkeys, signed decisions, and all pages of the web app:
+  Recall, Inbox, Graph, Connect, Activity, Access, Benchmark, Status.
+- **Seen working in Chrome with sample data.** A review by keyboard with one signature, tokens,
+  invitations, removing a person, and the slider over time.
+- **Not done in phase 4.** The browser tests still describe the old pages and need a passkey from
+  Chrome's virtual authenticator. No production build and no accessibility check has run with the new
+  pages. `compose.yaml` does not pass on `FACTKEEPER_OPENROUTER_API_KEY`, `FACTKEEPER_WEB_ORIGIN` and
+  `FACTKEEPER_PUBLIC_URL` yet. The code refers to decisions 8 (facts) and 9 (signed decisions), which
+  are not written.
+- **Nothing that needs a language model has run.** The key in `.env` is empty. Until it is there, no
+  fact was read by a real model, and parts A and B of the benchmark have no results.
+- **Next.** Finish phase 4 as above, then phase 5 (a database role that does not own the tables,
+  remote MCP with OAuth, the poisoning test) and phase 6 (report, package, deployment files, demo).
+
+Days in the memory are UTC days. A fact counts once its first day has begun anywhere on Earth, so a
+planned change can show up to a day early.
+
+## State at the end of phase 1
 
 Documents go in and cited passages come out, through REST, MCP (HTTP and stdio), the command line
 and a web page.

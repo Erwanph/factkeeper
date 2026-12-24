@@ -43,11 +43,12 @@ def create_app(
     settings = settings or Settings()
     engine = make_engine(settings)
     embedder = embedder or OnnxEmbedder(settings.model_dir)
+    open_scopes = frozenset(scope for scope in settings.open_scopes.split(",") if scope)
     service = Service(
         engine,
         embedder,
         settings.open_workspace,
-        frozenset(scope for scope in settings.open_scopes.split(",") if scope),
+        open_scopes,
         model_for or (lambda workspace, run: OpenRouter(settings, engine, run, workspace)),
     )
     tools = mcp_tools.build(lambda context: InProcess(service, context))
@@ -68,7 +69,14 @@ def create_app(
 
     app = FastAPI(title="Factkeeper", version=__version__, lifespan=lifespan)
     app.state.service = service
-    app.state.people = People(engine, embedder, Site(settings.web_origin), settings.open_workspace)
+    app.state.people = People(
+        engine,
+        embedder,
+        Site(settings.web_origin),
+        settings.open_workspace,
+        public_url=settings.public_url,
+        open_scopes=open_scopes,
+    )
     app.include_router(memory.router)
     app.include_router(people.router)
     app.mount("/mcp", over_http)

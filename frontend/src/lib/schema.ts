@@ -1314,6 +1314,10 @@ export interface components {
             has_owner: boolean;
             /** Origin */
             origin: string;
+            /** Api */
+            api: string;
+            /** Open Scopes */
+            open_scopes: string[];
         };
     };
     responses: never;

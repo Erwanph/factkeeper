@@ -14,8 +14,13 @@ def make_engine(settings: Settings) -> Engine:
         settings.database_url.get_secret_value(),
         # Neon and Cloud Run both drop idle connections. Test each one before using it.
         pool_pre_ping=True,
-        # A Neon database that went to sleep needs a moment to wake up.
-        connect_args={"connect_timeout": 10, "application_name": "factkeeper"},
+        connect_args={
+            # A Neon database that went to sleep needs a moment to wake up.
+            "connect_timeout": 10,
+            "application_name": "factkeeper",
+            # Every day in the memory is a UTC day, however the database is set up.
+            "options": "-c timezone=UTC",
+        },
     )
 
 

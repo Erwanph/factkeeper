@@ -31,6 +31,12 @@ DOCUMENTS = f"""
     AND {_THEN}
 """
 
+# People and agents name days of their own time zone, and the service does not know which one that
+# is. So a day counts as begun once it has begun anywhere. Otherwise a fact that somebody in Jakarta
+# approves at one in the morning, true "since today", would only count from seven.
+_TODAY = "(now() AT TIME ZONE 'UTC' + interval '14 hours')::date"
+_DAY = f"coalesce(CAST(:as_of AS date), {_TODAY})"
+
 # For "facts f": what was true on that day, as far as anyone trusted has said.
 #
 # A fact that nobody reviewed counts exactly as long as one of the owner's documents states it. When
@@ -39,9 +45,15 @@ DOCUMENTS = f"""
 FACTS = f"""
     f.workspace_id = :workspace
     AND (CAST(:source AS bigint) IS NULL OR f.source_id = :source OR f.source_id IS NULL)
-    AND (f.status = 'active' OR f.status = 'superseded' AND CAST(:as_of AS date) IS NOT NULL)
-    AND coalesce(f.valid_from, f.stated_on) <= coalesce(CAST(:as_of AS date), current_date)
-    AND (f.valid_to IS NULL OR f.valid_to > coalesce(CAST(:as_of AS date), current_date))
+    AND (f.status = 'active' OR f.status = 'superseded' AND (
+        CAST(:as_of AS date) IS NOT NULL
+        OR EXISTS (  -- what takes its place is agreed on, but has not begun yet
+            SELECT FROM facts n WHERE (n.workspace_id, n.id) = (f.workspace_id, f.superseded_by_id)
+                AND coalesce(n.valid_from, n.stated_on) > {_TODAY}
+        )
+    ))
+    AND coalesce(f.valid_from, f.stated_on) <= {_DAY}
+    AND (f.valid_to IS NULL OR f.valid_to > {_DAY})
     AND (f.decided_by_member_id IS NOT NULL OR EXISTS (
         SELECT FROM fact_quotes q
         JOIN documents d ON (d.workspace_id, d.id) = (q.workspace_id, q.document_id)
@@ -49,4 +61,4 @@ FACTS = f"""
         WHERE (q.workspace_id, q.fact_id) = (f.workspace_id, f.id)
             AND NOT q.by_agent AND s.origin = 'owner' AND {_THEN}
     ))
-"""
+"""  # noqa: S608 (only constants are inserted)

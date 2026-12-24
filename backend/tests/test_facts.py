@@ -1,7 +1,7 @@
 """Facts: who trusts them, when they count, what replaces them, and how recall finds them."""
 
 import re
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -396,6 +396,20 @@ def test_an_agent_cannot_bring_back_what_the_documents_no_longer_say(memory: Fac
     again = memory.propose("Billing", "runs on", "Postgres", passage)
     assert again.fact.trust == "waiting"
     assert memory.shown() == []
+
+
+def test_a_change_counts_once_its_first_day_has_begun_anywhere(memory: Facts) -> None:
+    """At one in the morning in Jakarta, "today" is still tomorrow for a service in UTC."""
+    begun_somewhere = (datetime.now(UTC) + timedelta(hours=14)).date()
+    memory.add({"a.md": OLD_LINE}, MARCH)
+    memory.vouch()
+    old = memory.state("Billing", "runs on", ORACLE, OLD_LINE)
+    new = memory.approved_instead(old, "Billing", "runs on", "Postgres", begun_somewhere)
+    assert memory.shown() == ["Billing runs on Postgres"]
+    planned = begun_somewhere + timedelta(days=1)
+    memory.approved_instead(new, "Billing", "runs on", "a new database", planned)
+    assert memory.shown() == ["Billing runs on Postgres"]
+    assert memory.shown(planned) == ["Billing runs on a new database"]
 
 
 def test_an_agent_changes_nothing_about_a_trusted_fact(memory: Facts) -> None:

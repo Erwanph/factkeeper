@@ -8,7 +8,7 @@ from typing import Annotated, Literal, get_args
 
 import typer
 
-from benchmark import chats, judge
+from benchmark import chats, judge, page
 from benchmark import questions as question_files
 from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, Arms
 from benchmark.memory import Memory, database
@@ -109,6 +109,7 @@ def search(
     file = f"search-{split}.json"
     row = {"budget": budget, "questions_some_all": found}
     results.write(file, results.read(file) | {arm: row})
+    page.write(results)
     for language, groups in found.items():
         for group in (*KINDS, "all"):
             if group in groups:
@@ -144,6 +145,7 @@ def _search_chats(split: Split, budget: int, arm: str, most: int) -> None:
     }
     file = f"search-chats-{split}.json"
     results.write(file, results.read(file) | {f"{arm} {budget}": table})
+    page.write(results)
     for kind, one in table.items():
         print(
             f"{kind}: {one['questions']} questions, {one['some']} with some, {one['all']} with all"
@@ -220,7 +222,14 @@ def report(split: Which = "dev", part: Part = "A") -> None:
     results.write(f"report-{name}.json", found)
     file = results.folder_for(PROJECTS[0]) / f"report-{name}.md"
     file.write_text(text, "utf-8", newline="\n")
+    page.write(results)
     print(text)
+
+
+@app.command(name="page")
+def write_page() -> None:
+    """Write what the web app shows. The commands above do it by themselves."""
+    page.write(Results())
 
 
 @app.command()

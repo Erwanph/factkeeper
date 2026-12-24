@@ -357,164 +357,181 @@ def _judge(results: Results, plan: Row, known: dict[str, Question]) -> Row:
     }
 
 
-def markdown(found: dict[str, Any]) -> str:
-    """The same for people. The JSON file next to it holds everything shown here and more."""
-    alone, judge = found["without_tools"], found["judge"]
-    lines = [
-        f"# Run {found['run']}",
-        "",
-        "`python -m benchmark report` writes this file from the answers next to it.",
-        "",
-        f"{found['questions']} questions in {found['rounds']} round(s), asked of"
-        f" `{found['model']}` with Factkeeper at `{found['commit']}`."
-        f" {len(found['left_out'])} more are not complete yet and left out for every arm.",
-    ]
+@dataclass(frozen=True)
+class Table:
+    """What the report in Markdown and the web app both show, so that they cannot differ."""
+
+    title: str
+    about: str
+    head: list[str]
+    rows: list[list[str]]
+
+
+def tables(found: dict[str, Any]) -> list[Table]:
+    """Part A."""
+    made = []
     if found["arms"]:
-        lines += _cost_tables(found)
+        made = [_costs(found), _differences(found), _by_kind(found["arms"]), _by_project(found)]
     if found["languages"]:
         rows = [
-            [NAMES[r["arm"]], r["questions"], _percent(r["english"]), _percent(r["indonesian"])]
+            [
+                NAMES[r["arm"]],
+                str(r["questions"]),
+                _percent(r["english"]),
+                _percent(r["indonesian"]),
+            ]
             for r in found["languages"]
         ]
-        lines += ["", "## The same questions in Indonesian", ""]
-        lines += _table(["Arm", "Questions", "English", "Indonesian"], rows)
-    knew = f"{len(alone['known'])} of {alone['checked']}"
-    person = f"- A person graded {judge['checked_by_a_person']} answers without seeing the arm."
-    if judge["checked_by_a_person"]:
-        same = _percent(judge["agreement"])
-        person += f" The model agreed on {same}, kappa {judge['kappa']:.2f}."
-    lines += [
-        "",
-        "## Checks",
-        "",
-        f"- Without any tool, the model knew {knew} answers in two of three tries."
-        + "".join(f" `{key}`" for key in alone["known"]),
-        person,
-        "",
-    ]
-    return "\n".join(lines)
+        head = ["Arm", "Questions", "English", "Indonesian"]
+        made.append(Table("The same questions in Indonesian", "", head, rows))
+    return made
 
 
-def chat_markdown(found: dict[str, Any]) -> str:
-    judge = found["judge"]
-    lines = [
-        f"# Run {found['run']}",
-        "",
-        "`python -m benchmark report --part B` writes this file from the answers next to it.",
-        "",
-        f"{found['questions']} questions of LongMemEval-S, asked of `{found['model']}` with"
-        f" Factkeeper at `{found['commit']}`. {len(found['left_out'])} more are not complete yet"
-        " and left out for every arm. Brackets hold 95% intervals.",
-        "",
-    ]
+def chat_tables(found: dict[str, Any]) -> list[Table]:
+    """Part B."""
     head = ["Arm", "Correct", "Said it does not know", "Tokens"]
-    lines += _table(
-        [*head, *(f"{kind} ({count})" for kind, count in found["kinds"].items())],
+    rows = [
         [
-            [
-                f"{arm['name']} ({arm['arm']})",
-                _range(arm["correct"], _percent),
-                _percent(arm["unknown"]),
-                f"{arm['tokens_per_question']:,}",
-                *(_percent(arm["by_kind"][kind]) for kind in found["kinds"]),
-            ]
-            for arm in found["arms"]
-        ],
-    )
-    lines += ["", "## Differences", ""]
-    lines += _table(
-        ["Compared", "Correct, in points"],
+            f"{arm['name']} ({arm['arm']})",
+            _range(arm["correct"], _percent),
+            _percent(arm["unknown"]),
+            f"{arm['tokens_per_question']:,}",
+            *(_percent(arm["by_kind"][kind]) for kind in found["kinds"]),
+        ]
+        for arm in found["arms"]
+    ]
+    differences = [
         [
-            [
-                f"{one['arm']} against {one['other']}",
-                _range(one["points"], lambda value: f"{value:+.1f}"),
-            ]
-            for one in found["differences"]
-        ],
+            f"{one['arm']} against {one['other']}",
+            _range(one["points"], lambda value: f"{value:+.1f}"),
+        ]
+        for one in found["differences"]
+    ]
+    kinds = [f"{kind} ({count})" for kind, count in found["kinds"].items()]
+    cents = found["cents_to_read_one_history"]
+    about = f"Reading the facts of one history costs {cents:.2f} cents at list price."
+    return [
+        Table("Correct answers", "Brackets hold 95% intervals.", [*head, *kinds], rows),
+        Table(
+            "Differences",
+            about if cents is not None else "",
+            ["Compared", "Correct, in points"],
+            differences,
+        ),
+    ]
+
+
+def summary(found: dict[str, Any], questions: str = "questions") -> str:
+    return (
+        f"{found['questions']} {questions} in {found['rounds']} round(s), asked of"
+        f" `{found['model']}` with Factkeeper at `{found['commit']}`."
+        f" {len(found['left_out'])} more are not complete yet and left out for every arm."
     )
-    if found["cents_to_read_one_history"] is not None:
-        cents = found["cents_to_read_one_history"]
-        lines += ["", f"Reading the facts of one history costs {cents:.2f} cents at list price."]
+
+
+def checks(found: dict[str, Any]) -> list[str]:
+    judge = found["judge"]
     person = f"A person graded {judge['checked_by_a_person']} answers without seeing the arm."
     if judge["checked_by_a_person"]:
         same = _percent(judge["agreement"])
         person += f" The model agreed on {same}, kappa {judge['kappa']:.2f}."
-    return "\n".join([*lines, "", person, ""])
+    if (alone := found.get("without_tools")) is None:
+        return [person]
+    knew = f"{len(alone['known'])} of {alone['checked']}"
+    return [
+        f"Without any tool, the model knew {knew} answers in two of three tries."
+        + "".join(f" `{key}`" for key in alone["known"]),
+        person,
+    ]
 
 
-def _cost_tables(found: dict[str, Any]) -> list[str]:
-    arms = found["arms"]
-    lines = [
-        "",
-        "## Cost of a correct answer",
-        "",
+def markdown(found: dict[str, Any]) -> str:
+    """The same for people. The JSON file next to it holds everything shown here and more."""
+    return _page(found, "python -m benchmark report", summary(found), tables(found))
+
+
+def chat_markdown(found: dict[str, Any]) -> str:
+    about = summary(found, "questions of LongMemEval-S")
+    return _page(found, "python -m benchmark report --part B", about, chat_tables(found))
+
+
+def _page(found: dict[str, Any], command: str, about: str, shown: Iterable[Table]) -> str:
+    lines = [f"# Run {found['run']}", ""]
+    lines += [f"`{command}` writes this file from the answers next to it.", "", about]
+    for table in shown:
+        lines += ["", f"## {table.title}", ""]
+        if table.about:
+            lines += [table.about, ""]
+        lines += [
+            f"| {' | '.join(table.head)} |",
+            f"| --- |{' ---: |' * (len(table.head) - 1)}",
+            *(f"| {' | '.join(row)} |" for row in table.rows),
+        ]
+    return "\n".join([*lines, "", "## Checks", "", *(f"- {one}" for one in checks(found)), ""])
+
+
+def _costs(found: dict[str, Any]) -> Table:
+    about = (
         "In US cents at the list price of the paid model. The free version was used, so nothing was"
         " billed. The total shares the cost of reading a project in over"
-        f" {found['asked_per_project']} questions. Brackets hold 95% intervals.",
-        "",
-    ]
-    lines += _table(
-        ["Arm", "Correct", "Cents per question", "Tokens", "Requests", "Reading in", "Total"],
-        [
-            [
-                f"{arm['name']} ({arm['arm'].partition(' ')[0]})",
-                _range(arm["correct"], _percent),
-                _range(arm["cents_per_question"], _two),
-                f"{arm['tokens_per_question']:,}",
-                f"{arm['requests_per_question']:.1f}",
-                f"${arm['reading_in_usd']:.2f}",
-                _range(arm["cents_per_correct"], _two),
-            ]
-            for arm in arms
-        ],
+        f" {found['asked_per_project']} questions. Brackets hold 95% intervals."
     )
-    if files := next((arm for arm in arms if arm["arm"] == FILES), None):
-        lines += [
-            "",
-            "An agent sends its whole conversation again with every step. Had the provider charged"
+    if files := next((arm for arm in found["arms"] if arm["arm"] == FILES), None):
+        about += (
+            " An agent sends its whole conversation again with every step. Had the provider charged"
             " all of that at the cached price, a correct answer from files alone would cost"
-            f" {_two(files['cents_per_correct_if_cached'])} cents.",
-        ]
-    lines += ["", "## Differences", ""]
-    lines += _table(
-        ["Compared", "Correct, in points", "Total cost, ratio"],
-        [
-            [
-                f"{one['arm']} against {one['other']}",
-                _range(one["points"], lambda value: f"{value:+.1f}"),
-                _range(one["cost_ratio"], _two),
-            ]
-            for one in found["differences"]
-        ],
-    )
-    lines += ["", "## Correct by kind of question", ""]
-    lines += _table(
-        ["Arm", *KINDS],
-        [[arm["name"], *(_percent(arm["by_kind"][kind]) for kind in KINDS)] for arm in arms],
-    )
-    lines += ["", "## By project", ""]
+            f" {_two(files['cents_per_correct_if_cached'])} cents."
+        )
+    head = ["Arm", "Correct", "Cents per question", "Tokens", "Requests", "Reading in", "Total"]
     rows = [
         [
-            project,
-            arm["name"],
-            _percent(arm["by_project"][project]["correct"]),
-            _two(arm["by_project"][project]["cents_per_question"]),
-            f"${arm['by_project'][project]['reading_in_usd']:.2f}",
-            _cheaper(arm["by_project"][project]["break_even"]) if arm["arm"] != FILES else "",
+            f"{arm['name']} ({arm['arm'].partition(' ')[0]})",
+            _range(arm["correct"], _percent),
+            _range(arm["cents_per_question"], _two),
+            f"{arm['tokens_per_question']:,}",
+            f"{arm['requests_per_question']:.1f}",
+            f"${arm['reading_in_usd']:.2f}",
+            _range(arm["cents_per_correct"], _two),
         ]
-        for project in arms[0]["by_project"]
-        for arm in arms
+        for arm in found["arms"]
     ]
+    return Table("Cost of a correct answer", about, head, rows)
+
+
+def _differences(found: dict[str, Any]) -> Table:
+    rows = [
+        [
+            f"{one['arm']} against {one['other']}",
+            _range(one["points"], lambda value: f"{value:+.1f}"),
+            _range(one["cost_ratio"], _two),
+        ]
+        for one in found["differences"]
+    ]
+    return Table("Differences", "", ["Compared", "Correct, in points", "Total cost, ratio"], rows)
+
+
+def _by_kind(arms: Sequence[Row]) -> Table:
+    rows = [[arm["name"], *(_percent(arm["by_kind"][kind]) for kind in KINDS)] for arm in arms]
+    return Table("Correct by kind of question", "", ["Arm", *KINDS], rows)
+
+
+def _by_project(found: dict[str, Any]) -> Table:
+    rows = []
+    for name in found["arms"][0]["by_project"]:
+        for arm in found["arms"]:
+            one = arm["by_project"][name]
+            rows.append(
+                [
+                    name,
+                    arm["name"],
+                    _percent(one["correct"]),
+                    _two(one["cents_per_question"]),
+                    f"${one['reading_in_usd']:.2f}",
+                    _cheaper(one["break_even"]) if arm["arm"] != FILES else "",
+                ]
+            )
     head = ["Project", "Arm", "Correct", "Cents per question", "Reading in", "Cheaper than files"]
-    return lines + _table(head, rows)
-
-
-def _table(head: Sequence[str], rows: Iterable[Sequence[object]]) -> list[str]:
-    return [
-        f"| {' | '.join(head)} |",
-        f"| --- |{' ---: |' * (len(head) - 1)}",
-        *(f"| {' | '.join(map(str, row))} |" for row in rows),
-    ]
+    return Table("By project", "", head, rows)
 
 
 def _cheaper(break_even: int | None) -> str:

@@ -41,5 +41,7 @@ class Settings(BaseSettings):
     # Where people open the web app. A passkey belongs to one address, so this has to match it. The
     # name localhost works without HTTPS, and 127.0.0.1 cannot have a passkey at all.
     web_origin: str = "http://localhost:3100"
+    # Where programs reach this service. The web app shows it to people who connect an agent.
+    public_url: str = "http://localhost:8100"
     # A web page can make a browser send requests to this machine, but it cannot choose these names.
     allowed_hosts: str = "localhost,127.0.0.1,api"

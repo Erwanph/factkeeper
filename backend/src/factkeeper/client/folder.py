@@ -110,7 +110,11 @@ def _ignored(entry: Path, rules: list[tuple[Path, GitIgnoreSpec]]) -> bool:
 
 class _History:
     """The day each file got its present text. Git knows better than the file system, because a
-    clone gives every file the time of the clone."""
+    clone gives every file the time of the clone.
+
+    Days are UTC days, as in the service. With the days of this machine, a file saved just after
+    midnight in Jakarta would seem newer than everything the service hears until the morning.
+    """
 
     def __init__(self, root: Path) -> None:
         self._root = root
@@ -120,12 +124,12 @@ class _History:
         boundary = set(self._git("rev-list", "--max-parents=0", "HEAD").split())
         if self._git("rev-parse", "--is-shallow-repository").strip() != "true":
             boundary = set()
-        log = self._git("log", "--format=%x00%H %cs", "--name-only", "--relative", "--no-renames")
+        log = self._git("log", "--format=%x00%H %ct", "--name-only", "--relative", "--no-renames")
         for commit in log.split("\0")[1:]:
             first_line, _, names = commit.partition("\n")
-            commit_id, _, day = first_line.partition(" ")
+            commit_id, _, seconds = first_line.partition(" ")
             for name in filter(None, names.splitlines()):
-                known = None if commit_id in boundary else date.fromisoformat(day)
+                known = None if commit_id in boundary else _day(int(seconds))
                 self._days.setdefault(name, known)
 
     def _git(self, *arguments: str) -> str:
@@ -140,5 +144,8 @@ class _History:
     def written_on(self, name: str) -> date | None:
         if name in self._days and name not in self._edited:
             return self._days[name]
-        changed = (self._root / name).stat().st_mtime
-        return datetime.fromtimestamp(changed, UTC).astimezone().date()
+        return _day((self._root / name).stat().st_mtime)
+
+
+def _day(seconds: float) -> date:
+    return datetime.fromtimestamp(seconds, UTC).date()

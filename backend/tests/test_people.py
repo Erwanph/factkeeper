@@ -73,7 +73,12 @@ def client(settings: Settings) -> Iterator[TestClient]:
 
 
 def test_from_the_first_passkey_to_an_approved_fact(client: TestClient) -> None:
-    welcome = {"has_owner": False, "origin": "http://localhost:3100"}
+    welcome = {
+        "has_owner": False,
+        "origin": "http://localhost:3100",
+        "api": "http://localhost:8100",
+        "open_scopes": ["propose", "recall", "sync"],
+    }
     assert client.get("/v1/welcome").json() == welcome
     rina = Browser(client, "Rina")
     assert client.get("/v1/welcome").json()["has_owner"] is True

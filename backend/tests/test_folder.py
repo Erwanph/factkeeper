@@ -2,7 +2,7 @@
 
 import os
 import subprocess
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -73,7 +73,7 @@ def test_git_knows_the_day(project: Path) -> None:
         "docs/old.md": date(2024, 5, 6),
         "site/guide.html.md.erb": date(2025, 7, 8),
         "windows.md": date(2025, 7, 8),
-        "README.md": date.today(),  # noqa: DTZ011 (edited just now, on this machine's clock)
+        "README.md": datetime.now(UTC).date(),
     }
 
 
