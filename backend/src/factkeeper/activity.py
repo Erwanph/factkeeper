@@ -85,7 +85,7 @@ ORDER BY at DESC LIMIT :most
 """)  # noqa: S608
 
 _READERS = text(f"""
-SELECT {_WHO} AS who, r.interface, count(*) AS recalls, sum(r.returned_tokens) AS tokens,
+SELECT {_WHO} AS who, r.interface, count(*) AS recalls, sum(r.returned_tokens)::bigint AS tokens,
     count(*) FILTER (WHERE r.item_count = 0) AS empty, max(r.created_at) AS last
 FROM recalls r LEFT JOIN api_tokens t ON (t.workspace_id, t.id) = (r.workspace_id, r.token_id)
 WHERE r.workspace_id = :workspace AND r.created_at > now() - make_interval(days => {DAYS})
@@ -94,14 +94,14 @@ GROUP BY 1, 2 ORDER BY last DESC
 
 # Days on which nobody asked are part of the picture.
 _DAYS = text(f"""
-SELECT day::date, count(r.id), coalesce(sum(r.returned_tokens), 0)
+SELECT day::date, count(r.id), coalesce(sum(r.returned_tokens), 0)::bigint
 FROM generate_series(current_date - {DAYS - 1}, current_date, interval '1 day') AS day
 LEFT JOIN recalls r ON r.workspace_id = :workspace AND r.created_at::date = day::date
 GROUP BY 1 ORDER BY 1
 """)  # noqa: S608
 
 _MODELS = text(f"""
-SELECT count(*), coalesce(sum(input_tokens), 0), coalesce(sum(output_tokens), 0),
+SELECT count(*), coalesce(sum(input_tokens), 0)::bigint, coalesce(sum(output_tokens), 0)::bigint,
     coalesce(sum(billed_usd), 0), coalesce(sum(list_price_usd), 0)
 FROM model_calls
 WHERE workspace_id = :workspace AND created_at > now() - make_interval(days => {DAYS})

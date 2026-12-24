@@ -61,4 +61,5 @@ def invite(name: str, role: str) -> str:
             audit.note(session, workspace, "system", "factkeeper invite", "invite", name, role=role)
     finally:
         engine.dispose()
-    return f"{settings.web_origin}/join?code={code}"
+    # What follows the "#" stays in the browser, so the code is in no log on the way.
+    return f"{settings.web_origin}/join#{code}"

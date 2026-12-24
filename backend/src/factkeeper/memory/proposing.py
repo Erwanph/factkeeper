@@ -29,6 +29,8 @@ from factkeeper.text.passages import LONGEST
 AGENTS_SOURCE = "agent-notes"
 # A person has to read every proposal, so nobody may pile up more than one can read.
 MOST_WAITING = 200
+# Fewer words than this can stand in a document by chance.
+FEWEST_WORDS = 5
 
 
 @dataclass(frozen=True)
@@ -42,8 +44,10 @@ def propose(session: Session, embedder: Embedder, caller: Caller, proposal: Prop
     said = "\n".join((proposal.subject, proposal.relation, proposal.object, proposal.evidence))
     if findings := secrets.find(said):
         raise Refused(f"This looks like a secret ({findings[0].kind}), so it is not stored.")
-    source = find_source(session, workspace, proposal.scope) if proposal.scope else None
     old = _fact_to_replace(session, workspace, proposal.replaces) if proposal.replaces else None
+    source = find_source(session, workspace, proposal.scope) if proposal.scope else None
+    if source is None and old and old.source_id:
+        source = session.get(Source, (workspace, old.source_id))  # it belongs where the old one was
     waiting = select(func.count(Fact.id)).where(
         Fact.workspace_id == workspace, Fact.status == "proposed", Fact.origin == "agent"
     )
@@ -97,23 +101,50 @@ def _fact_to_replace(session: Session, workspace: int, handle: str) -> Fact:
 
 
 def _evidence(session: Session, caller: Caller, evidence: str) -> tuple[Quote, date]:
-    """A citation points to the passage itself. Anything else is kept as the agent wrote it."""
+    """Point to the place in a document, if there is one. If not, keep what the agent wrote."""
     try:
         kind, number = parse_handle(evidence)
     except Refused:
-        return _keep(session, caller, evidence)
+        words = evidence.strip()
+        if not words or len(words) > LONGEST:
+            raise Refused(
+                f"The evidence needs 1 to {LONGEST} characters.", "Quote only what matters."
+            ) from None
+        return _look_up(session, caller.workspace_id, words) or _keep(session, caller, words)
     passage = session.get(Passage, (caller.workspace_id, number)) if kind == "P" else None
     if passage is None:
         raise NotFound(f"There is no passage {evidence}.", "Give the exact words instead.")
     document = session.get_one(Document, (caller.workspace_id, passage.document_id))
-    day = document.written_on or document.recorded_at.date()
-    return Quote(document.id, passage.start_char, passage.end_char), day
+    return Quote(document.id, passage.start_char, passage.end_char), _day(document)
+
+
+def _look_up(session: Session, workspace: int, words: str) -> tuple[Quote, date] | None:
+    """The newest document that holds exactly these words."""
+    if len(words.split()) < FEWEST_WORDS:
+        return None
+    document = session.scalar(
+        select(Document)
+        .join(Source, (Source.workspace_id == workspace) & (Source.id == Document.source_id))
+        .where(
+            Document.workspace_id == workspace,
+            Document.retired_at.is_(None),
+            Source.origin != "agent",
+            func.strpos(Document.body, words) > 0,
+        )
+        .order_by(Document.written_on.desc().nulls_last(), Document.id.desc())
+        .limit(1)
+    )
+    if document is None:
+        return None
+    start = document.body.index(words)
+    return Quote(document.id, start, start + len(words)), _day(document)
+
+
+def _day(document: Document) -> date:
+    return document.written_on or document.recorded_at.date()
 
 
 def _keep(session: Session, caller: Caller, words: str) -> tuple[Quote, date]:
-    words = words.strip()
-    if not words or len(words) > LONGEST:
-        raise Refused(f"The evidence needs 1 to {LONGEST} characters.", "Quote only what matters.")
     source = session.scalar(
         select(Source).where(
             Source.workspace_id == caller.workspace_id, Source.name == AGENTS_SOURCE

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LINK, Statement, Trust } from "@/components/fact";
 import { Problem } from "@/components/problem";
-import { type Answer, getScopes, type Item, recall } from "@/lib/api";
+import { getScopes, recall } from "@/lib/api";
+import type { Answer, Item } from "@/lib/schema";
 import { Ask } from "./ask";
 
 export default function Page({ searchParams }: PageProps<"/">) {
@@ -17,11 +19,16 @@ export default function Page({ searchParams }: PageProps<"/">) {
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
+export type Asked = { question: string; budget: number; scope: string; day: string };
+
 async function Recall({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const asked = await searchParams;
-  const question = one(asked.q)?.trim() ?? "";
-  const scope = one(asked.scope) ?? "";
-  const budget = Math.min(8000, Math.max(100, Number(one(asked.budget)) || 800));
+  const params = await searchParams;
+  const asked: Asked = {
+    question: one(params.q)?.trim() ?? "",
+    scope: one(params.scope) ?? "",
+    budget: Math.min(8000, Math.max(100, Number(one(params.budget)) || 800)),
+    day: one(params.day)?.match(/^\d{4}-\d\d-\d\d$/)?.[0] ?? "",
+  };
 
   const scopes = await getScopes();
   if (!scopes.ok) return <Problem result={scopes} />;
@@ -29,21 +36,23 @@ async function Recall({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   return (
     <>
       <Ask
-        key={`${question}|${budget}|${scope}`}
-        question={question}
-        budget={budget}
-        scope={scope}
+        key={JSON.stringify(asked)}
+        asked={asked}
         scopes={scopes.value.map(({ name }) => name)}
       />
-      <div className="mt-10">
-        {question ? <Found question={question} budget={budget} scope={scope} /> : <Hint />}
-      </div>
+      <div className="mt-10">{asked.question ? <Found asked={asked} /> : <Hint />}</div>
     </>
   );
 }
 
-async function Found(asked: { question: string; budget: number; scope: string }) {
-  const result = await recall(asked.question, asked.budget, asked.scope);
+async function Found({ asked: { question, budget, scope, day } }: { asked: Asked }) {
+  const result = await recall({
+    query: question,
+    budget,
+    scope: scope || null,
+    as_of: day || null,
+    using: "both",
+  });
   if (!result.ok) return <Problem result={result} />;
   const answer = result.value;
   return (
@@ -75,20 +84,19 @@ async function Found(asked: { question: string; budget: number; scope: string })
   );
 }
 
+const count = (many: number, one: string) => `${many} ${one}${many === 1 ? "" : "s"}`;
+
 function Summary({ answer }: { answer: Answer }) {
-  const passages = `${answer.items.length} ${answer.items.length === 1 ? "passage" : "passages"}`;
+  const facts = answer.items.filter((item) => item.fact).length;
+  const passages = answer.items.length - facts;
+  const found = [facts && count(facts, "fact"), passages && count(passages, "passage")];
   return (
     <div role="status">
       <p className="text-lg">
-        {answer.found ? passages : "Nothing relevant found"}, {answer.tokens} of {answer.budget}{" "}
-        tokens, {answer.ms} ms
+        {answer.found ? found.filter(Boolean).join(" and ") : "Nothing relevant found"},{" "}
+        {answer.tokens} of {answer.budget} tokens, {answer.ms} ms
       </p>
-      <div aria-hidden className="mt-2 h-1.5 bg-bar">
-        <div
-          className="h-full bg-stamp"
-          style={{ width: `${Math.min(100, (answer.tokens / answer.budget) * 100)}%` }}
-        />
-      </div>
+      <Meter share={answer.tokens / answer.budget} className="mt-2 h-1.5" />
       {answer.left_out > 0 && (
         <p className="mt-2 text-faded">
           {answer.left_out} more matched but did not fit into the budget.
@@ -98,24 +106,49 @@ function Summary({ answer }: { answer: Answer }) {
   );
 }
 
+const Meter = ({ share, className }: { share: number; className: string }) => (
+  <span aria-hidden className={`block bg-rule/50 ${className}`}>
+    <span
+      className="block h-full bg-stamp"
+      style={{ width: `${Math.min(100, Math.max(0, share * 100))}%` }}
+    />
+  </span>
+);
+
 function Source({ item }: { item: Item }) {
+  const { fact } = item;
   return (
     <li className="border-b border-rule px-3 py-3 odd:bg-bar">
-      <Link
-        href={`/source/${item.handle}`}
-        className="font-mono text-stamp underline underline-offset-4"
-      >
+      <Link href={`/source/${item.handle}`} className={`font-mono ${LINK}`}>
         {item.handle}
       </Link>{" "}
       <span className="break-words">
-        {item.scope}: {item.path}
+        {fact ? <Statement fact={fact} /> : `${item.scope}: ${item.path}`}
       </span>
-      {item.heading && <p className="mt-1 text-faded">{item.heading}</p>}
-      <p className="mt-1 font-mono text-sm text-faded">
-        meaning {item.similarity.toFixed(2)} · words {item.words.toFixed(2)} · {item.tokens} tokens
-        {item.written_on && ` · ${item.written_on}`}
-      </p>
+      <p className="mt-1 text-faded">{fact ? <Trust fact={fact} /> : item.heading}</p>
+      <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-mono text-sm text-faded">
+        <Path name="meaning" value={item.similarity.toFixed(2)} share={item.similarity} />
+        <Path name="words" value={item.words.toFixed(2)} share={item.words} />
+        {item.hops > 0 && <Path name="graph" value={count(item.hops, "step")} />}
+        <Path name="tokens" value={String(item.tokens)} />
+        {(fact || item.written_on) && (
+          <Path name="date" value={fact?.when ?? item.written_on ?? ""} />
+        )}
+      </dl>
     </li>
+  );
+}
+
+/** One way in which something was found, and how strongly. */
+function Path({ name, value, share }: { name: string; value: string; share?: number }) {
+  return (
+    <div className="flex items-center gap-2">
+      <dt>{name}</dt>
+      <dd className="flex items-center gap-2 text-ink">
+        {value}
+        {share !== undefined && <Meter share={share} className="h-1 w-8" />}
+      </dd>
+    </div>
   );
 }
 

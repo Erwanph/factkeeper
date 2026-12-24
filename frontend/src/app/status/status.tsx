@@ -1,5 +1,6 @@
 import { WithCommands } from "@/components/with-commands";
-import { type Check, getReadiness } from "@/lib/api";
+import { getReadiness } from "@/lib/api";
+import type { Check } from "@/lib/schema";
 import { CheckAgain } from "./check-again";
 
 const LABEL: Record<Check["state"], string> = {

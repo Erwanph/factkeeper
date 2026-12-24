@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime
 
 from sqlalchemy import func, or_, select
@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 from factkeeper.db.models import Document, Entity, EntityAlias, Fact, Passage, Source
 from factkeeper.embedding import Embedder
 from factkeeper.errors import NotFound, Refused
-from factkeeper.memory.recall import line_of
+from factkeeper.memory.recall import also, line_of, replaced_since
 from factkeeper.memory.views import FactView, views
+from factkeeper.memory.visible import Where
 from factkeeper.text.names import key
 
 _HANDLE = re.compile(r"\[?([PF])(\d{1,18})\]?", re.IGNORECASE)
@@ -44,8 +45,8 @@ class History:
     text: str
     tokens: int
     about: list[str]
-    facts: list[FactView] = field(default_factory=list)
-    left_out: int = 0
+    facts: list[FactView]
+    left_out: int
 
 
 @dataclass(frozen=True)
@@ -86,10 +87,11 @@ def open_passage(
         raise NotFound(f"There is no passage P{passage_id}.", "Recall again to get a current one.")
     wanted, document, scope = row
     around = session.execute(
-        select(Passage.position, Passage.start_char, Passage.end_char)
+        select(Passage.id, Passage.start_char, Passage.end_char)
         .where(Passage.workspace_id == workspace_id, Passage.document_id == document.id)
         .order_by(Passage.position)
     ).all()
+    since = replaced_since(session, Where(workspace_id), [one.id for one in around])
 
     def lines(first: int, last: int) -> tuple[int, int]:
         start, end = around[first].start_char, around[last].end_char
@@ -100,7 +102,9 @@ def open_passage(
         day = f" ({document.written_on})" if document.written_on else ""
         old = "" if document.retired_at is None else "\nThis is an older version of the document."
         body = document.body[around[first].start_char : around[last].end_char]
-        return f"{scope}: {document.path}:{from_line}-{to_line}{day}{old}\n{body}"
+        now = {new.handle: new for one in around[first : last + 1] for new in since.get(one.id, ())}
+        notes = also("now", now.values())
+        return f"{scope}: {document.path}:{from_line}-{to_line}{day}{old}\n{body}{notes}"
 
     # Grow in both directions, one passage at a time, until neither side fits any more.
     first = last = wanted.position

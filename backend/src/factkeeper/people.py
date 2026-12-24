@@ -18,7 +18,7 @@ from factkeeper.db.engine import transaction
 from factkeeper.db.models import ApiToken, Invitation, Member, Passkey, Workspace
 from factkeeper.embedding import Embedder
 from factkeeper.errors import Refused
-from factkeeper.memory.inbox import Inbox, inbox
+from factkeeper.memory.inbox import Inbox, inbox, waiting
 
 
 @dataclass(frozen=True)
@@ -65,6 +65,21 @@ class Access:
     invitations: list[Invited]
 
 
+@dataclass(frozen=True)
+class Welcome:
+    """What somebody hears who is not signed in yet."""
+
+    has_owner: bool  # without one, the next person to join becomes the owner
+    origin: str  # the only address where passkeys work
+
+
+@dataclass(frozen=True)
+class Me:
+    name: str
+    role: str
+    waiting: int  # facts in the inbox
+
+
 class People:
     def __init__(self, engine: Engine, embedder: Embedder, site: Site, workspace: str) -> None:
         self._engine = engine
@@ -72,9 +87,10 @@ class People:
         self._site = site
         self._workspace = workspace
 
-    def has_owner(self) -> bool:
+    def welcome(self) -> Welcome:
         with transaction(self._engine) as session:
-            return accounts.has_people(session, self._default(session))
+            has_owner = accounts.has_people(session, self._default(session))
+        return Welcome(has_owner, self._site.origin)
 
     def ask_to_join(self, name: str, code: str | None) -> Json:
         with transaction(self._engine) as session:
@@ -100,9 +116,14 @@ class People:
         with transaction(self._engine) as session:
             return accounts.who(session, token)
 
-    def inbox(self, person: Person, most: int) -> Inbox:
+    def me(self, person: Person) -> Me:
         with transaction(self._engine) as session:
-            return inbox(session, person.workspace_id, most)
+            counts = waiting(session, person.workspace_id)
+        return Me(person.name, person.role, sum(counts.values()))
+
+    def inbox(self, person: Person, fact: str | None, most: int) -> Inbox:
+        with transaction(self._engine) as session:
+            return inbox(session, person.workspace_id, most, fact)
 
     def ask_to_decide(
         self, person: Person, wanted: Sequence[decisions.Decision]

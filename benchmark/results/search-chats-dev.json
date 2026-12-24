@@ -1,0 +1,90 @@
+{
+  "A2 800": {
+    "single-session-user": {
+      "questions": 7,
+      "some": 7,
+      "all": 7,
+      "tokens": 360
+    },
+    "single-session-assistant": {
+      "questions": 6,
+      "some": 6,
+      "all": 6,
+      "tokens": 524
+    },
+    "single-session-preference": {
+      "questions": 3,
+      "some": 2,
+      "all": 1,
+      "tokens": 565
+    },
+    "multi-session": {
+      "questions": 13,
+      "some": 8,
+      "all": 4,
+      "tokens": 522
+    },
+    "temporal-reasoning": {
+      "questions": 13,
+      "some": 11,
+      "all": 6,
+      "tokens": 526
+    },
+    "knowledge-update": {
+      "questions": 5,
+      "some": 5,
+      "all": 0,
+      "tokens": 562
+    },
+    "all": {
+      "questions": 47,
+      "some": 39,
+      "all": 24,
+      "tokens": 506
+    }
+  },
+  "A2 1600": {
+    "single-session-user": {
+      "questions": 7,
+      "some": 7,
+      "all": 7,
+      "tokens": 360
+    },
+    "single-session-assistant": {
+      "questions": 6,
+      "some": 6,
+      "all": 6,
+      "tokens": 767
+    },
+    "single-session-preference": {
+      "questions": 3,
+      "some": 2,
+      "all": 1,
+      "tokens": 1052
+    },
+    "multi-session": {
+      "questions": 13,
+      "some": 9,
+      "all": 5,
+      "tokens": 814
+    },
+    "temporal-reasoning": {
+      "questions": 13,
+      "some": 11,
+      "all": 6,
+      "tokens": 648
+    },
+    "knowledge-update": {
+      "questions": 5,
+      "some": 5,
+      "all": 0,
+      "tokens": 654
+    },
+    "all": {
+      "questions": 47,
+      "some": 40,
+      "all": 25,
+      "tokens": 693
+    }
+  }
+}

@@ -1,7 +1,7 @@
 """Facts the way people and agents read them: with dates, trust, sources and what they replaced."""
 
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -15,6 +15,7 @@ from factkeeper.db.models import (
     FactPair,
     FactQuote,
     Member,
+    Passage,
     Source,
 )
 
@@ -30,7 +31,8 @@ class QuoteView:
     text: str
     written_on: date | None
     current: bool  # false when the document has changed since
-    origin: str
+    origin: str  # "agent" when these are only the words of an agent, and in no document
+    passage: str | None  # a citation that shows the text around it
 
 
 @dataclass(frozen=True)
@@ -64,12 +66,12 @@ class FactView:
     valid_from: date | None
     valid_to: date | None
     stated_on: date
-    replaced_by: Mention | None = None
-    replaced: list[Mention] = field(default_factory=list)
-    disagrees_with: list[Mention] = field(default_factory=list)
-    similar: list[Mention] = field(default_factory=list)  # nobody has compared these with it yet
-    would_replace: Mention | None = None
-    quotes: list[QuoteView] = field(default_factory=list)
+    replaced_by: Mention | None
+    replaced: list[Mention]
+    disagrees_with: list[Mention]
+    similar: list[Mention]  # nobody has compared these with it yet
+    would_replace: Mention | None
+    quotes: list[QuoteView]
 
 
 def period(fact: Fact) -> str:
@@ -202,8 +204,20 @@ def _by_fact(rows: Iterable[tuple[int, Fact]]) -> dict[int, list[Mention]]:
 
 
 def _quotes(session: Session, workspace: int, ids: Collection[int]) -> dict[int, list[QuoteView]]:
+    around = (
+        select(Passage.id)
+        .where(
+            Passage.workspace_id == workspace,
+            Passage.document_id == FactQuote.document_id,
+            Passage.start_char <= FactQuote.start_char,
+            Passage.end_char > FactQuote.start_char,
+        )
+        .order_by(Passage.position.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
     rows = session.execute(
-        select(FactQuote, Document, Source)
+        select(FactQuote, Document, Source, around)
         .join(
             Document, (Document.workspace_id == workspace) & (Document.id == FactQuote.document_id)
         )
@@ -212,17 +226,23 @@ def _quotes(session: Session, workspace: int, ids: Collection[int]) -> dict[int,
         .order_by(Document.retired_at.is_not(None), Document.id, FactQuote.start_char)
     )
     found: dict[int, list[QuoteView]] = {}
-    for quote, document, source in rows:
-        found.setdefault(quote.fact_id, []).append(
+    for quote, document, source, passage in rows:
+        words = document.body[quote.start_char : quote.end_char]
+        others = found.setdefault(quote.fact_id, [])
+        # The current version comes first. An older one that says the same adds nothing.
+        if (source.name, document.path, words) in [(q.scope, q.path, q.text) for q in others]:
+            continue
+        others.append(
             QuoteView(
                 scope=source.name,
                 path=document.path,
                 first_line=document.body.count("\n", 0, quote.start_char) + 1,
                 last_line=document.body.count("\n", 0, quote.end_char) + 1,
-                text=document.body[quote.start_char : quote.end_char],
+                text=words,
                 written_on=document.written_on,
                 current=document.retired_at is None,
                 origin=source.origin,
+                passage=f"P{passage}" if passage else None,
             )
         )
     return found

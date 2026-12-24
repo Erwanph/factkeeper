@@ -17,7 +17,7 @@ KINDS: tuple[Kind, ...] = get_args(Kind)
 
 
 @dataclass(frozen=True)
-class Item:
+class InboxItem:
     kind: Kind
     fact: FactView
     # What it would replace, contradicts or sounds like, with the words those rest on.
@@ -35,19 +35,31 @@ class Folder:
 
 @dataclass(frozen=True)
 class Inbox:
-    items: list[Item]
+    items: list[InboxItem]
     waiting: dict[Kind, int]
     folders: list[Folder]
 
 
-def inbox(session: Session, workspace: int, most: int) -> Inbox:
-    items, waiting = list[Item](), dict[Kind, int]()
-    for kind in KINDS:
-        query = _of_kind(workspace, kind)
-        waiting[kind] = session.scalar(select(func.count()).select_from(query.subquery())) or 0
-        ids = session.scalars(query.order_by(Fact.id).limit(most - len(items))).all()
-        items += _items(session, workspace, kind, views(session, workspace, ids, True))
-    return Inbox(items, waiting, _folders(session, workspace))
+def inbox(session: Session, workspace: int, most: int, fact: str | None = None) -> Inbox:
+    """Everything that waits, or only one fact, whether it waits or not."""
+    items = list[InboxItem]()
+    if fact is not None:
+        _, number = parse_handle(fact)
+        items = _items(session, workspace, "agent", views(session, workspace, [number], True))
+    else:
+        for kind in KINDS:
+            query = _of_kind(workspace, kind).order_by(Fact.id).limit(most - len(items))
+            ids = session.scalars(query).all()
+            items += _items(session, workspace, kind, views(session, workspace, ids, True))
+    return Inbox(items, waiting(session, workspace), _folders(session, workspace))
+
+
+def waiting(session: Session, workspace: int) -> dict[Kind, int]:
+    counts = {kind: _of_kind(workspace, kind).subquery() for kind in KINDS}
+    return {
+        kind: session.scalar(select(func.count()).select_from(facts)) or 0
+        for kind, facts in counts.items()
+    }
 
 
 def _of_kind(workspace: int, kind: Kind) -> Select[int]:
@@ -70,7 +82,7 @@ def _of_kind(workspace: int, kind: Kind) -> Select[int]:
     return query.where(Fact.status == "active", Fact.id.in_(clash))
 
 
-def _items(session: Session, workspace: int, kind: Kind, facts: list[FactView]) -> list[Item]:
+def _items(session: Session, workspace: int, kind: Kind, facts: list[FactView]) -> list[InboxItem]:
     named = {
         fact.handle: [
             one.handle
@@ -86,7 +98,7 @@ def _items(session: Session, workspace: int, kind: Kind, facts: list[FactView]) 
     ids = [parse_handle(handle)[1] for handle in wanted]
     others = {fact.handle: fact for fact in views(session, workspace, ids, True)}
     return [
-        Item(kind, fact, [others[one] for one in dict.fromkeys(named[fact.handle])])
+        InboxItem(kind, fact, [others[one] for one in dict.fromkeys(named[fact.handle])])
         for fact in facts
     ]
 

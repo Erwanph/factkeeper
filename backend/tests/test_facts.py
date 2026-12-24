@@ -1,5 +1,6 @@
 """Facts: who trusts them, when they count, what replaces them, and how recall finds them."""
 
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -19,7 +20,7 @@ from factkeeper.memory.visible import Where
 from helpers import Memory
 from passkey import unsigned
 
-MARCH, JUNE = date(2026, 3, 1), date(2026, 6, 15)
+MARCH, JUNE, JULY = date(2026, 3, 1), date(2026, 6, 15), date(2026, 7, 1)
 
 
 class Facts(Memory):
@@ -62,6 +63,21 @@ class Facts(Memory):
     def approve(self, fact: Fact) -> None:
         facts.approve(self.session, fact, self.person.id, unsigned(self.session, self.person), None)
         self.session.refresh(fact)
+
+    def approved_instead(
+        self, old: Fact, subject: str, relation: str, thing: str, since: date
+    ) -> Fact:
+        """An agent hears that something has changed, and a person agrees."""
+        proposed = self.propose(
+            subject, relation, thing, "Yes.", since=since, replaces=f"F{old.id}"
+        )
+        new = self.session.get_one(Fact, (self.id, int(proposed.fact.handle[1:])))
+        signature = unsigned(self.session, self.person)
+        facts.approve(self.session, new, self.person.id, signature, old)
+        self.session.flush()
+        self.session.refresh(new)
+        self.session.refresh(old)
+        return new
 
     def compare(self, verdict: facts.Verdict) -> FactPair:
         """Settle the one pair that is waiting, as the answer of the model would."""
@@ -273,6 +289,30 @@ def test_a_passage_that_is_shown_already_says_what_its_facts_say(memory: Facts) 
     assert [item.handle[0] for item in memory.ask("database").items] == ["F", "P"]
 
 
+def test_a_passage_says_what_has_replaced_its_words(memory: Facts) -> None:
+    kept = "Postgres keeps backups for 7 days."
+    memory.add({"a.md": f"The login needs a password.\n{kept}"}, MARCH)
+    memory.vouch()
+    first = memory.state("Postgres", "keeps backups for", "7 days", kept)
+    second = memory.approved_instead(first, "Postgres", "keeps backups for", "30 days", JUNE)
+    answer = memory.ask("How does the login work?")
+    assert [item.handle[0] for item in answer.items] == ["P"]
+    note = f"\n  now: [F{second.id}] Postgres keeps backups for 30 days (since 2026-06-15)"
+    assert answer.text.endswith(kept + note)
+    passage = int(answer.items[0].handle[1:])
+    opened = reading.open_passage(memory.session, memory.embedder, memory.id, passage, 800)
+    assert opened.text.endswith(kept + note)
+    # It was still right in March, and a search without facts knows nothing about them.
+    assert "now:" not in memory.ask("login", as_of=MARCH).text
+    assert "now:" not in memory.ask("login", using="text").text
+    # Only the last one counts, and nobody has to read it twice.
+    third = memory.approved_instead(second, "Postgres", "keeps backups for", "90 days", JULY)
+    assert re.findall(r"now: \[(F\d+)\]", memory.ask("login").text) == [f"F{third.id}"]
+    both = memory.ask("Which database?")
+    assert [item.handle[0] for item in both.items] == ["F", "P"]
+    assert "now:" not in both.text
+
+
 def test_an_abbreviation_joins_what_was_known_under_either_name(memory: Facts) -> None:
     def entity(name: str, explained: dict[str, str]) -> int:
         return resolve(memory.session, memory.id, [Named(name, "tool")], explained)[name]
@@ -327,6 +367,25 @@ def test_what_an_agent_proposes_waits_and_no_question_finds_it(memory: Facts) ->
     assert [scope.name for scope in reading.scopes(memory.session, memory.id)] == ["notes"]
 
 
+def test_exact_words_lead_to_the_document_that_holds_them(memory: Facts) -> None:
+    memory.add({"a.md": f"# Notes\n\n{OLD_LINE}"}, MARCH)
+    memory.vouch()
+    evidence = {}
+    for words in (OLD_LINE, "The user said that it runs on Oracle.", "Oracle"):
+        made = memory.propose("Billing", "uses", words, words)
+        fact = int(made.fact.handle[1:])
+        [view] = views(memory.session, memory.id, [fact], with_quotes=True)
+        [quote] = view.quotes
+        evidence[words] = quote.scope, quote.first_line, view.stated_on == MARCH
+    assert evidence == {
+        OLD_LINE: ("notes", 3, True),
+        "The user said that it runs on Oracle.": (proposing.AGENTS_SOURCE, 1, False),
+        "Oracle": (proposing.AGENTS_SOURCE, 1, False),
+    }
+    # The agent only points at the document. That does not make the fact count.
+    assert memory.shown() == []
+
+
 def test_an_agent_cannot_bring_back_what_the_documents_no_longer_say(memory: Facts) -> None:
     memory.add({"a.md": LINE})
     memory.vouch()
@@ -362,6 +421,14 @@ def test_an_agent_hears_what_its_proposal_may_replace(memory: Facts) -> None:
     assert again.fact.handle == first.fact.handle
     assert f"It would replace [F{old.id}]" in again.text
     assert old.status == "active"
+
+
+def test_what_replaces_a_fact_belongs_where_the_old_one_was(memory: Facts) -> None:
+    memory.add({"a.md": OLD_LINE})
+    memory.vouch()
+    old = memory.state("Billing", "runs on", ORACLE, OLD_LINE)
+    new = memory.propose("Billing", "runs on", "Postgres", "Now.", replaces=f"F{old.id}")
+    assert new.fact.scope == "notes"
 
 
 @pytest.mark.parametrize(

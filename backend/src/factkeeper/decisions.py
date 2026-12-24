@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
-from sqlalchemy import Integer, cast, delete, func, select, update
+from sqlalchemy import Integer, cast, delete, func, select, true, update
 from sqlalchemy.orm import Session
 from webauthn.helpers import bytes_to_base64url
 
@@ -127,7 +127,7 @@ class Asked:
 class Done:
     decision: str
     subject: str
-    secret: str | None = None  # a token or the code of an invitation, shown this once
+    secret: str | None  # a token or the code of an invitation, shown this once
 
 
 @dataclass(frozen=True)
@@ -336,13 +336,13 @@ def _approve(desk: Desk, one: Approve) -> Done:
     fact = _fact(session, me.workspace_id, one.fact)
     old = _fact(session, me.workspace_id, one.replaces) if one.replaces else None
     facts.approve(session, fact, me.member_id, desk.signature.id, old)
-    return Done(one.decision, one.fact)
+    return Done(one.decision, one.fact, None)
 
 
 def _reject(desk: Desk, one: Reject) -> Done:
     fact = _fact(desk.session, desk.person.workspace_id, one.fact)
     facts.reject(desk.session, fact, desk.person.member_id, desk.signature.id)
-    return Done(one.decision, one.fact)
+    return Done(one.decision, one.fact, None)
 
 
 def _correct(desk: Desk, one: Correct) -> Done:
@@ -355,19 +355,19 @@ def _correct(desk: Desk, one: Correct) -> Done:
     )  # fmt: skip
     facts.reject(session, wrong, me.member_id, desk.signature.id)
     facts.approve(session, fact, me.member_id, desk.signature.id, old)
-    return Done(one.decision, f"F{fact.id}")
+    return Done(one.decision, f"F{fact.id}", None)
 
 
 def _vouch(desk: Desk, one: Vouch) -> Done:
     source = find_source(desk.session, desk.person.workspace_id, one.scope)
     facts.vouch(desk.session, source, desk.signature.id)
-    return Done(one.decision, one.scope)
+    return Done(one.decision, one.scope, None)
 
 
 def _disown(desk: Desk, one: Disown) -> Done:
     source = find_source(desk.session, desk.person.workspace_id, one.scope)
     facts.disown(desk.session, source, desk.signature.id)
-    return Done(one.decision, one.scope)
+    return Done(one.decision, one.scope, None)
 
 
 def _invite(desk: Desk, one: Invite) -> Done:
@@ -405,7 +405,7 @@ def _revoke(desk: Desk, one: Revoke) -> Done:
     now = datetime.now(UTC)
     if one.what == "token":
         session.get_one(ApiToken, row).revoked_at = now
-        return Done(one.decision, f"token {one.id}")
+        return Done(one.decision, f"token {one.id}", None)
     if one.what == "passkey":
         passkey = session.get_one(Passkey, row)
         passkey.revoked_at, member = now, passkey.member_id
@@ -419,7 +419,7 @@ def _revoke(desk: Desk, one: Revoke) -> Done:
         .where(Invitation.workspace_id == row[0], Invitation.member_id == member)
         .values(used_at=func.coalesce(Invitation.used_at, now))
     )
-    return Done(one.decision, f"{one.what} {one.id}")
+    return Done(one.decision, f"{one.what} {one.id}", None)
 
 
 _CARRY_OUT: dict[type[BaseModel], Callable[[Desk, Any], Done]] = {
@@ -449,14 +449,18 @@ class SignedDocument:
     signature: str
 
 
-def signed_documents(session: Session, workspace: int) -> list[SignedDocument]:
+def signed_documents(
+    session: Session, workspace: int, only: int | None = None
+) -> list[SignedDocument]:
     rows = session.execute(
         select(Signature, Passkey.public_key)
         .join(
             Passkey,
             (Passkey.workspace_id == Signature.workspace_id) & (Passkey.id == Signature.passkey_id),
         )
-        .where(Signature.workspace_id == workspace)
+        .where(
+            Signature.workspace_id == workspace, true() if only is None else Signature.id == only
+        )
         .order_by(Signature.id)
     )
     return [

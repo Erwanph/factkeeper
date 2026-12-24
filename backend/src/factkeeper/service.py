@@ -115,11 +115,13 @@ class Service:
             source = sync.find_source(session, caller.workspace_id, scope).id if scope else None
             return graph.graph(session, caller.workspace_id, source)
 
-    def signed_documents(self, caller: Caller) -> list[decisions.SignedDocument]:
+    def signed_documents(
+        self, caller: Caller, only: int | None = None
+    ) -> list[decisions.SignedDocument]:
         """Everybody who may read the facts may check who approved them."""
         caller.needs("recall")
         with transaction(self.engine) as session:
-            return decisions.signed_documents(session, caller.workspace_id)
+            return decisions.signed_documents(session, caller.workspace_id, only)
 
     def extract(self, caller: Caller, scope: str) -> Step:
         """Send one request to the model. The caller repeats it until nothing is left."""

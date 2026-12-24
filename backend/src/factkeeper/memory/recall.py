@@ -1,21 +1,21 @@
 """Answer a question with the best facts and passages that fit into the caller's token budget."""
 
 import time
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable, Collection, Iterable, Sequence
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from factkeeper.db.models import Document, FactQuote, Passage, Recall, Source
+from factkeeper.db.models import Document, Fact, FactQuote, Passage, Recall, Source
 from factkeeper.embedding import Embedder
-from factkeeper.memory import search
+from factkeeper.memory import search, visible
 from factkeeper.memory.caller import Caller
 from factkeeper.memory.search import Hit
 from factkeeper.memory.sync import find_source
-from factkeeper.memory.views import FactView, Mention, views
+from factkeeper.memory.views import FactView, Mention, mention, views
 from factkeeper.memory.visible import Where
 
 # Three limits, measured in docs/adr/0005-search.md. Below the first score, a text is not about the
@@ -41,8 +41,8 @@ class Item:
     tokens: int
     similarity: float
     words: float
-    hops: int = 0  # how far through the graph a fact was found. 0 means that it fits by itself
-    fact: FactView | None = None
+    hops: int  # how far through the graph a fact was found. 0 means that it fits by itself
+    fact: FactView | None
 
 
 @dataclass(frozen=True)
@@ -51,9 +51,9 @@ class Answer:
     tokens: int
     budget: int
     found: bool
-    items: list[Item] = field(default_factory=list)
-    left_out: int = 0  # relevant, but the budget was used up
-    ms: int = 0
+    items: list[Item]
+    left_out: int  # relevant, but the budget was used up
+    ms: int
 
 
 @dataclass(frozen=True)
@@ -62,6 +62,7 @@ class _Passage:
     passage: Passage
     document: Document
     scope: str
+    since: tuple[Mention, ...]  # what has replaced something that it still says
 
 
 @dataclass(frozen=True)
@@ -106,12 +107,12 @@ def recall(
         facts = _load_facts(session, where, _worth_it(hits))
     if using != "graph":
         hits = search.passages(session, where, query, vector, MOST_PASSAGES)
-        passages = _load_passages(session, where, _worth_it(hits))
+        passages = _load_passages(session, where, _worth_it(hits), with_facts=using == "both")
     chosen = _fit(facts, passages, budget, embedder.count)
-    text = _write(chosen) if len(chosen) else _nothing(scope, as_of)
+    written = _write(chosen) if len(chosen) else _nothing(scope, as_of)
     answer = Answer(
-        text=text,
-        tokens=embedder.count(text),
+        text=written,
+        tokens=embedder.count(written),
         budget=budget,
         found=bool(len(chosen)),
         items=_items(session, where, chosen, embedder.count),
@@ -141,7 +142,11 @@ def _worth_it(hits: Sequence[Hit]) -> list[Hit]:
     return [hit for hit in hits if hit.score >= least]
 
 
-def _load_passages(session: Session, where: Where, hits: Sequence[Hit]) -> list[_Passage]:
+def _load_passages(
+    session: Session, where: Where, hits: Sequence[Hit], with_facts: bool
+) -> list[_Passage]:
+    ids = [hit.id for hit in hits]
+    since = replaced_since(session, where, ids) if with_facts else {}
     rows = session.execute(
         select(Passage, Document, Source.name)
         .join(Document, Passage.document_id == Document.id)
@@ -150,11 +155,52 @@ def _load_passages(session: Session, where: Where, hits: Sequence[Hit]) -> list[
             Passage.workspace_id == where.workspace,
             Document.workspace_id == where.workspace,
             Source.workspace_id == where.workspace,
-            Passage.id.in_([hit.id for hit in hits]),
+            Passage.id.in_(ids),
         )
     )
     found = {passage.id: (passage, document, name) for passage, document, name in rows}
-    return [_Passage(hit, *found[hit.id]) for hit in hits]
+    return [_Passage(hit, *found[hit.id], tuple(since.get(hit.id, ()))) for hit in hits]
+
+
+def replaced_since(
+    session: Session, where: Where, passages: Collection[int]
+) -> dict[int, list[Mention]]:
+    """A document can go on saying what a trusted fact has replaced. Its readers have to know."""
+    values = where.values | {"source": None, "passages": list(passages)}
+    pairs = session.execute(_REPLACED_SINCE, values).all()
+    facts = session.scalars(
+        select(Fact).where(
+            Fact.workspace_id == where.workspace, Fact.id.in_({fact for _, fact in pairs})
+        )
+    )
+    mentions = {fact.id: mention(fact) for fact in facts}
+    found: dict[int, list[Mention]] = {}
+    for passage, fact in pairs:
+        found.setdefault(passage, []).append(mentions[fact])
+    return found
+
+
+_REPLACED_SINCE = text(f"""
+WITH RECURSIVE later(passage, document, start_char, end_char, fact) AS (
+    SELECT p.id, p.document_id, p.start_char, p.end_char, old.superseded_by_id
+    FROM passages p
+    JOIN fact_quotes q ON (q.workspace_id, q.document_id) = (p.workspace_id, p.document_id)
+        AND q.start_char >= p.start_char AND q.end_char <= p.end_char
+    JOIN facts old ON (old.workspace_id, old.id) = (q.workspace_id, q.fact_id)
+    WHERE p.workspace_id = :workspace AND p.id = ANY(:passages) AND old.status = 'superseded'
+    UNION
+    SELECT passage, document, start_char, end_char, next.superseded_by_id
+    FROM later JOIN facts next ON (next.workspace_id, next.id) = (:workspace, later.fact)
+    WHERE next.status = 'superseded'
+)
+SELECT later.passage, f.id FROM later JOIN facts f ON f.id = later.fact
+WHERE {visible.FACTS} AND NOT EXISTS (  -- a passage that tells both needs no help
+    SELECT FROM fact_quotes q
+    WHERE (q.workspace_id, q.fact_id, q.document_id) = (:workspace, f.id, later.document)
+        AND q.start_char >= later.start_char AND q.end_char <= later.end_char
+)
+ORDER BY later.passage, f.id
+""")  # noqa: S608 (only a constant is inserted)
 
 
 def _load_facts(session: Session, where: Where, hits: Sequence[Hit]) -> list[_Fact]:
@@ -223,6 +269,7 @@ def _write(chosen: _Choice) -> str:
         ]
         if lines:
             blocks.append("\n".join([title, *lines]))
+    said = {one.view.handle for one in chosen.facts}
     documents: dict[int, list[_Passage]] = {}
     for one in chosen.passages:
         documents.setdefault(one.document.id, []).append(one)
@@ -232,18 +279,19 @@ def _write(chosen: _Choice) -> str:
         block = f"{first.scope}: {first.document.path}{day}"
         for one in sorted(group, key=lambda each: each.passage.position):
             block += f"\n[P{one.passage.id}]{_place(one.passage)}\n{one.passage.body}"
+            block += also("now", [other for other in one.since if other.handle not in said])
         blocks.append(block)
     return "\n\n".join(blocks)
 
 
 def line_of(fact: FactView) -> str:
     """One fact with its dates, what it replaced, and who says otherwise."""
-
-    def also(word: str, others: list[Mention]) -> str:
-        return "".join(f"\n  {word}: [{o.handle}] {o.statement} ({o.when})" for o in others)
-
     own = f"[{fact.handle}] {fact.statement} ({fact.when})"
     return own + also("before", fact.replaced[:1]) + also("but", fact.disagrees_with[:2])
+
+
+def also(word: str, others: Iterable[Mention]) -> str:
+    return "".join(f"\n  {word}: [{one.handle}] {one.statement} ({one.when})" for one in others)
 
 
 def _place(passage: Passage) -> str:
@@ -288,6 +336,8 @@ def _items(
             tokens=loaded.passage.tokens,
             similarity=round(loaded.hit.similarity, 3),
             words=round(loaded.hit.words, 3),
+            hops=0,
+            fact=None,
         )
         for loaded in chosen.passages
     ]

@@ -1,0 +1,4044 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Factkeeper",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/v1/recall": {
+   "post": {
+    "summary": "Post Recall",
+    "operationId": "post_recall_v1_recall_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecallRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Answer"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/open/{handle}": {
+   "get": {
+    "summary": "Get Open",
+    "operationId": "get_open_v1_open__handle__get",
+    "parameters": [
+     {
+      "name": "handle",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Handle"
+      }
+     },
+     {
+      "name": "budget",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 8000,
+       "minimum": 100,
+       "default": 1500,
+       "title": "Budget"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Opened"
+          },
+          {
+           "$ref": "#/components/schemas/OpenedFact"
+          }
+         ],
+         "title": "Response Get Open V1 Open  Handle  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/history": {
+   "get": {
+    "summary": "Get History",
+    "operationId": "get_history_v1_history_get",
+    "parameters": [
+     {
+      "name": "about",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "About"
+      }
+     },
+     {
+      "name": "budget",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 8000,
+       "minimum": 100,
+       "default": 800,
+       "title": "Budget"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/History"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/facts": {
+   "post": {
+    "summary": "Post Fact",
+    "description": "Propose a fact. There is no request that approves one with a token.",
+    "operationId": "post_fact_v1_facts_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProposalRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Proposed"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/proposals": {
+   "get": {
+    "summary": "Get Proposals",
+    "operationId": "get_proposals_v1_proposals_get",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/FactView"
+         },
+         "title": "Response Get Proposals V1 Proposals Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/export": {
+   "get": {
+    "summary": "Get Export",
+    "operationId": "get_export_v1_export_get",
+    "parameters": [
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Scope"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/FactView"
+         },
+         "title": "Response Get Export V1 Export Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/graph": {
+   "get": {
+    "summary": "Get Graph",
+    "operationId": "get_graph_v1_graph_get",
+    "parameters": [
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Scope"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Graph"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/signatures": {
+   "get": {
+    "summary": "Get Signatures",
+    "description": "What `factkeeper verify` checks, on a computer that does not have to trust this one.",
+    "operationId": "get_signatures_v1_signatures_get",
+    "parameters": [
+     {
+      "name": "only",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Only"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SignedDocument"
+         },
+         "title": "Response Get Signatures V1 Signatures Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/extract": {
+   "post": {
+    "summary": "Post Extract",
+    "description": "Let the model read the next documents of a scope for facts. Takes up to a few minutes.",
+    "operationId": "post_extract_v1_extract_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExtractRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Step"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/scopes": {
+   "get": {
+    "summary": "Get Scopes",
+    "operationId": "get_scopes_v1_scopes_get",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Scope"
+         },
+         "title": "Response Get Scopes V1 Scopes Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/sync": {
+   "post": {
+    "summary": "Post Sync",
+    "description": "Say what is in a folder, and hear which documents to send.",
+    "operationId": "post_sync_v1_sync_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SyncRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Plan"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/documents": {
+   "put": {
+    "summary": "Put Document",
+    "operationId": "put_document_v1_documents_put",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "user-agent",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User-Agent"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DocumentUpload"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Stored"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/welcome": {
+   "get": {
+    "summary": "Get Welcome",
+    "operationId": "get_welcome_v1_welcome_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Welcome"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/join/ask": {
+   "post": {
+    "summary": "Post Join Ask",
+    "operationId": "post_join_ask_v1_join_ask_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JoinRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Post Join Ask V1 Join Ask Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/join": {
+   "post": {
+    "summary": "Post Join",
+    "operationId": "post_join_v1_join_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewPasskey"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignedIn"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/sign-in/ask": {
+   "post": {
+    "summary": "Post Sign In Ask",
+    "operationId": "post_sign_in_ask_v1_sign_in_ask_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Post Sign In Ask V1 Sign In Ask Post"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/sign-in": {
+   "post": {
+    "summary": "Post Sign In",
+    "operationId": "post_sign_in_v1_sign_in_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasskeyAnswer"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignedIn"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/sign-out": {
+   "post": {
+    "summary": "Post Sign Out",
+    "operationId": "post_sign_out_v1_sign_out_post",
+    "parameters": [
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/me": {
+   "get": {
+    "summary": "Get Me",
+    "operationId": "get_me_v1_me_get",
+    "parameters": [
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Me"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/inbox": {
+   "get": {
+    "summary": "Get Inbox",
+    "description": "What waits, or one fact that the person wants to decide on again.",
+    "operationId": "get_inbox_v1_inbox_get",
+    "parameters": [
+     {
+      "name": "fact",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Fact"
+      }
+     },
+     {
+      "name": "most",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 100,
+       "title": "Most"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Inbox"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/decisions/ask": {
+   "post": {
+    "summary": "Post Decisions Ask",
+    "description": "The document that these decisions come to. Nothing happens before a passkey signs it.",
+    "operationId": "post_decisions_ask_v1_decisions_ask_post",
+    "parameters": [
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Wanted"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Asked"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/decisions": {
+   "post": {
+    "summary": "Post Decisions",
+    "operationId": "post_decisions_v1_decisions_post",
+    "parameters": [
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasskeyAnswer"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Done"
+         },
+         "title": "Response Post Decisions V1 Decisions Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/access": {
+   "get": {
+    "summary": "Get Access",
+    "operationId": "get_access_v1_access_get",
+    "parameters": [
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Access"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/activity": {
+   "get": {
+    "summary": "Get Activity",
+    "operationId": "get_activity_v1_activity_get",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "recall",
+          "change",
+          "model"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "most",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Most"
+      }
+     },
+     {
+      "name": "Factkeeper-Session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Factkeeper-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Activity"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health/live": {
+   "get": {
+    "summary": "Live",
+    "description": "The process answers. Leaves the database out, so an outage there causes no restart.",
+    "operationId": "live_health_live_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object",
+         "title": "Response Live Health Live Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health/ready": {
+   "get": {
+    "summary": "Ready",
+    "description": "Everything a request needs is in place. Answers 503 when something is not.",
+    "operationId": "ready_health_ready_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Report"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Service Unavailable"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Access": {
+    "properties": {
+     "people": {
+      "items": {
+       "$ref": "#/components/schemas/Known"
+      },
+      "type": "array",
+      "title": "People"
+     },
+     "tokens": {
+      "items": {
+       "$ref": "#/components/schemas/Token"
+      },
+      "type": "array",
+      "title": "Tokens"
+     },
+     "invitations": {
+      "items": {
+       "$ref": "#/components/schemas/Invited"
+      },
+      "type": "array",
+      "title": "Invitations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "people",
+     "tokens",
+     "invitations"
+    ],
+    "title": "Access",
+    "description": "Who gets in, and with what. What was revoked is left out."
+   },
+   "Activity": {
+    "properties": {
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/Event"
+      },
+      "type": "array",
+      "title": "Events"
+     },
+     "readers": {
+      "items": {
+       "$ref": "#/components/schemas/Reader"
+      },
+      "type": "array",
+      "title": "Readers"
+     },
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/Day"
+      },
+      "type": "array",
+      "title": "Days"
+     },
+     "models": {
+      "$ref": "#/components/schemas/Models"
+     }
+    },
+    "type": "object",
+    "required": [
+     "events",
+     "readers",
+     "days",
+     "models"
+    ],
+    "title": "Activity"
+   },
+   "AddDevice": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "add_device",
+      "title": "Decision"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision"
+    ],
+    "title": "AddDevice",
+    "description": "An invitation for yourself, to be opened on another device."
+   },
+   "Answer": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "tokens": {
+      "type": "integer",
+      "title": "Tokens"
+     },
+     "budget": {
+      "type": "integer",
+      "title": "Budget"
+     },
+     "found": {
+      "type": "boolean",
+      "title": "Found"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Item"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "left_out": {
+      "type": "integer",
+      "title": "Left Out"
+     },
+     "ms": {
+      "type": "integer",
+      "title": "Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "tokens",
+     "budget",
+     "found",
+     "items",
+     "left_out",
+     "ms"
+    ],
+    "title": "Answer"
+   },
+   "Approve": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "approve",
+      "title": "Decision"
+     },
+     "fact": {
+      "type": "string",
+      "title": "Fact"
+     },
+     "replaces": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Replaces"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "fact"
+    ],
+    "title": "Approve"
+   },
+   "Asked": {
+    "properties": {
+     "document": {
+      "type": "string",
+      "title": "Document"
+     },
+     "options": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Options"
+     }
+    },
+    "type": "object",
+    "required": [
+     "document",
+     "options"
+    ],
+    "title": "Asked"
+   },
+   "Check": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "failed",
+       "skipped"
+      ],
+      "title": "State"
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail"
+     },
+     "fix": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fix"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "state",
+     "detail"
+    ],
+    "title": "Check"
+   },
+   "Correct": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "correct",
+      "title": "Decision"
+     },
+     "fact": {
+      "type": "string",
+      "title": "Fact"
+     },
+     "subject": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Subject"
+     },
+     "relation": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Relation"
+     },
+     "object": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Object"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Until"
+     },
+     "replaces": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Replaces"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "fact",
+     "subject",
+     "relation",
+     "object"
+    ],
+    "title": "Correct",
+    "description": "Reject a fact, and say in your own words what the same text says."
+   },
+   "CreateToken": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "create_token",
+      "title": "Decision"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "scopes": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "recall",
+        "propose",
+        "sync"
+       ]
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Scopes"
+     },
+     "days": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 3650.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "name",
+     "scopes"
+    ],
+    "title": "CreateToken"
+   },
+   "Day": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "recalls": {
+      "type": "integer",
+      "title": "Recalls"
+     },
+     "tokens": {
+      "type": "integer",
+      "title": "Tokens"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "recalls",
+     "tokens"
+    ],
+    "title": "Day"
+   },
+   "Disown": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "disown",
+      "title": "Decision"
+     },
+     "scope": {
+      "type": "string",
+      "title": "Scope"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "scope"
+    ],
+    "title": "Disown",
+    "description": "Take that back. Facts that only a rule trusted wait for a person again."
+   },
+   "DocumentUpload": {
+    "properties": {
+     "scope": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$",
+      "title": "Scope"
+     },
+     "path": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Path"
+     },
+     "body": {
+      "type": "string",
+      "maxLength": 1000000,
+      "title": "Body"
+     },
+     "written_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Written On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scope",
+     "path",
+     "body"
+    ],
+    "title": "DocumentUpload"
+   },
+   "Done": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "title": "Decision"
+     },
+     "subject": {
+      "type": "string",
+      "title": "Subject"
+     },
+     "secret": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Secret"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "subject",
+     "secret"
+    ],
+    "title": "Done"
+   },
+   "Event": {
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "recall",
+       "change",
+       "model"
+      ],
+      "title": "Kind"
+     },
+     "who": {
+      "type": "string",
+      "title": "Who"
+     },
+     "action": {
+      "type": "string",
+      "title": "Action"
+     },
+     "subject": {
+      "type": "string",
+      "title": "Subject"
+     },
+     "tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tokens"
+     },
+     "detail": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "at",
+     "kind",
+     "who",
+     "action",
+     "subject",
+     "tokens",
+     "detail"
+    ],
+    "title": "Event"
+   },
+   "ExtractRequest": {
+    "properties": {
+     "scope": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$",
+      "title": "Scope"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scope"
+    ],
+    "title": "ExtractRequest"
+   },
+   "FactView": {
+    "properties": {
+     "handle": {
+      "type": "string",
+      "title": "Handle"
+     },
+     "statement": {
+      "type": "string",
+      "title": "Statement"
+     },
+     "subject": {
+      "type": "string",
+      "title": "Subject"
+     },
+     "predicate": {
+      "type": "string",
+      "title": "Predicate"
+     },
+     "object": {
+      "type": "string",
+      "title": "Object"
+     },
+     "subject_id": {
+      "type": "integer",
+      "title": "Subject Id"
+     },
+     "object_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Object Id"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scope"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "trust": {
+      "type": "string",
+      "enum": [
+       "approved",
+       "unreviewed",
+       "waiting",
+       "rejected"
+      ],
+      "title": "Trust"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     },
+     "proposed_with": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proposed With"
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+     },
+     "decided_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided By"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     },
+     "signature": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signature"
+     },
+     "when": {
+      "type": "string",
+      "title": "When"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid From"
+     },
+     "valid_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid To"
+     },
+     "stated_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Stated On"
+     },
+     "replaced_by": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Mention"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "replaced": {
+      "items": {
+       "$ref": "#/components/schemas/Mention"
+      },
+      "type": "array",
+      "title": "Replaced"
+     },
+     "disagrees_with": {
+      "items": {
+       "$ref": "#/components/schemas/Mention"
+      },
+      "type": "array",
+      "title": "Disagrees With"
+     },
+     "similar": {
+      "items": {
+       "$ref": "#/components/schemas/Mention"
+      },
+      "type": "array",
+      "title": "Similar"
+     },
+     "would_replace": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Mention"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "quotes": {
+      "items": {
+       "$ref": "#/components/schemas/QuoteView"
+      },
+      "type": "array",
+      "title": "Quotes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "handle",
+     "statement",
+     "subject",
+     "predicate",
+     "object",
+     "subject_id",
+     "object_id",
+     "scope",
+     "status",
+     "trust",
+     "origin",
+     "proposed_with",
+     "recorded_at",
+     "decided_by",
+     "decided_at",
+     "signature",
+     "when",
+     "valid_from",
+     "valid_to",
+     "stated_on",
+     "replaced_by",
+     "replaced",
+     "disagrees_with",
+     "similar",
+     "would_replace",
+     "quotes"
+    ],
+    "title": "FactView"
+   },
+   "Folder": {
+    "properties": {
+     "scope": {
+      "type": "string",
+      "title": "Scope"
+     },
+     "uri": {
+      "type": "string",
+      "title": "Uri"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scope",
+     "uri",
+     "waiting"
+    ],
+    "title": "Folder",
+    "description": "An imported scope with facts that wait. One decision about the folder settles all of them."
+   },
+   "Graph": {
+    "properties": {
+     "things": {
+      "items": {
+       "$ref": "#/components/schemas/Thing"
+      },
+      "type": "array",
+      "title": "Things"
+     },
+     "links": {
+      "items": {
+       "$ref": "#/components/schemas/Link"
+      },
+      "type": "array",
+      "title": "Links"
+     },
+     "left_out": {
+      "type": "integer",
+      "title": "Left Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "things",
+     "links",
+     "left_out"
+    ],
+    "title": "Graph"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "History": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "tokens": {
+      "type": "integer",
+      "title": "Tokens"
+     },
+     "about": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "About"
+     },
+     "facts": {
+      "items": {
+       "$ref": "#/components/schemas/FactView"
+      },
+      "type": "array",
+      "title": "Facts"
+     },
+     "left_out": {
+      "type": "integer",
+      "title": "Left Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "tokens",
+     "about",
+     "facts",
+     "left_out"
+    ],
+    "title": "History"
+   },
+   "Inbox": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/InboxItem"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "waiting": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "propertyNames": {
+       "enum": [
+        "agent",
+        "contradiction",
+        "imported"
+       ]
+      },
+      "type": "object",
+      "title": "Waiting"
+     },
+     "folders": {
+      "items": {
+       "$ref": "#/components/schemas/Folder"
+      },
+      "type": "array",
+      "title": "Folders"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "waiting",
+     "folders"
+    ],
+    "title": "Inbox"
+   },
+   "InboxItem": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "agent",
+       "contradiction",
+       "imported"
+      ],
+      "title": "Kind"
+     },
+     "fact": {
+      "$ref": "#/components/schemas/FactView"
+     },
+     "against": {
+      "items": {
+       "$ref": "#/components/schemas/FactView"
+      },
+      "type": "array",
+      "title": "Against"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "fact",
+     "against"
+    ],
+    "title": "InboxItem"
+   },
+   "Invite": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "invite",
+      "title": "Decision"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "reviewer",
+       "reader"
+      ],
+      "title": "Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "name",
+     "role"
+    ],
+    "title": "Invite"
+   },
+   "Invited": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "role",
+     "expires_at"
+    ],
+    "title": "Invited"
+   },
+   "Item": {
+    "properties": {
+     "handle": {
+      "type": "string",
+      "title": "Handle"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scope"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     },
+     "heading": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heading"
+     },
+     "written_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Written On"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "tokens": {
+      "type": "integer",
+      "title": "Tokens"
+     },
+     "similarity": {
+      "type": "number",
+      "title": "Similarity"
+     },
+     "words": {
+      "type": "number",
+      "title": "Words"
+     },
+     "hops": {
+      "type": "integer",
+      "title": "Hops"
+     },
+     "fact": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FactView"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "handle",
+     "scope",
+     "path",
+     "heading",
+     "written_on",
+     "text",
+     "tokens",
+     "similarity",
+     "words",
+     "hops",
+     "fact"
+    ],
+    "title": "Item"
+   },
+   "JoinRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 100,
+      "title": "Name",
+      "default": ""
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "title": "JoinRequest"
+   },
+   "Key": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "fingerprint": {
+      "type": "string",
+      "title": "Fingerprint"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "last_used_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "fingerprint",
+     "created_at",
+     "last_used_at"
+    ],
+    "title": "Key"
+   },
+   "Known": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "passkeys": {
+      "items": {
+       "$ref": "#/components/schemas/Key"
+      },
+      "type": "array",
+      "title": "Passkeys"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "role",
+     "passkeys"
+    ],
+    "title": "Known",
+    "description": "A member, with the passkeys they can sign with."
+   },
+   "Link": {
+    "properties": {
+     "handle": {
+      "type": "string",
+      "title": "Handle"
+     },
+     "statement": {
+      "type": "string",
+      "title": "Statement"
+     },
+     "subject": {
+      "type": "integer",
+      "title": "Subject"
+     },
+     "object": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Object"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "predicate": {
+      "type": "string",
+      "title": "Predicate"
+     },
+     "approved": {
+      "type": "boolean",
+      "title": "Approved"
+     },
+     "days": {
+      "items": {
+       "prefixItems": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "anyOf": [
+          {
+           "type": "string",
+           "format": "date"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       ],
+       "type": "array",
+       "maxItems": 2,
+       "minItems": 2
+      },
+      "type": "array",
+      "title": "Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "handle",
+     "statement",
+     "subject",
+     "object",
+     "value",
+     "predicate",
+     "approved",
+     "days"
+    ],
+    "title": "Link"
+   },
+   "ListedFile": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Path"
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256"
+     }
+    },
+    "type": "object",
+    "required": [
+     "path",
+     "sha256"
+    ],
+    "title": "ListedFile"
+   },
+   "Me": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "role",
+     "waiting"
+    ],
+    "title": "Me"
+   },
+   "Mention": {
+    "properties": {
+     "handle": {
+      "type": "string",
+      "title": "Handle"
+     },
+     "statement": {
+      "type": "string",
+      "title": "Statement"
+     },
+     "when": {
+      "type": "string",
+      "title": "When"
+     }
+    },
+    "type": "object",
+    "required": [
+     "handle",
+     "statement",
+     "when"
+    ],
+    "title": "Mention",
+    "description": "Another fact, in one line."
+   },
+   "Models": {
+    "properties": {
+     "calls": {
+      "type": "integer",
+      "title": "Calls"
+     },
+     "input_tokens": {
+      "type": "integer",
+      "title": "Input Tokens"
+     },
+     "output_tokens": {
+      "type": "integer",
+      "title": "Output Tokens"
+     },
+     "billed_usd": {
+      "type": "string",
+      "title": "Billed Usd"
+     },
+     "list_price_usd": {
+      "type": "string",
+      "title": "List Price Usd"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calls",
+     "input_tokens",
+     "output_tokens",
+     "billed_usd",
+     "list_price_usd"
+    ],
+    "title": "Models"
+   },
+   "NewPasskey": {
+    "properties": {
+     "credential": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Credential"
+     },
+     "device": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Device"
+     }
+    },
+    "type": "object",
+    "required": [
+     "credential",
+     "device"
+    ],
+    "title": "NewPasskey"
+   },
+   "Opened": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "tokens": {
+      "type": "integer",
+      "title": "Tokens"
+     },
+     "handle": {
+      "type": "string",
+      "title": "Handle"
+     },
+     "scope": {
+      "type": "string",
+      "title": "Scope"
+     },
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "first_line": {
+      "type": "integer",
+      "title": "First Line"
+     },
+     "last_line": {
+      "type": "integer",
+      "title": "Last Line"
+     },
+     "written_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Written On"
+     },
+     "current": {
+      "type": "boolean",
+      "title": "Current"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "tokens",
+     "handle",
+     "scope",
+     "path",
+     "first_line",
+     "last_line",
+     "written_on",
+     "current"
+    ],
+    "title": "Opened"
+   },
+   "OpenedFact": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "tokens": {
+      "type": "integer",
+      "title": "Tokens"
+     },
+     "handle": {
+      "type": "string",
+      "title": "Handle"
+     },
+     "fact": {
+      "$ref": "#/components/schemas/FactView"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "tokens",
+     "handle",
+     "fact"
+    ],
+    "title": "OpenedFact"
+   },
+   "PasskeyAnswer": {
+    "properties": {
+     "credential": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Credential"
+     }
+    },
+    "type": "object",
+    "required": [
+     "credential"
+    ],
+    "title": "PasskeyAnswer",
+    "description": "What the passkey said, as the browser hands it over."
+   },
+   "Person": {
+    "properties": {
+     "workspace_id": {
+      "type": "integer",
+      "title": "Workspace Id"
+     },
+     "member_id": {
+      "type": "integer",
+      "title": "Member Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "reviewer",
+       "reader"
+      ],
+      "title": "Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "workspace_id",
+     "member_id",
+     "name",
+     "role"
+    ],
+    "title": "Person"
+   },
+   "Plan": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "wanted": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Wanted"
+     },
+     "retired": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Retired"
+     },
+     "unchanged": {
+      "type": "integer",
+      "title": "Unchanged"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source",
+     "wanted",
+     "retired",
+     "unchanged"
+    ],
+    "title": "Plan"
+   },
+   "ProposalRequest": {
+    "properties": {
+     "subject": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Subject"
+     },
+     "relation": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Relation"
+     },
+     "object": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Object"
+     },
+     "evidence": {
+      "type": "string",
+      "maxLength": 1400,
+      "minLength": 1,
+      "title": "Evidence"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scope"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "replaces": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Replaces"
+     }
+    },
+    "type": "object",
+    "required": [
+     "subject",
+     "relation",
+     "object",
+     "evidence"
+    ],
+    "title": "ProposalRequest"
+   },
+   "Proposed": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "fact": {
+      "$ref": "#/components/schemas/FactView"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "fact"
+    ],
+    "title": "Proposed"
+   },
+   "QuoteView": {
+    "properties": {
+     "scope": {
+      "type": "string",
+      "title": "Scope"
+     },
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "first_line": {
+      "type": "integer",
+      "title": "First Line"
+     },
+     "last_line": {
+      "type": "integer",
+      "title": "Last Line"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "written_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Written On"
+     },
+     "current": {
+      "type": "boolean",
+      "title": "Current"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     },
+     "passage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Passage"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scope",
+     "path",
+     "first_line",
+     "last_line",
+     "text",
+     "written_on",
+     "current",
+     "origin",
+     "passage"
+    ],
+    "title": "QuoteView"
+   },
+   "Reader": {
+    "properties": {
+     "who": {
+      "type": "string",
+      "title": "Who"
+     },
+     "interface": {
+      "type": "string",
+      "title": "Interface"
+     },
+     "recalls": {
+      "type": "integer",
+      "title": "Recalls"
+     },
+     "tokens": {
+      "type": "integer",
+      "title": "Tokens"
+     },
+     "empty": {
+      "type": "integer",
+      "title": "Empty"
+     },
+     "last": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last"
+     }
+    },
+    "type": "object",
+    "required": [
+     "who",
+     "interface",
+     "recalls",
+     "tokens",
+     "empty",
+     "last"
+    ],
+    "title": "Reader",
+    "description": "A program that asks the memory, as it names itself."
+   },
+   "RecallRequest": {
+    "properties": {
+     "query": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Query"
+     },
+     "budget": {
+      "type": "integer",
+      "maximum": 8000.0,
+      "minimum": 100.0,
+      "title": "Budget",
+      "default": 800
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scope"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "using": {
+      "type": "string",
+      "enum": [
+       "both",
+       "text",
+       "graph"
+      ],
+      "title": "Using",
+      "default": "both"
+     }
+    },
+    "type": "object",
+    "required": [
+     "query"
+    ],
+    "title": "RecallRequest"
+   },
+   "Reject": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "reject",
+      "title": "Decision"
+     },
+     "fact": {
+      "type": "string",
+      "title": "Fact"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "fact"
+    ],
+    "title": "Reject"
+   },
+   "Report": {
+    "properties": {
+     "ready": {
+      "type": "boolean",
+      "title": "Ready"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/Check"
+      },
+      "type": "array",
+      "title": "Checks"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ready",
+     "version",
+     "checks"
+    ],
+    "title": "Report"
+   },
+   "Revoke": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "revoke",
+      "title": "Decision"
+     },
+     "what": {
+      "type": "string",
+      "enum": [
+       "token",
+       "passkey",
+       "member"
+      ],
+      "title": "What"
+     },
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "what",
+     "id"
+    ],
+    "title": "Revoke",
+    "description": "Nothing is deleted, because decisions and facts still name it."
+   },
+   "Scope": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "uri": {
+      "type": "string",
+      "title": "Uri"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     },
+     "documents": {
+      "type": "integer",
+      "title": "Documents"
+     },
+     "passages": {
+      "type": "integer",
+      "title": "Passages"
+     },
+     "synced_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synced At"
+     },
+     "signature": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signature"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "kind",
+     "uri",
+     "origin",
+     "documents",
+     "passages",
+     "synced_at",
+     "signature"
+    ],
+    "title": "Scope"
+   },
+   "SignedDocument": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "signed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Signed At"
+     },
+     "document": {
+      "type": "string",
+      "title": "Document"
+     },
+     "public_key": {
+      "type": "string",
+      "title": "Public Key"
+     },
+     "client_data": {
+      "type": "string",
+      "title": "Client Data"
+     },
+     "authenticator_data": {
+      "type": "string",
+      "title": "Authenticator Data"
+     },
+     "signature": {
+      "type": "string",
+      "title": "Signature"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "signed_at",
+     "document",
+     "public_key",
+     "client_data",
+     "authenticator_data",
+     "signature"
+    ],
+    "title": "SignedDocument",
+    "description": "What a passkey signed, with its key, so that somebody else can check it."
+   },
+   "SignedIn": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "title": "Token"
+     },
+     "person": {
+      "$ref": "#/components/schemas/Person"
+     }
+    },
+    "type": "object",
+    "required": [
+     "token",
+     "person"
+    ],
+    "title": "SignedIn"
+   },
+   "Step": {
+    "properties": {
+     "passages": {
+      "type": "integer",
+      "title": "Passages",
+      "default": 0
+     },
+     "facts": {
+      "type": "integer",
+      "title": "Facts",
+      "default": 0
+     },
+     "dropped": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Dropped"
+     },
+     "compared": {
+      "type": "integer",
+      "title": "Compared",
+      "default": 0
+     },
+     "left": {
+      "type": "integer",
+      "title": "Left",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "title": "Step",
+    "description": "What one request brought."
+   },
+   "Stored": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "passages": {
+      "type": "integer",
+      "title": "Passages"
+     },
+     "embedded": {
+      "type": "integer",
+      "title": "Embedded"
+     }
+    },
+    "type": "object",
+    "required": [
+     "path",
+     "passages",
+     "embedded"
+    ],
+    "title": "Stored"
+   },
+   "SyncRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$",
+      "title": "Name"
+     },
+     "uri": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Uri"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "folder",
+       "note",
+       "session"
+      ],
+      "title": "Kind",
+      "default": "folder"
+     },
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/ListedFile"
+      },
+      "type": "array",
+      "maxItems": 20000,
+      "title": "Files"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "uri",
+     "files"
+    ],
+    "title": "SyncRequest"
+   },
+   "Thing": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "kind"
+    ],
+    "title": "Thing"
+   },
+   "Token": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "scopes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Scopes"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "scopes",
+     "created_at",
+     "expires_at"
+    ],
+    "title": "Token"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "Vouch": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "vouch",
+      "title": "Decision"
+     },
+     "scope": {
+      "type": "string",
+      "title": "Scope"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "scope"
+    ],
+    "title": "Vouch",
+    "description": "Say that you wrote a folder. From then on a rule trusts what a model reads in it."
+   },
+   "Wanted": {
+    "properties": {
+     "decisions": {
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/Approve"
+        },
+        {
+         "$ref": "#/components/schemas/Reject"
+        },
+        {
+         "$ref": "#/components/schemas/Correct"
+        },
+        {
+         "$ref": "#/components/schemas/Vouch"
+        },
+        {
+         "$ref": "#/components/schemas/Disown"
+        },
+        {
+         "$ref": "#/components/schemas/Invite"
+        },
+        {
+         "$ref": "#/components/schemas/AddDevice"
+        },
+        {
+         "$ref": "#/components/schemas/CreateToken"
+        },
+        {
+         "$ref": "#/components/schemas/Revoke"
+        }
+       ],
+       "discriminator": {
+        "propertyName": "decision",
+        "mapping": {
+         "add_device": "#/components/schemas/AddDevice",
+         "approve": "#/components/schemas/Approve",
+         "correct": "#/components/schemas/Correct",
+         "create_token": "#/components/schemas/CreateToken",
+         "disown": "#/components/schemas/Disown",
+         "invite": "#/components/schemas/Invite",
+         "reject": "#/components/schemas/Reject",
+         "revoke": "#/components/schemas/Revoke",
+         "vouch": "#/components/schemas/Vouch"
+        }
+       }
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Decisions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decisions"
+    ],
+    "title": "Wanted"
+   },
+   "Welcome": {
+    "properties": {
+     "has_owner": {
+      "type": "boolean",
+      "title": "Has Owner"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     }
+    },
+    "type": "object",
+    "required": [
+     "has_owner",
+     "origin"
+    ],
+    "title": "Welcome",
+    "description": "What somebody hears who is not signed in yet."
+   }
+  }
+ }
+}

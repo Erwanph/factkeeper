@@ -133,9 +133,11 @@ def get_graph(service: TheService, caller: TheCaller, scope: str | None = None) 
 
 
 @router.get("/signatures")
-def get_signatures(service: TheService, caller: TheCaller) -> list[decisions.SignedDocument]:
+def get_signatures(
+    service: TheService, caller: TheCaller, only: int | None = None
+) -> list[decisions.SignedDocument]:
     """What `factkeeper verify` checks, on a computer that does not have to trust this one."""
-    return service.signed_documents(caller)
+    return service.signed_documents(caller, only)
 
 
 @router.post("/extract")

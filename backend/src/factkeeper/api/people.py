@@ -15,7 +15,7 @@ from factkeeper.accounts import Person
 from factkeeper.activity import Activity, Kind
 from factkeeper.errors import NotSignedIn
 from factkeeper.memory.inbox import Inbox
-from factkeeper.people import Access, People
+from factkeeper.people import Access, Me, People, Welcome
 
 router = APIRouter(prefix="/v1")
 
@@ -50,7 +50,7 @@ class NewPasskey(BaseModel):
     device: Name
 
 
-class Answer(BaseModel):
+class PasskeyAnswer(BaseModel):
     """What the passkey said, as the browser hands it over."""
 
     credential: dict[str, Any]
@@ -60,14 +60,9 @@ class Wanted(BaseModel):
     decisions: Annotated[list[decisions.Decision], Field(min_length=1)]
 
 
-class Welcome(BaseModel):
-    has_owner: bool
-
-
 @router.get("/welcome")
 def get_welcome(people: ThePeople) -> Welcome:
-    """Whether the next person to join becomes the owner."""
-    return Welcome(has_owner=people.has_owner())
+    return people.welcome()
 
 
 @router.post("/join/ask")
@@ -86,7 +81,7 @@ def post_sign_in_ask(people: ThePeople) -> dict[str, Any]:
 
 
 @router.post("/sign-in")
-def post_sign_in(people: ThePeople, sent: Answer) -> accounts.SignedIn:
+def post_sign_in(people: ThePeople, sent: PasskeyAnswer) -> accounts.SignedIn:
     return people.sign_in(sent.credential)
 
 
@@ -97,15 +92,19 @@ def post_sign_out(people: ThePeople, session: Session = None) -> None:
 
 
 @router.get("/me")
-def get_me(person: ThePerson) -> Person:
-    return person
+def get_me(people: ThePeople, person: ThePerson) -> Me:
+    return people.me(person)
 
 
 @router.get("/inbox")
 def get_inbox(
-    people: ThePeople, person: ThePerson, most: Annotated[int, Field(ge=1, le=200)] = 100
+    people: ThePeople,
+    person: ThePerson,
+    fact: str | None = None,
+    most: Annotated[int, Field(ge=1, le=200)] = 100,
 ) -> Inbox:
-    return people.inbox(person, most)
+    """What waits, or one fact that the person wants to decide on again."""
+    return people.inbox(person, fact, most)
 
 
 @router.post("/decisions/ask")
@@ -115,7 +114,9 @@ def post_decisions_ask(people: ThePeople, person: ThePerson, wanted: Wanted) -> 
 
 
 @router.post("/decisions")
-def post_decisions(people: ThePeople, person: ThePerson, sent: Answer) -> list[decisions.Done]:
+def post_decisions(
+    people: ThePeople, person: ThePerson, sent: PasskeyAnswer
+) -> list[decisions.Done]:
     return people.decide(person, sent.credential)
 
 

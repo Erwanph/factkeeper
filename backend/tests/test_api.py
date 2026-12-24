@@ -2,6 +2,7 @@
 
 import json
 import socket
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from factkeeper import logs
+from factkeeper.api import openapi
 from factkeeper.api.app import create_app
 from factkeeper.config import Settings
 
@@ -77,3 +79,8 @@ def test_request_logs_leave_out_the_query_string(
     assert ours["request_id"] == response.headers["X-Request-ID"]
     assert ours["path"] == "/health/live"
     assert "private" not in json.dumps(ours)
+
+
+def test_the_web_app_has_the_types_of_this_api() -> None:
+    described = (Path(__file__).parents[2] / "frontend" / "openapi.json").read_text("utf-8")
+    assert described == openapi.describe(), "Run `npm run types` in frontend/."

@@ -279,7 +279,10 @@ def test_two_facts_can_both_be_true(office: Office) -> None:
     [item] = found.items
     assert (item.kind, item.fact.handle) == ("contradiction", f"F{new.id}")
     assert [one.statement for one in item.against] == ["Billing runs on Oracle database"]
-    assert item.against[0].quotes[0].text == OLD_LINE
+    [quote] = item.against[0].quotes
+    assert (quote.text, str(quote.passage)[0]) == (OLD_LINE, "P")
+    [again] = inbox(office.session, office.id, 100, fact=item.against[0].handle).items
+    assert again.fact == item.against[0]
     office.rina.decide("approve", fact=f"F{new.id}")
     assert inbox(office.session, office.id, 100).items == []
     assert office.session.scalars(select(FactPair.verdict)).all() == ["fine"]
