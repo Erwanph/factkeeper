@@ -20,25 +20,32 @@ The benchmark has four parts.
 
 ## Arms
 
-| Arm | What the agent gets besides the question |
+| Arm | What the model gets besides the question |
 | --- | --- |
-| A0 | File tools only: list, search and read |
-| A1 | A0 and a notes file of at most 2,000 tokens |
-| A2 | A0 and flat hybrid search over text |
-| A3 | A0 and the graph |
-| A4 | A0 and Factkeeper with text and graph together |
+| A0 | File tools: list, search and read, in at most ten requests |
+| A1 | A notes file of at most 2,000 tokens |
+| A2 | At most 800 tokens from a search over text |
+| A3 | At most 800 tokens from the graph |
+| A4 | At most 800 tokens from Factkeeper, with text and graph together |
 
-Every arm keeps the file tools, because a real agent has them too. An agent may therefore ignore its
-memory. How often it does is reported, because a memory that nobody asks is worth nothing.
+A0 works like a coding agent without a memory. It looks around until it can answer. The other arms
+answer in one request from what they were given, or say that they do not know.
+
+A real agent has both, so the report also shows each memory as **memory first, then files**. When
+the memory did not know, the answer and the cost of A0 for the same question are added. Both parts
+were measured, so this needs no further request.
 
 The notes file of A1 stands for the `CLAUDE.md` that most projects have. The same model writes it
 from the same documents with one fixed prompt, nobody edits it, and its cost counts as ingestion.
 
-Model, provider, system prompt, step limit and repository commit are the same in every arm. The
-arms take turns question by question, so that a slow or changed endpoint hurts all of them equally.
+Model, provider, system prompt and repository commit are the same in every arm. The arms take turns
+question by question, so that a slow or changed endpoint hurts all of them equally. Where two arms
+would show the model exactly the same text, it is asked once and both count that answer. This saves
+requests, and chance can then not tell two equal arms apart.
 
-A4 also runs once through MCP and once through the command line, with the same abilities, to see
-whether the interface alone changes cost or accuracy.
+A4 also runs in a loop with file tools, once through MCP and once through the command line. That
+shows whether the interface alone changes cost or accuracy, what the extra step of calling a memory
+costs, and how often an agent leaves its memory unasked.
 
 ## Part A: real projects
 
@@ -53,22 +60,25 @@ whether the interface alone changes cost or accuracy.
 Questions, answers and raw results from the private repository are not published. Its scores are,
 in a separate row, so that everything else can be checked by others.
 
-**Questions.** 60 in total, 20 per repository, of four kinds: where something is, why something was
-decided, what changed over time, and questions whose answer is not there. Each comes with a short
+**Questions.** 60 in total, 20 per repository. Six ask where something is or how it is set, six why
+something was decided, six what changed over time, and two have no answer. Each comes with a short
 correct answer and the lines that support it. The answer has to be in the files at the pinned
-commit, so no arm needs the git history. A model drafts them, Erwan checks every one, and they are
-committed before any arm runs.
+commit, so no arm needs the git history. At least two questions per repository can only be answered
+from code, which a memory of documents does not hold. A model drafted them, Erwan checks every one,
+and `python -m benchmark check` compares every supporting line with the files.
 
-**Split.** 20 for development and 40 for testing, drawn at random with a fixed seed inside each
-repository and kind. Tuning uses the development questions only. The test questions run once per
-frozen version.
+**Split.** 20 for development and 40 for testing, drawn with a fixed seed: two of each kind in each
+repository, and two of the six without an answer. Tuning uses the development questions only. The
+test questions run once per frozen version, and the runner refuses them without a git tag.
 
 **Closed-book control.** Public repositories may be in the model's training data. Before anything
-else, the model answers every question without tools. A question it gets right in two of three
-tries measures its training and is replaced. The report says how many were. Questions whose answer
-is not there are exempt, because "I do not know" is the right answer to them.
+else, the model answers every question without tools, all questions about one repository in one
+request. A question it gets right in two of three tries measures its training and is replaced. The
+report says how many were. Questions whose answer is not there are exempt, because "I do not know"
+is the right answer to them.
 
-**Repeats.** Three per question and arm.
+**Repeats.** Up to three per question and arm, in complete rounds. The number of rounds is decided
+by the quota and not by what the rounds before have shown.
 
 **Two languages.** Every question exists in English and in Indonesian, as test data. The arms are
 compared on the English questions. The Indonesian twins measure two things: whether search returns
@@ -123,8 +133,9 @@ time two weeks later. How far he agrees with himself is the ceiling for any syst
 
 ## Metrics
 
-**Correct answer.** A model compares each answer with the correct one and does not know the arm. For
-a question without an answer, saying so is correct. Erwan grades at least 60 answers himself,
+**Correct answer.** A model compares each answer with the correct one and does not know the arm. It
+gets up to 20 answers of mixed arms in one request. For a question without an answer, saying so is
+correct. Erwan grades at least 60 answers himself,
 spread over all arms, without seeing the arm or the model's grade. The report gives the agreement
 and Cohen's kappa. If they agree on fewer than 90%, he grades every test answer of A2 and A4.
 
@@ -140,11 +151,15 @@ Input, cached and output tokens are counted at the list price of the paid versio
 because the free version costs nothing and would make every method look the same. What was really
 billed is stored next to it. The cost of the judge is not part of any arm.
 
+An agent sends its whole conversation again with every step, and many providers charge less for the
+repeated part. The report therefore also says what A0 would cost if all of it had been cached. That
+is the best case for A0.
+
 **Break-even.** The number of questions after which a method has earned back its ingestion cost
 against A0, for each repository.
 
-**Also reported.** Tokens per answer, how often memory was used, and the median time per answer.
-Time is not compared between arms, because free endpoints make requests wait.
+**Also reported.** Tokens and requests per answer. Time is not compared between arms, because free
+endpoints make requests wait.
 
 ## Uncertainty
 
@@ -197,25 +212,28 @@ of that size.
   from two models are never mixed.
 - Every call is stored with its model, provider, date, tokens, both prices, duration and outcome.
 - A request that fails because of the endpoint is tried up to five times. If it still fails, that
-  question is left out for every arm, and the report counts such cases. An answer that hits the step
-  limit or ignores the format is wrong.
+  question is left out for every arm, and the report counts such cases. An answer that was cut off is
+  wrong. In A0 the last request allows no more tools, so it always ends in an answer.
 - Raw results are committed. A script builds every table and every number from them.
 
 **Quota.** The free models allow 20 requests a minute and 50 a day, or 1,000 a day once an account
-has bought $10 of credit. The table rests on guesses: six requests per answer for A0, four for A1,
-three with search, one for the judge, and ten to extract the facts of one chat history. A pilot of
-five questions replaces them before anything large starts.
+has bought $10 of credit. The table rests on two guesses: six requests per answer for A0, and one to
+extract the facts of one chat history. A pilot of five questions replaces them before anything large
+starts. Every other number follows from the design, for one round.
 
 | Run | Requests | Days at 50 | Days at 1,000 |
 | --- | ---: | ---: | ---: |
-| Closed-book control | 360 | 8 | 1 |
-| Part A, development, A0 to A2 | 960 | 20 | 1 |
-| Part A, test, all arms and both languages | 3,680 | 74 | 4 |
-| Part B, development | 800 | 16 | 1 |
-| Part B, test, first 100 questions | 1,600 | 32 | 2 |
-| Part B, test, all 450 questions | 7,200 | 144 | 8 |
+| Part A, development, all arms, with the control | 265 | 6 | 1 |
+| Part A, test, all arms and both languages | 500 | 10 | 1 |
+| Part B, development, 50 questions | 210 | 5 | 1 |
+| Part B, test, first 100 questions | 415 | 9 | 1 |
+| Part B, test, all 450 questions | 1,870 | 38 | 2 |
 
 Extracting the facts of the three repositories comes on top. Its size is not known yet.
+
+An answer is stored under a hash of everything the model was shown. A run can therefore stop at any
+point and go on the next day, and a change to the memory only asks the questions again for which it
+shows another text.
 
 ## What could make this wrong
 
@@ -224,6 +242,10 @@ Extracting the facts of the three repositories comes on top. Its size is not kno
   this.
 - **One model.** The results hold for the model that was used. A second model repeats the
   development questions if the quota allows it.
+- **Questions from the documents.** A model that had read the documents wrote the questions. Erwan
+  checks them, but questions that people ask at work may be vaguer, and harder for every arm.
+- **One request.** A1 to A4 are given their memory. A real agent first has to think of asking it.
+  The run in a loop measures that for A4 alone.
 - **Documents about decisions.** Two of the three repositories were chosen because they keep many
   decision records. A project that writes nothing down would gain less from any of these methods.
 - **Chats are not projects.** Part B decides about the graph, but it measures memory of
@@ -240,3 +262,11 @@ Extracting the facts of the three repositories comes on top. Its size is not kno
 ## Changes
 
 - 24 December 2026: first draft.
+- 24 December 2026, before any run: A1 to A4 answer in one request instead of keeping the file
+  tools, and "memory first, then files" is worked out from two arms that were both measured. The
+  same text is asked once. Judge and control get many questions in one request. Repeats are complete
+  rounds, as many as the quota allows. All of this is there because the free model answers only 50
+  requests a day.
+- 24 December 2026, before any run: the 60 questions are written, with a fixed number of each kind.
+  Documents now include templates such as `.html.md.erb`, which hold most of the documentation of
+  `cloud-platform` and were skipped before.

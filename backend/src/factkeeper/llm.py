@@ -118,7 +118,7 @@ class OpenRouter:
             raise ModelFailed(f"No list price is known for {self.model}. Add it to LIST_PRICES.")
         self._price = price
         self._engine = engine
-        self._run_id = run_id
+        self.run_id = run_id  # may change between two calls, so that each answer finds its calls
         self._workspace_id = workspace_id
         self._sleep = sleep
         self._http = httpx.Client(
@@ -146,10 +146,15 @@ class OpenRouter:
         *,
         schema: type[T] | None = None,
         tools: Sequence[dict[str, Any]] = (),
+        may_use_tools: bool = True,
         effort: Literal["low", "high", "max"] = "low",
         most_tokens: int = 16_000,
     ) -> Reply:
-        """Send one conversation. role names the purpose of the call, for the log."""
+        """Send one conversation. role names the purpose of the call, for the log.
+
+        To make a conversation with tools end in an answer, pass the same tools again and
+        may_use_tools=False. Leaving them out would not fit the tool calls it already contains.
+        """
         body: dict[str, Any] = {
             "model": self.model,
             "messages": list(messages),
@@ -161,6 +166,7 @@ class OpenRouter:
         }
         if tools:
             body["tools"] = list(tools)
+            body["tool_choice"] = "auto" if may_use_tools else "none"
         if schema:
             body["response_format"] = {
                 "type": "json_schema",
@@ -242,7 +248,7 @@ class OpenRouter:
         usage = usage or Usage()
         row = ModelCall(
             workspace_id=self._workspace_id,
-            run_id=self._run_id,
+            run_id=self.run_id,
             role=role,
             provider=(answer or {}).get("provider") or "openrouter",
             model=(answer or {}).get("model") or self.model,

@@ -1,0 +1,300 @@
+"""The benchmark: who gets which questions, what is asked twice, and whether the tables add up."""
+
+import json
+import subprocess
+from collections import Counter
+from collections.abc import Iterator
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import httpx2 as httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import Engine, delete, func, select
+from sqlalchemy.orm import Session
+
+from benchmark import judge
+from benchmark import questions as question_files
+from benchmark.arms import Arms, Given, Job
+from benchmark.memory import WORKSPACE, Memory
+from benchmark.projects import PROJECTS, Files, Project
+from benchmark.questions import DEVELOPMENT, KINDS, Question
+from benchmark.report import markdown, report
+from benchmark.results import Results
+from benchmark.runner import Plan, Runner
+from conftest import TopicEmbedder
+from factkeeper.config import Settings
+from factkeeper.db.models import ModelCall, Workspace
+from factkeeper.llm import OpenRouter, QuotaUsedUp
+
+
+def test_the_questions_are_split_as_the_protocol_says() -> None:
+    kinds = Counter(key.split("-")[1] for key in DEVELOPMENT)
+    assert kinds == {"where": 6, "why": 6, "changed": 6, "absent": 2}
+    questions = question_files.load()
+    assert len({question.key for question in questions}) == len(questions)
+    for project in [project for project in PROJECTS if project.github]:
+        assert Counter(q.kind for q in questions if q.project == project) == KINDS
+    for question in questions:
+        assert question.key.startswith(f"{question.project.short}-{question.kind}-")
+        assert question.en.endswith("?")
+        assert question.id.endswith("?")
+        assert (question.kind == "absent") == (question.answer is None)
+        assert (question.kind == "absent") == (not question.evidence)
+
+
+@pytest.fixture
+def shop(tmp_path: Path) -> Project:
+    folder = tmp_path / "clones" / "shop"
+    (folder / "docs").mkdir(parents=True)
+    (folder / "docs/database.md").write_text("# Database\n\nWe use Postgres because of SQL.\n")
+    (folder / "docs/bread.md").write_text("# Bread\n\nThe oven runs at 230 degrees.\n")
+    (folder / "config.py").write_text("RETRIES = 5\n")
+    (folder / "private.txt").write_text("not in Git")
+    for command in (
+        ["init", "-q"],
+        ["add", "docs", "config.py"],
+        ["-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "x"],
+    ):
+        subprocess.run(["git", "-C", str(folder), *command], check=True)
+    return Project("shop", "sh", "c0ffee", "somebody/shop", folder.parent)
+
+
+def test_the_file_tools_stay_inside_the_project(shop: Project) -> None:
+    files = Files(shop.folder)
+    assert files.use("list_files", "{}") == "config.py\ndocs/"
+    assert files.use("list_files", '{"folder": "docs"}') == "bread.md\ndatabase.md"
+    assert files.use("search", '{"pattern": "postgres|retries"}') == (
+        "config.py:1:RETRIES = 5\ndocs/database.md:3:We use Postgres because of SQL."
+    )
+    assert files.use("read_file", '{"path": "docs/bread.md", "first_line": 3}') == (
+        "docs/bread.md, lines 3 to 3 of 3\nThe oven runs at 230 degrees."
+    )
+    for path in ("private.txt", "../shop/private.txt", ".git/config", str(shop.folder / "x")):
+        assert files.use("read_file", json.dumps({"path": path})) == f"There is no file {path}."
+
+
+def test_a_wrong_tool_call_is_explained_to_the_model(shop: Project) -> None:
+    files = Files(shop.folder)
+    assert files.use("search", '{"pattern": "nothing like this"}') == "Nothing found."
+    assert "nmatched" in files.use("search", '{"pattern": "("}')
+    wrong = 'These arguments do not fit search: {"query": "x"}'
+    assert files.use("search", '{"query": "x"}') == wrong
+    assert files.use("search", "[") == "These arguments do not fit search: ["
+    assert files.use("delete_file", "{}") == "There is no tool called delete_file."
+
+
+class Endpoint:
+    """OpenRouter with a simple model. It copies an answer when what it was shown holds it."""
+
+    def __init__(self) -> None:
+        self.left = 50
+        self.bodies: list[dict[str, Any]] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/key"):
+            requests = {"remaining": self.left}
+            return httpx.Response(200, json={"data": {"free_model_daily_requests": requests}})
+        body = json.loads(request.content)
+        self.bodies.append(body)
+        self.left -= 1
+        usage = {"prompt_tokens": 1000 * len(body["messages"]), "completion_tokens": 100}
+        message = {"role": "assistant", **self._message(body)}
+        return httpx.Response(
+            200, json={"choices": [{"finish_reason": "stop", "message": message}], "usage": usage}
+        )
+
+    def _message(self, body: dict[str, Any]) -> dict[str, Any]:
+        shown = body["messages"][-1]["content"]
+        form = body.get("response_format", {}).get("json_schema", {}).get("name")
+        if form == "ClosedBookAnswers":
+            unknown = [{"number": number, "answer": "UNKNOWN"} for number in (1, 2, 3)]
+            return {"content": json.dumps({"answers": unknown})}
+        if form == "Grades":
+            grades = [
+                {"number": item["number"], "why": "same", "correct": item["given_answer"] in shown}
+                for item in json.loads(shown)
+            ]
+            return {"content": json.dumps({"grades": grades})}
+        if shown.startswith("<document"):
+            return {"content": "The oven runs at 230 degrees.\n" + "more\n" * 3000}
+        if "tools" in body and body["messages"][-1]["role"] == "user":
+            function = {"name": "search", "arguments": '{"pattern": "postgres|oven"}'}
+            return {"tool_calls": [{"id": "1", "type": "function", "function": function}]}
+        question = body["messages"][1]["content"]
+        for topic, fact in (("Which database", "Postgres"), ("How hot", "230")):
+            if topic in question and fact in str(body["messages"][1:]):
+                return {"content": fact}
+        return {"content": "UNKNOWN"}
+
+
+class Bench:
+    """A small benchmark: three questions about the shop."""
+
+    def __init__(self, shop: Project, engine: Engine, settings: Settings, folder: Path) -> None:
+        self.endpoint = Endpoint()
+        self.folder = folder
+        self.questions = [
+            Question("sh-why-1", shop, "why", "Which database?", "Basis data apa?", "Postgres", ()),
+            Question("sh-where-1", shop, "where", "How hot is it?", "Panasnya?", "230", ()),
+            Question("sh-absent-1", shop, "absent", "Which port?", "Port apa?", None, ()),
+        ]
+        self._memory = Memory(engine, TopicEmbedder())
+        self._memory.fill(shop)
+        self._model = OpenRouter(
+            settings.model_copy(update={"openrouter_api_key": SecretStr("sk-test")}),
+            engine,
+            "test",
+            transport=httpx.MockTransport(self.endpoint),
+            sleep=lambda _: None,
+        )
+
+    def results(self) -> Results:
+        return Results(self.folder / "public", self.folder / "private")
+
+    def run(self, *arms: str, rounds: int = 1) -> Results:
+        results = self.results()
+
+        def notes_of(project: Project) -> str:
+            return (results.folder_for(project) / f"notes/{project.name}.md").read_text("utf-8")
+
+        arms_ = Arms(self._memory, notes_of)
+        runner = Runner(self._model, arms_, TopicEmbedder(), results, "v1", lambda _: None)
+        runner.run(Plan("dev", self.questions, arms, rounds, control=self.questions))
+        return self.results()
+
+
+@pytest.fixture
+def bench(shop: Project, tmp_path: Path, database: Settings, engine: Engine) -> Iterator[Bench]:
+    yield Bench(shop, engine, database, tmp_path / "results")
+    with Session(engine) as session, session.begin():
+        session.execute(delete(ModelCall))
+        session.execute(delete(Workspace).where(Workspace.slug == WORKSPACE))
+
+
+def test_a_run_from_the_questions_to_the_tables(bench: Bench, engine: Engine) -> None:
+    results = bench.run("A0", "A1", "A2")
+    given = {row["question"]: {} for row in results.answers.values()}  # type: ignore[var-annotated]
+    for name, answer_id in results.read("run-dev.json")["jobs"].items():
+        arm, key, *_ = name.split()
+        given[key][arm] = results.answers[answer_id]["answer"]
+    assert given == {
+        "sh-why-1": {"A0": "Postgres", "A1": "UNKNOWN", "A2": "Postgres"},
+        "sh-where-1": {"A0": "230", "A1": "230", "A2": "UNKNOWN"},
+        "sh-absent-1": {"A0": "UNKNOWN", "A1": "UNKNOWN", "A2": "UNKNOWN"},
+    }
+    # The cost in the files is the cost in the log of the calls.
+    with Session(engine) as session:
+        logged = session.scalar(
+            select(func.sum(ModelCall.list_price_usd)).where(ModelCall.role == "answer")
+        )
+    assert sum(Decimal(row["list_price_usd"]) for row in results.answers.values()) == logged
+    # Nothing is missing, so running it again asks nothing.
+    asked = len(bench.endpoint.bodies)
+    bench.run("A0", "A1", "A2")
+    assert len(bench.endpoint.bodies) == asked
+    # The judge gets a question and two answers, and no word about where the answer came from.
+    (judged,) = [body for body in bench.endpoint.bodies if "Grades" in str(body)]
+    items = json.loads(judged["messages"][1]["content"])
+    assert {tuple(item) for item in items} == {
+        ("number", "question", "correct_answer", "given_answer")
+    }
+
+
+def test_a_run_stops_before_a_conversation_it_cannot_finish(bench: Bench) -> None:
+    # Three requests without tools, one conversation of two, and then fewer than ten are left.
+    bench.endpoint.left = 14
+    with pytest.raises(QuotaUsedUp):
+        bench.run("A0")
+    done = {i: row for i, row in bench.results().answers.items() if row["steps"]}
+    assert len(done) == 1
+    bench.endpoint.left = 50
+    results = bench.run("A0")
+    assert done.items() <= results.answers.items()
+    assert len([row for row in results.answers.values() if row["steps"]]) == 3
+
+
+def test_the_same_text_is_asked_once_for_two_arms_and_again_for_a_new_round(shop: Project) -> None:
+    question = Question("sh-why-1", shop, "why", "Why?", "Kenapa?", "Because", ())
+    given = Given([{"role": "user", "content": "Why?"}])
+    first = given.id_for("m", Job("A2", question))
+    assert first == given.id_for("m", Job("A4", question))
+    assert first != given.id_for("m", Job("A2", question, round=2))
+    assert first != given.id_for("other model", Job("A2", question))
+
+
+def test_text_about_a_private_project_is_not_in_the_public_files(tmp_path: Path) -> None:
+    results = Results(tmp_path / "public", tmp_path / "private")
+    secret = Project("secret", "se", "c0ffee", None)
+    results.add_answer(secret, {"id": "1", "question": "se-why-1", "answer": "Because of X"})
+    results.add_grade(secret, {"id": "1", "correct": True, "why": "X is right"})
+    for file in (tmp_path / "public").iterdir():
+        assert "X" not in file.read_text("utf-8")
+    again = Results(tmp_path / "public", tmp_path / "private")
+    assert again.answers["1"]["answer"] == "Because of X"
+    assert Results(tmp_path / "public", tmp_path / "x").answers["1"]["question"] == "se-why-1"
+
+
+def test_the_tables_add_up(shop: Project, tmp_path: Path) -> None:
+    """Two questions. Files know both, the memory knows one and says so for the other."""
+    results = Results(tmp_path / "public", tmp_path / "private")
+    questions = [
+        Question(f"sh-where-{number}", shop, "where", "Where?", "Mana?", "There", ())
+        for number in (1, 2, 3)
+    ]
+
+    def answer(answer_id: str, question: int, usd: str, steps: list[list[int]], text: str) -> None:
+        results.add_answer(
+            shop,
+            {
+                "id": answer_id,
+                "question": f"sh-where-{question}",
+                "language": "en",
+                "model": "z-ai/glm-5.3:free",
+                "answer": text,
+                "unknown": text == "UNKNOWN",
+                "outcome": "ok",
+                "steps": steps,
+                "list_price_usd": usd,
+            },
+        )
+        results.add_grade(shop, {"id": answer_id, "correct": True, "why": ""})
+
+    # Two requests, of which the second repeats the first: 1,000 tokens, and then 3,000.
+    answer("f1", 1, "0.0100", [[1000, 0, 0], [3000, 0, 0]], "There")
+    answer("f2", 2, "0.0300", [[1000, 0, 0]], "There")
+    answer("m1", 1, "0.0010", [[500, 0, 10]], "There")
+    answer("m2", 2, "0.0010", [[500, 0, 10]], "UNKNOWN")
+    answer("f3", 3, "0.0100", [[1000, 0, 0]], "There")  # the memory has not answered this yet
+    results.write("ingestion.json", {"shop": {"A2": {"list_price_usd": "0.10"}}})
+    jobs = {f"A0 sh-where-{n} en 1": f"f{n}" for n in (1, 2, 3)}
+    jobs |= {f"A2 sh-where-{n} en 1": f"m{n}" for n in (1, 2, 3)}
+    plan = {"model": "z-ai/glm-5.3:free", "commit": "v1", "arms": ["A0", "A2"], "rounds": 1}
+    results.write("run-dev.json", plan | {"jobs": jobs, "closed_book": {}})
+
+    found = report(results, "dev", questions)
+    assert (found["questions"], found["left_out"]) == (2, ["sh-where-3"])
+    files, memory, both = found["arms"]
+    assert [arm["correct"]["value"] for arm in (files, memory, both)] == [1.0, 0.5, 1.0]
+    assert files["cents_per_correct"]["value"] == 2.0
+    # 10 cents for reading in, shared by 500 questions, and 0.1 cents for each question.
+    assert memory["cents_per_correct"]["value"] == pytest.approx((0.02 + 0.1) / 0.5)
+    # The question it did not know is answered from files for another 3 cents.
+    assert both["cents_per_correct"]["value"] == pytest.approx(0.02 + (0.1 + 0.1 + 3.0) / 2)
+    # Files cost 2 cents and the memory 0.1, so 10 cents are earned back after six questions.
+    assert memory["by_project"]["shop"]["break_even"] == 6
+    # 1,000 of the 3,000 tokens in the second request were a repetition: $1.40 against $0.26.
+    cached = (3000 * 1.40 + 1000 * 0.26) / 10_000
+    assert files["cents_per_correct_if_cached"] == pytest.approx((cached + 0.14) / 2, abs=0.001)
+    assert found["differences"][0]["points"]["value"] == -50.0
+    assert "| Text search, then files (A2) | 100% (100% to 100%)" in markdown(found)
+
+
+def test_agreement_takes_out_what_chance_gives() -> None:
+    person = [True] * 5 + [False] * 5
+    assert judge.agreement(person, person) == (1.0, 1.0)
+    model = [True] * 4 + [False] * 5 + [True]
+    same, kappa = judge.agreement(person, model)
+    assert (same, round(kappa, 3)) == (0.8, 0.6)
+    assert judge.agreement([True, True], [True, True]) == (1.0, 1.0)

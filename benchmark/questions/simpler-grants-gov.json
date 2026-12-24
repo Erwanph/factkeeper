@@ -1,0 +1,276 @@
+[
+  {
+    "key": "sg-where-1",
+    "kind": "where",
+    "en": "How many file uploads can one user start in an hour before the API refuses more?",
+    "id": "Berapa unggahan berkas yang bisa dimulai satu pengguna dalam satu jam sebelum API menolak?",
+    "answer": "100, by default.",
+    "evidence": [
+      {
+        "path": "api/src/services/files/create_presigned_upload.py",
+        "text": "pending_file_upload_rate_limit: int = Field(default=100, alias=\"PENDING_FILE_UPLOAD_RATE_LIMIT\")"
+      }
+    ]
+  },
+  {
+    "key": "sg-where-2",
+    "kind": "where",
+    "en": "How many times does the notification queue try to send a message before it gives up?",
+    "id": "Berapa kali antrean notifikasi mencoba mengirim sebuah pesan sebelum menyerah?",
+    "answer": "Five times.",
+    "evidence": [
+      {
+        "path": "api/src/task/notifications/process_notification_queue.py",
+        "text": "notification_processor_max_attempts: int = 5"
+      }
+    ]
+  },
+  {
+    "key": "sg-where-3",
+    "kind": "where",
+    "en": "How do content managers reach the CMS, and what do they need to sign in?",
+    "id": "Bagaimana pengelola konten mengakses CMS, dan apa yang mereka perlukan untuk masuk?",
+    "answer": "Through an AWS Client VPN with their own client certificate, and then with their own Drupal account and MFA.",
+    "evidence": [
+      {
+        "path": "documentation/infra/cms-vpn.md",
+        "text": "Content managers reach the Drupal CMS through an AWS Client VPN."
+      },
+      {
+        "path": "documentation/infra/cms-vpn.md",
+        "text": "Each person signs in to the VPN with their own client certificate, then signs in to Drupal with their own Drupal account and MFA."
+      }
+    ]
+  },
+  {
+    "key": "sg-where-4",
+    "kind": "where",
+    "en": "How do I turn an API feature flag on for a single request?",
+    "id": "Bagaimana cara menyalakan feature flag API hanya untuk satu permintaan?",
+    "answer": "Send it as a header that starts with X-FF, for example X-FF-Enable-Opportunity-Log-Msg.",
+    "evidence": [
+      {
+        "path": "documentation/api/feature-flags.md",
+        "text": "Header fields are always prefixed with `X-FF` and are capitalized-kebab-cased like `X-FF-Enable-Opportunity-Log-Msg`"
+      }
+    ]
+  },
+  {
+    "key": "sg-where-5",
+    "kind": "where",
+    "en": "Where can someone send feedback without posting it in public?",
+    "id": "Ke mana orang bisa mengirim masukan tanpa menulisnya di tempat umum?",
+    "answer": "By email to simpler@grants.gov.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2023-12-20-contact-us-email.md",
+        "text": "Chosen option: **simpler@grants.gov**, because it is simple and accessible for end users"
+      }
+    ]
+  },
+  {
+    "key": "sg-where-6",
+    "kind": "where",
+    "en": "How many API keys can we hand out before the chosen gateway reaches its limit?",
+    "id": "Berapa kunci API yang bisa dibagikan sebelum gateway yang dipilih mencapai batasnya?",
+    "answer": "10,000, the key limit of AWS API Gateway.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2025-09-04-api-key-management.md",
+        "text": "Need to stay aware of the 10k key limit"
+      }
+    ]
+  },
+  {
+    "key": "sg-why-1",
+    "kind": "why",
+    "en": "Why did the team pick OpenSearch and not Elasticsearch?",
+    "id": "Kenapa tim memilih OpenSearch dan bukan Elasticsearch?",
+    "answer": "Elastic lost the trust of the open source community over its licence. OpenSearch follows Elastic closely, but has its own community that is committed to avoiding such situations.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2024-10-02-search-engine.md",
+        "text": "Elastic had licensing issues/controversy that they've since walked back but has lost the trust of the Open Source community"
+      }
+    ]
+  },
+  {
+    "key": "sg-why-2",
+    "kind": "why",
+    "en": "Why are database users created by a Lambda function and not from a virtual machine or a container?",
+    "id": "Kenapa pengguna basis data dibuat oleh fungsi Lambda dan bukan dari mesin virtual atau kontainer?",
+    "answer": "It is the simplest thing that runs inside the VPC and can reach the database. EC2 is too expensive for something used rarely, and an ECS task needs another image repository and build step.",
+    "evidence": [
+      {
+        "path": "docs/decisions/infra/2023-05-25-provision-database-users-with-serverless-function.md",
+        "text": "A Lambda function is the simplest tool that can operate within the VPC and therefore get around the obstacle of needing network access to the database cluster."
+      }
+    ]
+  },
+  {
+    "key": "sg-why-3",
+    "kind": "why",
+    "en": "Why was a self-hosted Drupal chosen as the content management system?",
+    "id": "Kenapa Drupal yang dihosting sendiri dipilih sebagai sistem manajemen konten?",
+    "answer": "It is by far the cheapest option, the team knows Drupal well, and it is open source with a large and long-lived community.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2026-01-content-management-system.md",
+        "text": "A self-hosted Drupal instance is by far the least expensive option."
+      }
+    ]
+  },
+  {
+    "key": "sg-why-4",
+    "kind": "why",
+    "en": "Why can't our proxy simply pass a partner's SOAP call on to the old system?",
+    "id": "Kenapa proxy kita tidak bisa begitu saja meneruskan panggilan SOAP dari mitra ke sistem lama?",
+    "answer": "The old API checks a client certificate during the TLS handshake, and that needs the private key of the caller, which the proxy does not have.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2025-05-09-revisiting-soap-proxy.md",
+        "text": "client authentication requires both the Client Certificate and the Private Key for that certificate to be used in the TLS negotiation"
+      }
+    ]
+  },
+  {
+    "key": "sg-why-5",
+    "kind": "why",
+    "en": "Why does every email that moves to the queue get two flags and not one shared switch?",
+    "id": "Kenapa tiap email yang pindah ke antrean mendapat dua flag, bukan satu sakelar bersama?",
+    "answer": "Only that lets both paths run side by side in lower environments, switches production over one notification at a time, and allows a quick way back.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2026-12-04-How-to-use-feature-flags-for-email-migration.md",
+        "text": "It is the only option that lets us run both paths side by side in lower environments, flip prod from legacy to queue for one notification at a time, and roll back quickly if a problem comes up."
+      }
+    ]
+  },
+  {
+    "key": "sg-why-6",
+    "kind": "why",
+    "en": "Why did the community forum go to Discourse when GitHub Discussions was already there?",
+    "id": "Kenapa forum komunitas memakai Discourse, padahal GitHub Discussions sudah tersedia?",
+    "answer": "Search engines can find it, it is friendlier for people who are not technical, it is flexible to configure, and it can run on its own domain.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2025-02-25-community-forum.md",
+        "text": "it best meets key decision drivers around search engine discoverability, user-friendliness for non-technical audiences, flexible configuration, and the ability to host on a custom domain or subdomain"
+      }
+    ]
+  },
+  {
+    "key": "sg-changed-1",
+    "kind": "changed",
+    "en": "What was the first plan for partners who still call the old SOAP interface, and what replaced it?",
+    "id": "Apa rencana pertama untuk mitra yang masih memanggil antarmuka SOAP lama, dan apa gantinya?",
+    "answer": "First a SOAP wrapper around the new REST API (March 2025). Since May 2025 work goes on with a private key that the proxy can use, first the team's own and later one from a partner agency.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2025-03-24-migrate-existing-api-consumers.md",
+        "text": "Chosen option: \"SOAP wrapper around Simpler REST API,\""
+      },
+      {
+        "path": "documentation/wiki/product/decisions/adr/2025-05-09-revisiting-soap-proxy.md",
+        "text": "This could be the Simpler Team's key until a partner agency is found"
+      }
+    ]
+  },
+  {
+    "key": "sg-changed-2",
+    "kind": "changed",
+    "en": "Where does internal documentation such as runbooks belong now, and what had been decided about an internal wiki before?",
+    "id": "Di mana dokumentasi internal seperti runbook disimpan sekarang, dan apa keputusan sebelumnya soal wiki internal?",
+    "answer": "In Confluence, since April 2025. In November 2024 the team had decided against an internal wiki and used the public GitBook wiki with Google Workspace.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2025-04-18-internal-knowledge-management.md",
+        "text": "Establish Confluence (hosted by Nava) as an official platform for managing internal documentation"
+      },
+      {
+        "path": "documentation/wiki/product/decisions/adr/2024-11-20-internal-wiki.md",
+        "text": "does not find enough of a need for a dedicated internal wiki to purchase a wiki platform"
+      }
+    ]
+  },
+  {
+    "key": "sg-changed-3",
+    "kind": "changed",
+    "en": "What locks the Terraform state now, and what did that before?",
+    "id": "Apa yang mengunci state Terraform sekarang, dan apa yang melakukannya dulu?",
+    "answer": "A lock file in S3 itself (use_lockfile). Before that it was a DynamoDB table.",
+    "evidence": [
+      {
+        "path": "documentation/infra/migrate-terraform-state-locking-to-s3.md",
+        "text": "via `use_lockfile = true`, replacing the older DynamoDB-based locking"
+      }
+    ]
+  },
+  {
+    "key": "sg-changed-4",
+    "kind": "changed",
+    "en": "How do saved search emails go out today, and what are they being moved to?",
+    "id": "Bagaimana email pencarian tersimpan dikirim saat ini, dan akan dipindah ke mana?",
+    "answer": "Through the old batch task in email_notification.py. They are being moved to the notification_queue table and its always-on sender.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2026-12-04-How-to-use-feature-flags-for-email-migration.md",
+        "text": "Our other email notifications still go out through the legacy batch notification task (`email_notification.py`)."
+      },
+      {
+        "path": "documentation/wiki/product/decisions/adr/2026-12-04-How-to-use-feature-flags-for-email-migration.md",
+        "text": "We want to move each remaining notification onto the queue."
+      }
+    ]
+  },
+  {
+    "key": "sg-changed-5",
+    "kind": "changed",
+    "en": "How are new people added to our Slack, and how was that done before December 2024?",
+    "id": "Bagaimana orang baru ditambahkan ke Slack kita, dan bagaimana caranya sebelum Desember 2024?",
+    "answer": "Everyone becomes a full member. Before that it was inconsistent: some as members, some as guests, some through Slack Connect.",
+    "evidence": [
+      {
+        "path": "documentation/wiki/product/decisions/adr/2024-12-17-adding-slack-users.md",
+        "text": "Add internal team members and external community members as full members to the SimplerGrants slack, and discontinue using Slack Connect."
+      },
+      {
+        "path": "documentation/wiki/product/decisions/adr/2024-12-17-adding-slack-users.md",
+        "text": "Currently new users have been added in inconsistent ways"
+      }
+    ]
+  },
+  {
+    "key": "sg-changed-6",
+    "kind": "changed",
+    "en": "Where do infrastructure settings per environment live, and where were they spread before September 2023?",
+    "id": "Di mana pengaturan infrastruktur per lingkungan disimpan, dan tersebar di mana sebelum September 2023?",
+    "answer": "In the app-config module of each application (infra/<APP_NAME>/app-config/). Before that part of them sat in .tfvars files in every infrastructure layer.",
+    "evidence": [
+      {
+        "path": "docs/decisions/infra/2023-09-07-consolidate-infra-config-from-tfvars-files-into-config-module.md",
+        "text": "Move all environment configuration into `infra/<APP_NAME>/app-config/` modules"
+      },
+      {
+        "path": "docs/decisions/infra/2023-09-07-consolidate-infra-config-from-tfvars-files-into-config-module.md",
+        "text": "application infrastructure configuration is split across config modules"
+      }
+    ]
+  },
+  {
+    "key": "sg-absent-1",
+    "kind": "absent",
+    "en": "When is the mobile app going to be released?",
+    "id": "Kapan aplikasi selulernya akan dirilis?",
+    "answer": null,
+    "evidence": []
+  },
+  {
+    "key": "sg-absent-2",
+    "kind": "absent",
+    "en": "Which Kafka topics does the API publish to?",
+    "id": "Ke topik Kafka mana saja API mengirim pesan?",
+    "answer": null,
+    "evidence": []
+  }
+]

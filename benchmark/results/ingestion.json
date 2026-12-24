@@ -1,0 +1,32 @@
+{
+  "cloud-platform": {
+    "A2": {
+      "documents": 231,
+      "passages": 1646,
+      "seconds": 29.5,
+      "refused": 0,
+      "list_price_usd": "0",
+      "at": "2026-12-24T15:17:08+00:00"
+    }
+  },
+  "simpler-grants-gov": {
+    "A2": {
+      "documents": 361,
+      "passages": 3380,
+      "seconds": 52.8,
+      "refused": 3,
+      "list_price_usd": "0",
+      "at": "2026-12-24T15:18:01+00:00"
+    }
+  },
+  "research-platform": {
+    "A2": {
+      "documents": 29,
+      "passages": 662,
+      "seconds": 10.1,
+      "refused": 0,
+      "list_price_usd": "0",
+      "at": "2026-12-24T15:18:11+00:00"
+    }
+  }
+}

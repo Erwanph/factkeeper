@@ -29,8 +29,8 @@ jobs:
         with:
           version: "0.14.0"
       - run: uv sync --locked
-      - run: uv run ruff format --check .
-      - run: uv run ruff check .
+      - run: uv run ruff format --check . ../benchmark
+      - run: uv run ruff check . ../benchmark
       - run: uv run mypy
       - name: Start the same Postgres that a laptop uses
         run: docker compose up --wait db
@@ -63,7 +63,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Start everything with the command from the README
-        run: docker compose up --build --wait
+        # The browser tests start a stack of their own, from the same images.
+        run: docker compose up --build --wait && docker compose down
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24

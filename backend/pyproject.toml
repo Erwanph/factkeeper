@@ -46,24 +46,16 @@ script_location = "%(here)s/src/factkeeper/migrations"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = [".."] # the package benchmark
 addopts = "-q --strict-markers"
 filterwarnings = ["error"]
 
-[tool.ruff]
-line-length = 100
-src = ["src", "tests"]
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "S", "PT", "DTZ", "RUF"]
-
-[tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101", "S603", "S607"] # assert is how pytest works, and tests start git and python
-"src/factkeeper/migrations/versions/*" = ["E501"] # generated column lists, long by nature
-
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "../benchmark"]
+mypy_path = ["src", "tests", ".."]
+explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["onnxruntime.*"] # ships no types
+module = ["onnxruntime.*", "pyarrow.*"] # ship no types
 ignore_missing_imports = true

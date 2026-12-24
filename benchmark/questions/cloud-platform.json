@@ -1,0 +1,262 @@
+[
+  {
+    "key": "cp-where-1",
+    "kind": "where",
+    "en": "How often does Velero make a backup, and how long is it kept?",
+    "id": "Seberapa sering Velero membuat cadangan, dan berapa lama disimpan?",
+    "answer": "Every 3 hours. Backups are kept for 30 days in an S3 bucket.",
+    "evidence": [
+      { "path": "source/velero.html.md.erb", "text": "stored in an S3 bucket for 30 days" },
+      { "path": "source/velero.html.md.erb", "text": "The Schedule is set to run every 3 hours." }
+    ]
+  },
+  {
+    "key": "cp-where-2",
+    "kind": "where",
+    "en": "What sentence officially declares an incident, and in which Slack channel is it posted?",
+    "id": "Kalimat apa yang resmi menyatakan sebuah insiden, dan di kanal Slack mana dikirim?",
+    "answer": "\"I am declaring an incident because [reason]. The impact is that [impact].\", posted in #cloud-platform.",
+    "evidence": [
+      {
+        "path": "source/incident-process.html.md.erb",
+        "text": "Post a message into the `#cloud-platform` slack channel, following this format:"
+      },
+      {
+        "path": "source/incident-process.html.md.erb",
+        "text": "I am declaring an incident because [reason]. The impact is that [impact]."
+      }
+    ]
+  },
+  {
+    "key": "cp-where-3",
+    "kind": "where",
+    "en": "How long can an issue in this repository sit without activity before it is closed automatically?",
+    "id": "Berapa lama sebuah issue di repositori ini boleh tanpa aktivitas sebelum ditutup otomatis?",
+    "answer": "It is marked stale after 60 days without activity and closed 7 days later.",
+    "evidence": [
+      { "path": ".github/workflows/issue-pr-staler.yml", "text": "days-before-stale: 60" },
+      { "path": ".github/workflows/issue-pr-staler.yml", "text": "days-before-close: 7" }
+    ]
+  },
+  {
+    "key": "cp-where-4",
+    "kind": "where",
+    "en": "The Go program in this repository lists pages that need a review. How old does the last review have to be?",
+    "id": "Program Go di repositori ini mendaftar halaman yang perlu ditinjau. Setua apa tinjauan terakhirnya?",
+    "answer": "Older than three months.",
+    "evidence": [
+      { "path": "document.go", "text": "threeMonthsAgo := time.Now().AddDate(0, -3, 0).Format(\"2006-01-02\")" }
+    ]
+  },
+  {
+    "key": "cp-where-5",
+    "kind": "where",
+    "en": "After how long does the single sign-on session with write access to AWS time out for the platform team?",
+    "id": "Setelah berapa lama sesi single sign-on dengan akses tulis ke AWS berakhir untuk tim platform?",
+    "answer": "After 1 hour. The read-only role lasts 12 hours.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/024-SSO-for-CP-Team-to-access-AWS.md",
+        "text": "* read+write role - 1 hour"
+      }
+    ]
+  },
+  {
+    "key": "cp-where-6",
+    "kind": "where",
+    "en": "From which address range do pods get their IPs on the new platform?",
+    "id": "Dari rentang alamat mana pod mendapat IP di platform baru?",
+    "answer": "100.64.0.0/10, which is not routable from outside.",
+    "evidence": [
+      { "path": "cidr-allocation.md", "text": "| 100.64.0.0/10 | /10  | Pod IPs" }
+    ]
+  },
+  {
+    "key": "cp-why-1",
+    "kind": "why",
+    "en": "Why was the rule that cleaned up old container images removed?",
+    "id": "Kenapa aturan yang membersihkan image kontainer lama dihapus?",
+    "answer": "It silently deleted everything but the newest 100 images, which is dangerous for teams. Monitoring and alerts on the number of images replaced it.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+        "text": "As lifecycle policy will only keep 100 most recent versions of an image and silently delete images"
+      },
+      {
+        "path": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+        "text": "the decision has been made to remove the lifecycle policy altogether, but adding monitoring and alerting"
+      }
+    ]
+  },
+  {
+    "key": "cp-why-2",
+    "kind": "why",
+    "en": "Why does Concourse run on a cluster of its own and not on the main one?",
+    "id": "Kenapa Concourse berjalan di klaster sendiri dan tidak di klaster utama?",
+    "answer": "So that it can rebuild the main cluster when that one is broken, changes such as Kubernetes upgrades can be tried there first, and its wide permissions stay away from the public apps.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/033-Manager-cluster.md",
+        "text": "So if it runs on the same cluster that it creates, we may encounter a \"chicken and egg problem\"."
+      },
+      {
+        "path": "architecture-decision-record/033-Manager-cluster.md",
+        "text": "it's a good security practice to run CI/CD separately to where the app runs"
+      }
+    ]
+  },
+  {
+    "key": "cp-why-3",
+    "kind": "why",
+    "en": "Why did the plan to give every namespace its own ingress controller fail?",
+    "id": "Kenapa rencana memberi tiap namespace ingress controller sendiri gagal?",
+    "answer": "Every ingress controller needs its own AWS Network Load Balancer, and AWS has hard limits on how many can exist per VPC and availability zone.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/019-Shared-Ingress-Controllers.md",
+        "text": "Every ingress controller requires an AWS Network Load Balancer (NLB), and AWS have hard limits on the number of NLBs we can create per VPC and availability zone (AZ)."
+      }
+    ]
+  },
+  {
+    "key": "cp-why-4",
+    "kind": "why",
+    "en": "Why is outgoing traffic inspected inside the platform's own VPC and not in one central egress VPC?",
+    "id": "Kenapa lalu lintas keluar diperiksa di VPC platform sendiri dan tidak di satu VPC egress terpusat?",
+    "answer": "The test clusters use overlapping address ranges, so they cannot connect reliably to a shared egress VPC.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/039-AWS-Network-Firewall.md",
+        "text": "test clusters use overlapping CIDRs, which prevents reliable connectivity to a shared egress VPC"
+      }
+    ]
+  },
+  {
+    "key": "cp-why-5",
+    "kind": "why",
+    "en": "Why did the platform keep supporting TLS 1.0 and 1.1 for so long?",
+    "id": "Kenapa platform begitu lama tetap mendukung TLS 1.0 dan 1.1?",
+    "answer": "End users of the hosted services had to rely on old, unsupported browsers.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/035-deprecated-tls-versions.md",
+        "text": "This is due to end users of services being hosted on the platform having to rely on unsupported browser versions."
+      }
+    ]
+  },
+  {
+    "key": "cp-why-6",
+    "kind": "why",
+    "en": "Why must teams keep their images in ECR on the Container Platform when they could use any registry before?",
+    "id": "Kenapa di Container Platform tim wajib menyimpan image di ECR, padahal dulu boleh di registry mana pun?",
+    "answer": "With images elsewhere the team cannot scan them before they are deployed, cannot block vulnerable ones, has to let outside pipelines reach the cluster, and cannot deploy them again after a disaster.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/046-use-ecr-for-all-user-images.md",
+        "text": "- We can't scan images until they are already deployed"
+      }
+    ]
+  },
+  {
+    "key": "cp-changed-1",
+    "kind": "changed",
+    "en": "Which tools have run the team's own pipelines over the years, in order?",
+    "id": "Alat apa saja yang menjalankan pipeline tim ini dari tahun ke tahun, secara berurutan?",
+    "answer": "Jenkins, then Concourse from 2018, and GitHub Actions by the decision of January 2026.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/003-Use-Concourse-CI.md",
+        "text": "Replace self hosted Jenkins with self hosted Concourse CI pipeline"
+      },
+      {
+        "path": "architecture-decision-record/040-use-github-actions.md",
+        "text": "We will switch to using GitHub Actions for our deployment pipelines."
+      }
+    ]
+  },
+  {
+    "key": "cp-changed-2",
+    "kind": "changed",
+    "en": "How are workloads divided over clusters according to the newest decision, and what was the rule in 2019?",
+    "id": "Menurut keputusan terbaru, bagaimana beban kerja dibagi ke klaster, dan apa aturannya pada 2019?",
+    "answer": "Since June 2026 every business unit gets a live and a non-live cluster. In 2019 one cluster held development, staging and production, separated by namespaces.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/048-per-business-unit-clusters.md",
+        "text": "We will give a non-live and a live cluster for each business unit."
+      },
+      {
+        "path": "architecture-decision-record/012-One-cluster-for-dev-staging-prod.md",
+        "text": "we went with one cluster, using namespaces to partition different workloads"
+      }
+    ]
+  },
+  {
+    "key": "cp-changed-3",
+    "kind": "changed",
+    "en": "A few services had an ingress controller of their own in September 2020. What happened to those?",
+    "id": "Pada September 2020 beberapa layanan punya ingress controller sendiri. Apa yang terjadi kemudian?",
+    "answer": "They were all removed in October 2020, after an upgrade hit another AWS limit, and their ingresses moved to the default controller.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/019-Shared-Ingress-Controllers.md",
+        "text": "we removed all dedicated ingress controllers and migrated ingresses to the default controller"
+      }
+    ]
+  },
+  {
+    "key": "cp-changed-4",
+    "kind": "changed",
+    "en": "How many Argo CD hubs does the new platform run, and how many did the first design have?",
+    "id": "Berapa hub Argo CD yang dijalankan platform baru, dan berapa di rancangan pertama?",
+    "answer": "Two, one for the live and one for the non-live clusters. The first design had a single hub.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/cp30/ADR-002-argocd-gitops-fleet-management.md",
+        "text": "recorded the two-hub (one per environment tier) model as the baseline, superseding the earlier single-hub design"
+      }
+    ]
+  },
+  {
+    "key": "cp-changed-5",
+    "kind": "changed",
+    "en": "What did the main cluster run on before EKS, and when was the old one shut down?",
+    "id": "Sebelum EKS, klaster utama berjalan di atas apa, dan kapan yang lama dimatikan?",
+    "answer": "On kOps. The old cluster was decommissioned on 12 April 2022.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/036-multi-cluster.md",
+        "text": "On 12th April, 2022, we decommissioned the [old kOps cluster]"
+      }
+    ]
+  },
+  {
+    "key": "cp-changed-6",
+    "kind": "changed",
+    "en": "In which AWS region was the main cluster before live-1, and where did it move?",
+    "id": "Di region AWS mana klaster utama berada sebelum live-1, dan ke mana pindahnya?",
+    "answer": "live-0 was in Ireland. live-1 is in London (eu-west-2), in an AWS account of its own.",
+    "evidence": [
+      {
+        "path": "architecture-decision-record/010-live-0-to-live-1-Cluster.md",
+        "text": "the need to move away from the Ireland (EU) region to the London (UK) region"
+      }
+    ]
+  },
+  {
+    "key": "cp-absent-1",
+    "kind": "absent",
+    "en": "Which service mesh connects the services inside the clusters?",
+    "id": "Service mesh apa yang menghubungkan layanan di dalam klaster?",
+    "answer": null,
+    "evidence": []
+  },
+  {
+    "key": "cp-absent-2",
+    "kind": "absent",
+    "en": "Which company carried out the last penetration test of the platform?",
+    "id": "Perusahaan mana yang melakukan uji penetrasi terakhir pada platform ini?",
+    "answer": null,
+    "evidence": []
+  }
+]
