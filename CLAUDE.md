@@ -1,0 +1,37 @@
+# Factkeeper
+
+Read `docs/HANDOFF.md` first. It has the state, the next step and what is still weak.
+
+## Commands
+
+| | |
+| --- | --- |
+| Start everything | `docker compose up --build --wait` |
+| Database only | `docker compose up --wait db` |
+| Backend checks, in `backend/` | `uv run ruff format . && uv run ruff check . && uv run mypy && uv run pytest` |
+| Frontend checks, in `frontend/` | `npm run lint && npm run typecheck` |
+| Browser tests, in `frontend/` | `npm run e2e` (needs the running stack, stops and starts its containers) |
+
+## What the code does not tell you
+
+- **No path may let a token approve a fact.** Not in the API, the command line or MCP. Approval
+  happens in the web app after sign-in. See `docs/adr/0002-database-enforces-trust.md`.
+- **New tables** inherit `InWorkspace`. Point to other tables with `refers_to` (deleting the target
+  is refused) or `part_of` (the row goes with it).
+- **Migrations.** Change `db/models.py`, run `uv run alembic revision --autogenerate -m "..."`, then
+  read the result. Alembic does not notice a changed check constraint, and triggers are written by
+  hand. `tests/test_migrations.py` compares the result with the models.
+- **Logs go to stderr.** Stdout belongs to `--json`, and later to MCP.
+- **Next.js** changes faster than you remember. Read `frontend/node_modules/next/dist/docs/` first.
+- **Numbers** in the docs and the interface come from a measurement or are marked as an estimate.
+
+## Working with Erwan
+
+- Talk in Indonesian. Everything in the repository is in English, in plain words and without em
+  dashes or semicolons.
+- Never open, print or copy a `.env` file. Erwan fills it in.
+- Ask before you install something on the machine, spend money, push, publish anything or download
+  more than 1 GB. Local commits, containers and tests need no question.
+- Work in phases. End each one with something he can see running, say what was measured and what is
+  weak, write `notes/interview-phase-N.md`, and ask him to explain the design back.
+- The brief and the shared rules are in `C:\Documents\Projects\portfolio-ai\prompts`.
