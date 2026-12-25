@@ -131,6 +131,7 @@ class Arms:
 
     def answer(self, model: OpenRouter, job: Job, given: Given) -> Answered:
         messages, steps, started = list(given.messages), [], time.perf_counter()
+        tools = self._tools_of(job) if given.tools else {}
         calls: list[str] = []
         for more in reversed(range(given.most_requests)):
             if given.tools and not more:
@@ -141,8 +142,9 @@ class Arms:
                 break
             messages.append(reply.message)
             for call in reply.tool_calls:
-                calls.append(call.name)
-                result = use(self._tools_of(job), call.name, call.arguments)
+                if call.name in tools:  # and not one that the model made up
+                    calls.append(call.name)
+                result = use(tools, call.name, call.arguments)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
         seconds = round(time.perf_counter() - started, 1)
         return Answered(reply.text, "cut off" if reply.truncated else "ok", steps, seconds, calls)

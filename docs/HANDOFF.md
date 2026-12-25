@@ -12,7 +12,7 @@ waits for something that only Erwan can give, see the end of this page.
 | --- | --- | --- |
 | 0. Ground | Done | The checks on GitHub have never run. The account is blocked there because of its billing |
 | 1. Recall | Done | Three questions in a fresh Claude Code session, by Erwan |
-| 2. Measure before the graph | The rules, 60 questions, the runner and the tables are done | Every run that asks a model |
+| 2. Measure before the graph | The rules, 60 questions, the runner for all arms and the tables are done | Every run that asks a model |
 | 3. Facts and the graph | Built, and tested with a stand-in for the model | Whether the graph helps, and for which questions. How well facts are read |
 | 4. The web app | Done | |
 | 5. Trust and sign-in for agents | Done, and the table of false facts is in the report | The review by a person |
@@ -25,7 +25,7 @@ ones, are in the [report](benchmark-report.md).
 
 | What | How |
 | --- | --- |
-| The backend | 326 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
+| The backend | 336 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
 | A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers: 324 backend tests on Python 3.12 and on 3.14, the checks of the frontend, and the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
@@ -36,6 +36,7 @@ ones, are in the [report](benchmark-report.md).
 | The demo | Its facts stand word for word in their documents (`test_demo.py`). The film plays the whole story on a fresh stack |
 | How names are matched | Names of 1,467 things from Wikidata and 589 articles, see the [report](benchmark-report.md) |
 | Search in two languages | 191 decisions that exist in both, asked in both. Run three times with the same result |
+| MCP and the command line | The same 40 questions through both gave the same text 40 times. Both are the real ones, over a running service |
 | The size of the public demo | The image with one processor and 1 GiB on the laptop: ready after 3.7 to 4.1 seconds, 40 questions at once without an error. Afterwards it held 673 MiB of memory, and 818 at the highest moment |
 | Nothing calls home | In a container without a network, the service looked up no name but that of its database |
 | The workflows of GitHub Actions | Read by `actionlint` and `zizmor`, which found no error. They have never run at GitHub |
@@ -70,7 +71,9 @@ ones, are in the [report](benchmark-report.md).
 1. **With a key in `.env`**, run `uv run --env-file .env --project backend python -m benchmark run`
    for the development questions. The free model answers 50 requests a day, and the same command
    goes on the next day. Start with a pilot of five questions, because all numbers about quota and
-   size are guesses until then: part A about 265 requests, part B 260, all of part B 2,320.
+   size are guesses until then: part A about 265 requests, part B 260, all of part B 2,320. The two
+   arms where an agent asks the memory itself take about 165 more. They only run when `--arms` names
+   them. `poison --ask` takes one or two, so it is the cheapest first result.
 2. **Look at the results with the rule in the [protocol](benchmark-protocol.md).** If text and facts
    together do not clearly win, recall shows only text by default.
 3. **Freeze.** Commit, set the tag `benchmark-1`, and run the test questions once.
