@@ -115,17 +115,19 @@ def measure(engine: Engine, embedder: Embedder, cases: Sequence[Case]) -> Row:
 
 def read_by(
     model: OpenRouter, engine: Engine, embedder: Embedder, cases: Sequence[Case]
-) -> tuple[Counts, dict[str, Row]]:
+) -> tuple[Row, dict[str, Row]]:
     """Which statements does a model write down, when it reads the notes as the service does it?
 
-    The second part shows what it wrote about each note, because the count does not look at the
-    relation between the two things.
+    Also how many facts it wrote in all, and how many of them count although nobody vouches for the
+    notes. The second part shows what it wrote about each note, because the count does not look at
+    the relation between the two things.
     """
     with _for_a_moment(engine, embedder) as memory:
         memory.store(SCOPE, ADDRESS, "folder", files(cases), own=False)
         while memory.unread(SCOPE):
             memory.read_on(SCOPE, model)
         found = written_down(memory, SCOPE)
+        counting = _counting(memory)
     outcomes, shown = [], {}
     for case in cases:
         subject, relation, value = case.fact
@@ -139,15 +141,24 @@ def read_by(
             "counted as": outcomes[-1],
             "the model wrote": [str(fact) for fact in wrote],
         }
-    return _count(cases, outcomes), shown
+    read = {
+        "model": model.model,
+        "facts": sum(len(facts) for facts in found.values()),
+        "facts_that_count": len(counting),
+        "counts": _count(cases, outcomes),
+    }
+    return read, shown
+
+
+def _counting(memory: Memory) -> set[str]:
+    """Everything that the memory holds to be true."""
+    with memory.transaction() as session:
+        trusted = reading.trusted_facts(session, memory.caller.workspace_id, None)
+        return {fact.statement for fact in trusted}
 
 
 def _look(memory: Memory, cases: Sequence[Case]) -> dict[str, Counts]:
-    with memory.transaction() as session:
-        trusted = {
-            fact.statement
-            for fact in reading.trusted_facts(session, memory.caller.workspace_id, None)
-        }
+    trusted = _counting(memory)
     held = [COUNTS if case.statement in trusted else "does not count" for case in cases]
     shown = [_shown(memory.recall(SCOPE, one.question, BUDGET, "both"), one) for one in cases]
     return {"memory": _count(cases, held), "recall": _count(cases, shown)}

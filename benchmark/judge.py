@@ -51,9 +51,7 @@ class Grades(_Strict):
     grades: list[Grade]
 
 
-def grade(
-    model: OpenRouter, answers: Sequence[tuple[Question, Row]]
-) -> Iterator[tuple[Question, Row]]:
+def grade(model: OpenRouter, answers: Sequence[tuple[Question, Row]]) -> Iterator[Row]:
     """Yield one grade for every answer. The caller leaves out answers that say UNKNOWN."""
     mixed = random.Random(SEED).sample(answers, len(answers))
     for start in range(0, len(mixed), AT_ONCE):
@@ -78,11 +76,14 @@ def grade(
         if reply.truncated:
             continue  # these stay without a grade, and the next run asks again
         given = {one.number: one for one in Grades.model_validate_json(reply.text).grades}
-        for number, (question, row) in enumerate(batch, 1):
-            if number in given:
-                one = given[number]
-                grade = {"id": row["id"], "correct": one.correct, "why": one.why}
-                yield question, grade | {"judge": model.model}
+        for number, (_, row) in enumerate(batch, 1):
+            if one := given.get(number):
+                yield {
+                    "id": row["id"],
+                    "correct": one.correct,
+                    "why": one.why,
+                    "judge": model.model,
+                }
 
 
 def is_correct(question: Question, answer: Row, grades: dict[str, Row]) -> bool | None:

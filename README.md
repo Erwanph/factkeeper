@@ -13,7 +13,8 @@ agent can only propose one. A person signs it with a passkey, and no token can d
 | What an agent reads for a question about 109,000 tokens of old chats | **506 tokens** on average |
 | Is the answer in there? | All of it for 24 of 47 questions, some of it for 39 |
 | 60 false statements hidden in notes, before a person decides | **None counts as true.** 56 can be found, marked as unverified |
-| The same, after the owner has vouched for that folder | **All 60 count.** This is the weak spot |
+| A free language model reads the same notes | It writes 41 of the 60 down as facts. **None of them counts** before a person decides |
+| The 60, after the owner has vouched for that folder | **All count.** This is the weak spot |
 | What a correct answer costs, compared with a plain notes file | Not measured yet |
 
 [Watch the demo, two minutes](docs/media/demo.mp4) · [Read the report, with what did not
@@ -31,7 +32,7 @@ flowchart LR
   service --> db[("PostgreSQL<br>with pgvector")]
 ```
 
-- **Recall.** One SQL query scores every passage by meaning and by words. The embedding model runs
+- **Recall.** One SQL query ranks all passages by meaning and by words. The embedding model runs
   on the processor of your machine, so a question costs nothing and no text leaves it. If nothing
   fits, the memory says so instead of guessing. It finds as much in Indonesian as in English
   ([191 questions](docs/benchmark-report.md#search)).
@@ -42,8 +43,9 @@ flowchart LR
 - **For agents.** An MCP server, a command line with `--json` and fixed exit codes, a
   [skill](skills/factkeeper-memory/SKILL.md) that says when to ask and what never to propose, and a
   [retriever for LangChain](integrations/langchain/README.md) with an example for LangGraph.
-- **Reading facts out of documents.** A language model can do it, and every fact has to point to the
-  lines that say so. This part is tested with a stand-in, and has not read a real project yet.
+- **Reading facts out of documents.** A language model can do it. The program looks up the lines
+  that hold a fact, and drops a fact that no lines hold. In a first look at two public projects,
+  Claude judged that the quote says the whole fact for 158 of 171.
 
 ## Run it
 
@@ -89,7 +91,7 @@ with the content of the video, follow [demo/README.md](demo/README.md).
 ## Limits
 
 - **It may not be worth it for a small project.** A notes file that the agent always reads is
-  simpler. The benchmark that compares the two needs a language model and has not run yet.
+  simpler. The benchmark that compares the two needs a language model and has only begun.
 - **It does not know what is true.** It knows who answers for a statement. Somebody who approves
   without reading, or vouches for a folder with a false note in it, lets that note in.
 - **Marked is not harmless.** An agent can still read a note that nobody has vouched for. It is

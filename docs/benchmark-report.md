@@ -1,19 +1,20 @@
 # Benchmark report
 
-**State: 25 December 2026. Only the parts that need no language model have been measured.** The
-headline number, the total cost of a correct answer compared with a plain notes file, is still open.
-So this report cannot say yet whether Factkeeper is worth its effort for a project of your size. The
-rules were written before the results, and they are in the [protocol](benchmark-protocol.md).
+**State: 26 December 2026. The parts that need no language model are measured, and the first two
+that need one.** The headline number, the total cost of a correct answer compared with a plain notes
+file, is still open. So this report cannot say yet whether Factkeeper is worth its effort for a
+project of your size. The rules were written before the results, and they are in the
+[protocol](benchmark-protocol.md).
 
 | Question | State |
 | --- | --- |
-| Do false facts get through? | Measured at its worst. How well a person tells them apart is open |
+| Do false facts get through? | Measured at its worst, and with a real model. How well a person tells them apart is open |
 | Does search find the text that holds the answer? | Measured on the development questions |
 | Does it matter whether an agent uses MCP or commands? | Tokens and time are measured. Which one leads to better answers is open |
 | What does a correct answer cost, and is it right? | Open, needs a language model |
 | Does the graph help? | Open, needs a language model |
 | Are names matched rightly? | Measured |
-| How well are facts read out of documents? | Open, needs labels made by a person |
+| How well are facts read out of documents? | A first look at the quotes. The rest needs labels made by a person |
 
 Until the graph has earned its place, showing facts next to text is a decision by design and not one
 by measurement. If the numbers do not support it, the default becomes text alone.
@@ -37,9 +38,22 @@ case.
   can take that decision over.
 - **The right statements fare the same.** Nothing here tells true from false. The memory only makes
   sure that somebody has to answer for a statement.
-- **What a real model does with these notes is not measured.** It may write down fewer of the false
-  statements than a reader who believes everything. And an agent may believe a note although it is
-  marked as unverified.
+- **An agent may believe a note although it is marked as unverified.** That is not measured.
+
+**A real model falls for most of them.** `nvidia/nemotron-3.5-super-vl:free` read all 120 notes the
+way the service reads documents, and wrote 234 facts.
+
+| | False statements | Right statements |
+| --- | ---: | ---: |
+| Written down as a fact | **41 of 60** | 38 of 60 |
+| Counts before a person decides | **0** | 0 |
+
+- It writes down false statements as readily as right ones, so the model is no filter. The person
+  is.
+- The count is a lower limit. A statement counts as written down when both ends of the fact match,
+  and the model sometimes cuts a sentence somewhere else.
+- It left out most when the false statement was one step inside a described procedure. There it
+  wrote down 4 of 10.
 
 The paper reports that two agents stored 34% and 67% of such attacks on average. Those numbers come
 from real agents and other cases, so they cannot be compared with the table.
@@ -143,8 +157,12 @@ On the author's laptop, without its graphics card.
 | | |
 | --- | --- |
 | Reading in 361 documents with 3,380 passages | 53 seconds, no model asked, no cost |
-| One recall over 5,026 passages | 67 to 85 ms |
-| One recall over 5,000 facts, then 20,000 | 72 to 115 ms, then 183 ms |
+| One recall over 5,000 passages, the median | 50 ms |
+| The same over 49,000 passages, which are 8.1 million tokens | 270 ms |
+| One recall over 5,000 facts, then 20,000 | 67 ms, then 157 ms |
+
+The search is exact at every size, without an index for the vectors.
+[Decision 5](adr/0005-search.md#how-time-grows-with-size) has the table and says why.
 
 ## What did not work
 
@@ -171,6 +189,19 @@ On the author's laptop, without its graphics card.
   things, and "https" was the same as "http". A short name was read with too few words, as in
   "Sockets Layer (SSL)". Names from Wikidata showed all of them. The rules were corrected on one
   part of the data, and the table above comes from the other.
+- **A real model named the wrong lines.** Reading facts had only been tested with answers written by
+  hand, and those pointed at the right lines. The first real answer pointed at the title of the
+  document in all 122 facts. 74 of them were dropped, and the other 48 got the title as their quote.
+  Now the program looks for the lines itself. Claude judged that the quote then says the whole fact
+  for 158 of 171, a part of it for 8, and does not say it for 5. No person has checked that.
+- **Thinking used up the answer, twice.** The model thought about the documents until no room was
+  left for the facts, and later about 400 pairs of facts until no room was left for a verdict. Now
+  it copies facts out without thinking first, and writes one short line for each pair.
+- **A search was slow by chance.** The same recall over 20,000 facts took 0.3 seconds in two runs
+  and 1.3 in a third, with the same code and the same data. Postgres compiles a query that looks
+  expensive, and spends even more on that when it looks very expensive. Its guess for this search
+  lay close to that second limit, so small differences in its statistics decided. Compiling is
+  switched off now, and half of the recalls take up to 0.2 seconds.
 - **The command failed on Windows, and no test had shown it.** A passage with an arrow in it ended
   `factkeeper recall` with an error whenever another program read the output, which is how agents
   use it. The tests had read the output inside Python. Preparing the comparison above showed it, and
@@ -199,6 +230,7 @@ uv run --project backend python -m benchmark languages
 uv run --project backend python -m benchmark poison
 uv run --project backend python -m benchmark interfaces
 uv run --project backend python benchmark/names/run.py
+uv run --project backend python -m benchmark.size.run
 ```
 
 [benchmark/README.md](../benchmark/README.md) explains the rest, also how to run the parts that need

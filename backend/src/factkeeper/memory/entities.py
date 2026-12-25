@@ -114,25 +114,26 @@ def merge(session: Session, workspace: int, keep: int, gone: int) -> None:
     session.execute(delete(Entity).where(Entity.workspace_id == workspace, Entity.id == gone))
 
 
-def most_used(session: Session, workspace: int, most: int) -> list[str]:
-    """The names of the things that facts mention most."""
+def most_used(session: Session, workspace: int, source: int, most: int) -> list[str]:
+    """The names of the things that facts mention most, beginning with those of one source."""
     ends = (
-        select(Fact.subject_id.label("entity"))
+        select(Fact.subject_id.label("entity"), Fact.source_id)
         .where(Fact.workspace_id == workspace)
         .union_all(
-            select(Fact.object_id).where(
+            select(Fact.object_id, Fact.source_id).where(
                 Fact.workspace_id == workspace, Fact.object_id.is_not(None)
             )
         )
         .subquery()
     )
+    in_this_source = func.count().filter(ends.c.source_id == source)
     return list(
         session.scalars(
             select(Entity.name)
             .join(ends, ends.c.entity == Entity.id)
             .where(Entity.workspace_id == workspace)
             .group_by(Entity.workspace_id, Entity.id)
-            .order_by(func.count().desc(), Entity.id)
+            .order_by(in_this_source.desc(), func.count().desc(), Entity.id)
             .limit(most)
         )
     )

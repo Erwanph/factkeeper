@@ -25,6 +25,8 @@ from factkeeper.memory.caller import Caller
 
 DATABASE = "factkeeper_bench"
 WORKSPACE = "benchmark"
+# What a model may look into. The private project is not in there.
+PUBLIC = "public"
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,7 @@ class Memory:
     def __init__(self, engine: Engine, embedder: Embedder, slug: str = WORKSPACE) -> None:
         self.engine = engine
         self.embedder = embedder
+        self.slug = slug
         with Session(self.engine) as session, session.begin():
             workspace = session.scalar(select(Workspace).where(Workspace.slug == slug))
             if workspace is None:

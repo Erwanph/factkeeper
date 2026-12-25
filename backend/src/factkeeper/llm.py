@@ -1,7 +1,8 @@
 """Ask a language model on OpenRouter, and write down what every call cost.
 
-Text only goes to endpoints that keep nothing. Every call becomes a row in model_calls, also when it
-fails, so a cost shown anywhere can be traced back to its calls.
+Text only goes to endpoints that keep nothing, unless the caller knows that all of it is public.
+Every call becomes a row in model_calls, also when it fails, so a cost shown anywhere can be traced
+back to its calls.
 """
 
 import threading
@@ -26,8 +27,8 @@ log = structlog.get_logger(__name__)
 URL = "https://openrouter.ai/api/v1"
 # How many seconds to wait before each further attempt.
 WAITS = (5, 10, 20, 40)
-# OpenRouter counts failed requests too. So when a provider says that it is busy, the same few
-# attempts are spread over a quarter of an hour and do not use up the day.
+# A request that was turned away may count against the day too. So when a provider says that it is
+# busy, the same few attempts are spread over a quarter of an hour.
 WAITS_WHEN_BUSY = (30, 120, 300, 600)
 # The free models allow twenty requests a minute.
 SECONDS_BETWEEN_CALLS = 3.1
@@ -63,9 +64,13 @@ class Price:
     output: Decimal
 
 
-# What the maker of a model charges for its paid version. A free model costs nothing, and only a
-# price makes two methods comparable. Z.AI on 24 December 2026, from OpenRouter's list of endpoints.
-LIST_PRICES = {"z-ai/glm-5.3": Price(Decimal("1.40"), Decimal("0.26"), Decimal("4.40"))}
+# What a paid endpoint of the same model charges. A free one costs nothing, and only a price makes
+# two methods comparable. From OpenRouter's list of endpoints on 24 and 25 December 2026: the maker
+# of GLM, and the middle of the nine that offer the open model of NVIDIA.
+LIST_PRICES = {
+    "z-ai/glm-5.3": Price(Decimal("1.40"), Decimal("0.26"), Decimal("4.40")),
+    "nvidia/nemotron-3.5-super-vl": Price(Decimal("0.15"), Decimal("0.02"), Decimal("0.50")),
+}
 
 
 @dataclass(frozen=True)
@@ -112,7 +117,9 @@ class OpenRouter:
         workspace_id: int | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        public: bool = False,
     ) -> None:
+        """public=True also allows endpoints that keep what they get, or train on it."""
         if (
             settings.openrouter_api_key is None
             or not settings.openrouter_api_key.get_secret_value()
@@ -129,6 +136,10 @@ class OpenRouter:
         self._engine = engine
         self.run_id = run_id  # may change between two calls, so that each answer finds its calls
         self._workspace_id = workspace_id
+        # Only endpoints that honour every option of a request, and that store and train on nothing.
+        self._provider: dict[str, Any] = {"require_parameters": True}
+        if not public:
+            self._provider |= {"zdr": True, "data_collection": "deny"}
         self._sleep = sleep
         self._http = httpx.Client(
             base_url=URL,
@@ -161,7 +172,7 @@ class OpenRouter:
         schema: type[T] | None = None,
         tools: Sequence[dict[str, Any]] = (),
         may_use_tools: bool = True,
-        effort: Literal["low", "high", "max"] = "low",
+        effort: Literal["none", "low", "high", "max"] = "low",
         most_tokens: int = 16_000,
         wrong: Callable[[str], str] | None = None,
     ) -> Reply:
@@ -179,8 +190,7 @@ class OpenRouter:
             "temperature": 0,
             "max_tokens": most_tokens,
             "reasoning": {"effort": effort},
-            # Only endpoints that store nothing, train on nothing and honour every option above.
-            "provider": {"zdr": True, "data_collection": "deny", "require_parameters": True},
+            "provider": self._provider,
         }
         if tools:
             body["tools"] = list(tools)

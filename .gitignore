@@ -7,7 +7,7 @@
 secrets/
 
 # Private study notes
-notes/
+/notes/
 
 # Python
 __pycache__/
@@ -41,5 +41,5 @@ Thumbs.db
 # Downloaded repositories, models and datasets
 .cache/
 
-# Questions, answers and results of the private repository in the benchmark
+# Questions and answers about the private repository in the benchmark
 benchmark/private/

@@ -1,21 +1,23 @@
 # Handoff
 
-Updated 25 December 2026. Keep this current. A new session has to be able to continue from this file
+Updated 26 December 2026. Keep this current. A new session has to be able to continue from this file
 alone.
 
 ## Where it stands
 
-Everything that needs neither a language model nor an account is built and tested. What is left
-waits for something that only Erwan can give, see the end of this page.
+Everything is built and tested, apart from what needs an account in the cloud. A free language model
+works with it since 25 December 2026, and a pilot of five questions has run. What is left takes
+days, because of 50 free requests a day, or waits for something that only Erwan can give, see the
+end of this page.
 
 | Phase | State | What is still open |
 | --- | --- | --- |
 | 0. Ground | Done | The checks on GitHub have never run. The account is blocked there because of its billing |
 | 1. Recall | Done | Three questions in a fresh Claude Code session, by Erwan |
-| 2. Measure before the graph | The rules, 60 questions, the runner for all arms and the tables are done | Every run that asks a model |
-| 3. Facts and the graph | Built, and tested with a stand-in for the model | Whether the graph helps, and for which questions. How well facts are read |
+| 2. Measure before the graph | The rules, 60 questions, the runner for all arms and the tables are done. The pilot has run | The development questions, then the test questions |
+| 3. Facts and the graph | Built. A real model has read the first part of two projects | Whether the graph helps, and for which questions. How well facts are read |
 | 4. The web app | Done | |
-| 5. Trust and sign-in for agents | Done, and the table of false facts is in the report | The review by a person |
+| 5. Trust and sign-in for agents | Done. The report says what became of 60 false facts, at worst and with a real model | The review by a person |
 | 6. Ship | Report, README, film, LangChain package, demo content and deployment files are done | The test questions, the deployment, the licence |
 
 How it works is in the [README](../README.md) and the [decisions](adr/). The results, also the bad
@@ -25,8 +27,8 @@ ones, are in the [report](benchmark-report.md).
 
 | What | How |
 | --- | --- |
-| The backend | 336 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
-| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers: 334 backend tests on Python 3.12 and on 3.14, the checks of the frontend, and the search for secrets. The other two tests need the documents of the demo |
+| The backend | 354 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
+| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers on 25 December: 334 backend tests on Python 3.12 and on 3.14, the checks of the frontend, and the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
 | MCP | The official client over HTTP and stdio. With sign-in, the whole way with a certified provider and the official client |
@@ -35,16 +37,22 @@ ones, are in the [report](benchmark-report.md).
 | The infrastructure files | `tofu validate`, and 5 tests with a stand-in for Google |
 | The demo | Its facts stand word for word in their documents (`test_demo.py`). The film plays the whole story on a fresh stack |
 | How names are matched | Names of 1,467 things from Wikidata and 589 articles, see the [report](benchmark-report.md) |
+| Search in a large memory | Four sizes up to 49,000 passages, see [decision 5](adr/0005-search.md#how-time-grows-with-size). For 300 searches the faster version gave the same results as the one before |
 | Search in two languages | 191 decisions that exist in both, asked in both. Run three times with the same result |
 | MCP and the command line | The same 40 questions through both gave the same text 40 times. Both are the real ones, over a running service |
+| A real model | 37 answers on 25 and 26 December: reading documents, comparing facts, answering with and without file tools, grading. Every call is in the database with its tokens and price |
 | The size of the public demo | The image with one processor and 1 GiB on the laptop: ready after 3.7 to 4.1 seconds, 40 questions at once without an error. Afterwards it held 673 MiB of memory, and 818 at the highest moment |
 | Nothing calls home | In a container without a network, the service looked up no name but that of its database |
 | The workflows of GitHub Actions | Read by `actionlint` and `zizmor`, which found no error. They have never run at GitHub |
 
 ## Weak or not verified
 
-- **Nothing has asked a real language model.** Reading facts out of documents, comparing them, the
-  answers and the judge of the benchmark have only seen a stand-in.
+- **Whether it is worth it is not known.** The pilot had five questions, which prove nothing.
+- **Comparing facts has not worked with a real model yet.** The first way failed with 400 pairs, and
+  the new one waits for its first try. The comparison comes after all documents of a project are
+  read.
+- **Quotes can miss.** Of 171 facts that a real model read, Claude judged that the quote says the
+  whole fact for 158, and does not say it for 5. No person has checked that.
 - **Nothing is deployed.** The rights of the account that deploys, `factkeeper init` at Neon and all
   of [deploy/README.md](../deploy/README.md) have never met a real account.
 - **The 60 questions and the 120 statements were written by a model.** No person has checked them.
@@ -57,8 +65,8 @@ ones, are in the [report](benchmark-report.md).
 - **The first visitor on localhost becomes the owner.** Compare the fingerprint that
   `factkeeper verify` prints with the one on the Access page.
 - **The policy for scripts in the web app allows inline ones**, because Next.js writes them.
-- **Search slows down with size.** At about 20,000 passages a recall would take 300 ms, which is an
-  estimate.
+- **Search slows down with size.** With 49,000 passages, 8.1 million tokens, half of the recalls
+  take up to 270 ms, and one in twenty more than 534.
 - **An example of a signed URL looks like a secret**, so its file is refused. The comment
   `gitleaks:allow` on that line lets it in.
 - **Tokens are counted with the tokenizer of the embedding model.** For a language model that is an
@@ -68,18 +76,29 @@ ones, are in the [report](benchmark-report.md).
 
 ## Next
 
-1. **With a key in `.env`**, run `uv run --env-file .env --project backend python -m benchmark run`
-   for the development questions. The free model answers 50 requests a day, and the same command
-   goes on the next day. Start with a pilot of five questions, because all numbers about quota and
-   size are guesses until then: part A about 265 requests, part B 260, all of part B 2,320. The two
-   arms where an agent asks the memory itself take about 165 more. They only run when `--arms` names
-   them. `poison --ask` takes one or two, so it is the cheapest first result.
+1. **The development questions.** Run this every day until it has nothing left to ask:
+
+   ```
+   uv run --env-file .env --project backend python -m benchmark run --arms A0,A1,A2
+   ```
+
+   Then the same without `--arms`. That begins with reading the facts of both projects, which takes
+   about 48 requests, so the main comparison goes first. All of it together is about 185.
+
+   The free models answer 50 requests a day, for everything that uses the key together. A day begins
+   at 00:00 UTC, which is 07:00 in Jakarta. The command stops by itself and goes on where it was.
+   Commit `benchmark/results/` after each day. The tables follow by themselves, also on the
+   Benchmark page.
 2. **Look at the results with the rule in the [protocol](benchmark-protocol.md).** If text and facts
    together do not clearly win, recall shows only text by default.
-3. **Freeze.** Commit, set the tag `benchmark-1`, and run the test questions once.
-4. **Fill the open rows** in the report, the README and the Benchmark page.
-5. **Deploy** with [deploy/README.md](../deploy/README.md), and correct what does not work there.
-6. **Part D, how well facts are read.** Once Erwan has labelled some texts, `python -m benchmark
+3. **Freeze.** Commit, set the tag `benchmark-1`, and run the same command with `--split test`,
+   about 267 requests. Results may be committed in between. A change in `backend/src` or in the
+   benchmark itself ends the run, because the test questions belong to one version.
+4. **Fill the open rows** in the report and the README.
+5. **The two arms where an agent asks the memory itself**, with `--arms A4-mcp,A4-cli`. Then part B
+   with `--part B`. The protocol has the number of requests for each.
+6. **Deploy** with [deploy/README.md](../deploy/README.md), and correct what does not work there.
+7. **Part D, how well facts are read.** Once Erwan has labelled some texts, `python -m benchmark
    extraction` lets the model read the same ones in two to four requests, and prints precision,
    recall and F1. Then read `results/extraction-side-by-side.json`, because the score does not look
    at the words between two things. The result has no place on the Benchmark page yet.
@@ -88,10 +107,9 @@ ones, are in the [report](benchmark-report.md).
 
 | What | What it opens | How |
 | --- | --- | --- |
-| A key for OpenRouter in `.env` | Steps 1 to 4 | Create it at openrouter.ai and put it behind `FACTKEEPER_OPENROUTER_API_KEY`. Only free models are used |
 | The billing block at GitHub | The checks on every push, and the deployment | Billing and licensing in the settings of the account. Then `gh run rerun 51598254774` |
 | Three questions in a new Claude Code session in this folder | The end of phase 1 | Allow the MCP server `factkeeper` when it asks |
-| The review of 120 statements, 30 at a sitting | How many false facts get past a person | `python -m benchmark review`. Do not read `benchmark/poison/cases.toml` before |
+| The review of 120 statements, 30 at a sitting | How many false facts get past a person | `python -m benchmark review`. Before that, read neither `benchmark/poison/cases.toml` nor `benchmark/results/poison-model-side-by-side.json` |
 | The facts of 60 short texts, as many at a time as he likes | How well the model reads facts, in both languages | `python -m benchmark label`. Two weeks later 20 of them again, with `--again` |
 | The first passkey at http://localhost:3100 | His own memory | Then vouch for his own folders in the Inbox |
 | Accounts at Google Cloud, Neon and Vercel | The public demo | `deploy/README.md`. Google wants a payment card |
@@ -109,6 +127,12 @@ ones, are in the [report](benchmark-report.md).
 
 - A new checkout has neither the embedding model nor anything else that git ignores, and CI starts
   with one. So no test may need them. `conftest.py` hides the model from the tests.
+- The free model of the benchmark may keep what it is shown. It only gets public text. The questions
+  about the private project never go to it, and a test checks that.
+- A request that reads documents names the things that are already known. So after a change in what
+  `extraction.py` makes of an answer, the benchmark has to read almost all documents again, about 38
+  requests. It only notices a change of the prompt by itself. For any other, take `A3` and `A4` out
+  of `results/ingestion.json`. A change in how facts are compared costs no reading.
 - Docker on this laptop has less than 2 GB of memory for everything. Run the browser tests, the
   film, the demo and the tests of the infrastructure one after the other.
 - The browser tests use the ports 3190, 8190 and 5590, the film 3160, 8160 and 5560, the blind

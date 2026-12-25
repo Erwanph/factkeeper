@@ -27,7 +27,7 @@ from mcp_types import TextContent
 from pydantic import SecretStr
 
 from benchmark.arms import LOOPS, Interface
-from benchmark.memory import WORKSPACE, Memory
+from benchmark.memory import Memory
 from benchmark.projects import Tools, function, tool
 from benchmark.questions import Question
 from benchmark.results import Row
@@ -158,7 +158,7 @@ def connected(memory: Memory, arms: Sequence[str] = LOOPS) -> Iterator[dict[str,
         return
     settings = Settings(
         database_url=SecretStr(memory.engine.url.render_as_string(hide_password=False)),
-        open_workspace=WORKSPACE,
+        open_workspace=memory.slug,
         # An agent that could propose facts would change what the next one finds.
         open_scopes="recall",
         open_per_minute=0,

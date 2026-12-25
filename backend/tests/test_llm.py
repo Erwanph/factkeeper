@@ -30,12 +30,12 @@ class Colour(BaseModel):
     name: str
 
 
-Connect = Callable[[Endpoint], OpenRouter]
+Connect = Callable[..., OpenRouter]
 
 
 @pytest.fixture
 def connect(engine: Engine) -> Iterator[Connect]:
-    yield lambda endpoint: endpoint.connect(engine)
+    yield lambda endpoint, **options: endpoint.connect(engine, **options)
     with Session(engine) as session, session.begin():
         session.execute(delete(ModelCall))
 
@@ -53,6 +53,12 @@ def test_text_only_goes_where_nothing_is_kept(connect: Connect) -> None:
         "data_collection": "deny",
         "require_parameters": True,
     }
+
+
+def test_only_public_text_may_go_elsewhere(connect: Connect) -> None:
+    endpoint = Endpoint(answer())
+    connect(endpoint, public=True).ask("test", ASKED)
+    assert endpoint.bodies[0]["provider"] == {"require_parameters": True}
 
 
 def test_a_call_is_priced_as_if_it_were_not_free(connect: Connect, engine: Engine) -> None:

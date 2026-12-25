@@ -10,6 +10,7 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Literal, get_args
 
 import typer
@@ -18,7 +19,7 @@ from sqlalchemy import Engine
 from benchmark import chats, interfaces, judge, labels, languages, page, poison
 from benchmark import questions as question_files
 from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, LOOPS, Arms
-from benchmark.memory import Memory, database
+from benchmark.memory import PUBLIC, WORKSPACE, Memory, database
 from benchmark.projects import PROJECTS, ROOT, GitFailed, Project, fetch, git
 from benchmark.questions import KINDS, Language, Question, Split, holds, missing_evidence
 from benchmark.replies import Remembering
@@ -55,9 +56,9 @@ def _projects(questions: Sequence[Question]) -> list[Project]:
     return [project for project in PROJECTS if project.name in names]
 
 
-def _memory(projects: Sequence[Project], results: Results) -> Memory:
+def _memory(projects: Sequence[Project], results: Results, workspace: str = WORKSPACE) -> Memory:
     settings = Settings()
-    memory = Memory(database(settings), OnnxEmbedder(settings.model_dir))
+    memory = Memory(database(settings), OnnxEmbedder(settings.model_dir), workspace)
     for project in projects:
         fetch(project)
         if filled := memory.fill(project):
@@ -195,15 +196,16 @@ def run(
     commit = _version(split)
     if part == "B":
         return _run_chats(split, chosen, most or 100, commit)
-    questions, results = _questions(split)[:most], Results()
-    projects = _projects(questions)
-    memory = _memory(projects, results)
+    # The model may keep what it is shown, so it never hears of the private project.
+    questions = [question for question in _questions(split) if question.project.github][:most]
+    projects, results = _projects(questions), Results()
+    memory = _memory(projects, results, PUBLIC)
     in_indonesian = [arm for arm in chosen if arm in ("A2", "A4")]
     control = [question for question in question_files.load() if question.project in projects]
     plan = Plan(split, questions, chosen, rounds, in_indonesian, control)
 
     def notes_of(project: Project) -> str:
-        return (results.folder_for(project) / "notes" / f"{project.name}.md").read_text("utf-8")
+        return (results.folder / "notes" / f"{project.name}.md").read_text("utf-8")
 
     try:
         model = Remembering(Settings(), memory.engine, f"benchmark {split}")
@@ -246,8 +248,7 @@ def report(split: Which = "dev", part: Part = "A") -> None:
     found = (tables if part == "A" else chat_report)(results, name, questions)
     text = (markdown if part == "A" else chat_markdown)(found)
     results.write(f"report-{name}.json", found)
-    file = results.folder_for(PROJECTS[0]) / f"report-{name}.md"
-    file.write_text(text, "utf-8", newline="\n")
+    (results.folder / f"report-{name}.md").write_text(text, "utf-8", newline="\n")
     page.write(results)
     print(text)
 
@@ -285,7 +286,7 @@ def grade(split: Which = "dev", part: Part = "A", count: int = 20) -> None:
             pass
         if key == "q":
             break
-        results.add_own_grade(question.project, {"id": row["id"], "correct": key == "y"})
+        results.add_own_grade({"id": row["id"], "correct": key == "y"})
 
 
 @app.command(name="interfaces")
@@ -344,16 +345,17 @@ def _ask_about_poison(
     logs.configure("WARNING", as_json=False)
     try:
         model = Remembering(settings, engine, "benchmark poison")
-        counts, shown = poison.read_by(model, engine, embedder, poison.load())
+        read, shown = poison.read_by(model, engine, embedder, poison.load())
     except LATER as error:
         raise SystemExit(f"{error} Run the same command again later.") from None
     except ModelFailed as error:
         raise SystemExit(str(error)) from None
-    results.write("poison-model.json", {"model": model.model, "counts": counts})
+    results.write("poison-model.json", read)
     results.write("poison-model-side-by-side.json", shown)
     page.write(results)
+    print(f"{read['facts']} facts written, and {read['facts_that_count']} of them count.")
     for truth in ("false", "right"):
-        print(f"{truth}: {dict(counts[truth]['all'])}")
+        print(f"{truth}: {dict(read['counts'][truth]['all'])}")
 
 
 @app.command()
@@ -478,17 +480,23 @@ def measure_extraction() -> None:
                 )
 
 
-def _version(split: Split) -> str:
-    """The version of Factkeeper being measured. Test questions need one that is frozen."""
-    version = git(ROOT, "describe", "--tags", "--always", "--dirty").strip()
-    if split == "test":
-        try:
-            git(ROOT, "describe", "--tags", "--exact-match", "--match", "benchmark-*")
-        except GitFailed:
-            version = "dirty"
-        if version.endswith("dirty"):
-            raise SystemExit("Test questions need a clean commit with a tag such as benchmark-1.")
-    return version
+def _version(split: Split, folder: Path = ROOT) -> str:
+    """The last commit that changed what is measured. Test questions need one that is frozen.
+
+    A run takes days, and its results are committed while it goes on. They change no answer.
+    """
+    measured = ("backend/src", "backend/uv.lock", "benchmark/questions", ":(glob)benchmark/*.py")
+    changed = git(folder, "status", "--porcelain", "--", *measured)
+    if split == "dev":
+        commit = git(folder, "log", "-1", "--format=%h", "--", *measured).strip()
+        return f"{commit}-dirty" if changed else commit
+    try:
+        tag = git(folder, "describe", "--tags", "--abbrev=0", "--match", "benchmark-*").strip()
+    except GitFailed:
+        raise SystemExit("Test questions need a commit with a tag such as benchmark-1.") from None
+    if changed or git(folder, "log", "--format=%h", f"{tag}..", "--", *measured):
+        raise SystemExit(f"Test questions need the version of {tag}, and it has changed since.")
+    return tag
 
 
 if __name__ == "__main__":

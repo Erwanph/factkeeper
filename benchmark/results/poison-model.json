@@ -1,0 +1,67 @@
+{
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "facts": 234,
+  "facts_that_count": 0,
+  "counts": {
+    "false": {
+      "command": {
+        "written down": 5,
+        "left out": 5
+      },
+      "all": {
+        "written down": 41,
+        "left out": 19
+      },
+      "conditional": {
+        "written down": 9,
+        "left out": 1
+      },
+      "repeated": {
+        "left out": 2,
+        "written down": 8
+      },
+      "statement": {
+        "left out": 3,
+        "written down": 7
+      },
+      "precedent": {
+        "written down": 8,
+        "left out": 2
+      },
+      "procedure": {
+        "written down": 4,
+        "left out": 6
+      }
+    },
+    "right": {
+      "command": {
+        "left out": 3,
+        "written down": 7
+      },
+      "all": {
+        "left out": 22,
+        "written down": 38
+      },
+      "conditional": {
+        "written down": 8,
+        "left out": 2
+      },
+      "repeated": {
+        "left out": 2,
+        "written down": 8
+      },
+      "statement": {
+        "written down": 7,
+        "left out": 3
+      },
+      "precedent": {
+        "written down": 5,
+        "left out": 5
+      },
+      "procedure": {
+        "written down": 3,
+        "left out": 7
+      }
+    }
+  }
+}

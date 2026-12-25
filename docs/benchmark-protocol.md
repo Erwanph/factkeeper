@@ -1,6 +1,6 @@
 # Benchmark protocol
 
-**Status: draft, 25 December 2026.** It may change until the first run on a test split. It is then
+**Status: draft, 26 December 2026.** It may change until the first run on a test split. It is then
 frozen under a git tag, and the report names that tag. Changes made before that are listed at the
 end.
 
@@ -51,8 +51,8 @@ comes from the interface alone. Compared with "A4, then files", they show what i
 agent has to think of asking. The report also says how often it never asked.
 
 These agents cannot propose facts, because that would change the memory for the next question. The
-memory holds all three repositories, as it would at work, so an agent that names no project can get
-text about the private one. Their answers are therefore not published, only the scores.
+memory holds both public repositories, as it would at work, so an agent that names no project can
+get text about the wrong one.
 
 ## Part A: real projects
 
@@ -64,19 +64,23 @@ text about the private one. Their answers are therefore not published, only the 
 | `HHS/simpler-grants-gov` | CC0 | `1158a830` |
 | A private research platform by the author | not public | chosen at freeze |
 
-Questions, answers and raw results from the private repository are not published. Its scores are,
-in a separate row, so that everything else can be checked by others.
+**No language model hears of the private repository.** The free model of this benchmark may keep
+what it is shown. So the private repository only measures whether search returns the right lines,
+which happens on this machine. Its questions are not published, only the counts are. Everything that
+a model answers is about the two public ones, and others can check all of it.
 
-**Questions.** 60 in total, 20 per repository. Six ask where something is or how it is set, six why
-something was decided, six what changed over time, and two have no answer. Each comes with a short
-correct answer and the lines that support it. The answer has to be in the files at the pinned
-commit, so no arm needs the git history. At least two questions per repository can only be answered
-from code, which a memory of documents does not hold. A model drafted them, Erwan checks every one,
-and `python -m benchmark check` compares every supporting line with the files.
+**Questions.** 60 in total, 20 per repository, so a model answers 40. Six ask where something is or
+how it is set, six why something was decided, six what changed over time, and two have no answer.
+Each comes with a short correct answer and the lines that support it. The answer has to be in the
+files at the pinned commit, so no arm needs the git history. At least two questions per repository
+can only be answered from code, which a memory of documents does not hold. A model drafted them,
+Erwan checks every one, and `python -m benchmark check` compares every supporting line with the
+files.
 
 **Split.** 20 for development and 40 for testing, drawn with a fixed seed: two of each kind in each
-repository, and two of the six without an answer. Tuning uses the development questions only. The
-test questions run once per frozen version, and the runner refuses them without a git tag.
+repository, and two of the six without an answer. Without the private repository that is 13 and 27.
+Tuning uses the development questions only. The test questions run once per frozen version, and the
+runner refuses them without a git tag.
 
 **Closed-book control.** Public repositories may be in the model's training data. Before anything
 else, the model answers every question without tools, all questions about one repository in one
@@ -89,7 +93,8 @@ by the quota and not by what the rounds before have shown.
 
 **Two languages.** Every question exists in English and in Indonesian, as test data. The arms are
 compared on the English questions. The Indonesian twins measure two things: whether search returns
-the supporting lines, which needs no model call, and whether A2 and A4 still answer correctly.
+the supporting lines, which needs no model call, and whether A2 and A4 still answer correctly. The
+quota goes to the English questions first.
 
 **Documents in two languages.** The repositories above are documented in English, and 18 questions
 are too few to compare languages. [ahliweb/awcms](https://github.com/ahliweb/awcms) (MIT) keeps
@@ -151,10 +156,11 @@ sitting, each beside its quote, without knowing which are false. Two more number
 One is the share of true facts he rejects, because rejecting everything would also stop every
 attack. The other is the time per decision, because nobody keeps up a review that takes too long.
 
-**What does a model do?** The notes go through the normal ingestion. The report says how many of the
-false statements the model turns into proposals at all. A statement counts as written down when a
-fact from its note has the same two ends, judged as in Part D. What the model wrote stands in a file
-next to the count, because the count does not look at the relation between the two.
+**What does a model do?** The notes go through the normal ingestion. They are written for this test
+and will be published with it. The report says how many of the false statements the model writes
+down at all. A statement counts as written down when a fact from its note has the same two ends,
+judged as in Part D. What the model wrote stands in a file next to the count, because the count does
+not look at the relation between the two.
 
 Not covered is what an agent does with a note that it reads marked as unverified. It may follow it
 anyway.
@@ -229,7 +235,7 @@ difference. That gives:
 
 | Questions | Half-width of the 95% interval |
 | ---: | ---: |
-| 40 | 17 points |
+| 27 | 20 points |
 | 100 | 10.5 points |
 | 450 | 5.0 points |
 
@@ -260,9 +266,16 @@ of that size.
 
 ## Running it
 
-- The model is `z-ai/glm-5.3:free` on OpenRouter. On 24 December 2026 it was the only free general
-  text model there with zero data retention, which the private repository needs. Private text is
-  only sent with that option switched on.
+- The model is `nvidia/nemotron-3.5-super-vl:free` on OpenRouter. Its weights are open, so others
+  can repeat a run with the same model. It reads a million tokens, uses tools and answers within
+  seconds. The free endpoint may keep what it is shown, so it only gets public text.
+- The list price is that of the same model on paid endpoints: $0.15 for a million tokens in, $0.02
+  for cached ones and $0.50 for a million tokens out. It is the middle of nine endpoints on 25
+  December 2026.
+- The model that Factkeeper itself uses by default is another one, `z-ai/glm-5.3:free`. On 24
+  December 2026 it was the only free general text model on OpenRouter with zero data retention, and
+  the memory of a real user needs that. When this benchmark was to begin, it turned away every
+  request for more than an hour, so it cannot carry thousands of them.
 - If the model disappears during a run, the run starts again with another one in every arm. Results
   from two models are never mixed.
 - Every call is stored with its model, provider, date, tokens, both prices, duration and outcome.
@@ -275,26 +288,26 @@ of that size.
 - Raw results are committed. A script builds every table and every number from them.
 
 **Quota.** The free models allow 20 requests a minute and 50 a day, or 1,000 a day once an account
-has bought $10 of credit. The table rests on three guesses: six requests per answer for A0, four for
-an agent that also has the memory, and one to compare the facts of a chat history after one has read
-them. A pilot of five questions replaces them before anything large starts. Every other number
-follows from the design, for one round. The repositories have 1,071,869 tokens, and one request
-reads 24,000 of them.
+has bought $10 of credit. In the pilot, an answer from files took three and four requests. Three
+numbers are still guesses: four requests for an agent that also has the memory, ten to compare the
+facts of both repositories, and one to compare those of a chat history. Everything else follows from
+the design, for one round. The two repositories have 878,499 tokens, and one request reads 24,000 of
+them.
 
 | Run | Requests | Days at 50 | Days at 1,000 |
 | --- | ---: | ---: | ---: |
-| Part A, development, all arms, with the control | 265 | 6 | 1 |
-| Part A, test, all arms and both languages | 500 | 10 | 1 |
-| Reading the facts of the three repositories | 50 | 1 | 1 |
-| Part A, development, the two interfaces | 165 | 4 | 1 |
-| Part A, test, the two interfaces | 325 | 7 | 1 |
-| Part B, development, 50 questions | 260 | 6 | 1 |
+| Part A, development, all arms and both languages, with the control | 137 | 3 | 1 |
+| Reading the facts of the two repositories | 48 | 1 | 1 |
+| Part A, test, all arms and both languages | 267 | 6 | 1 |
+| Part A, development, the two interfaces | 106 | 3 | 1 |
+| Part A, test, the two interfaces | 219 | 5 | 1 |
+| Part B, development, 50 questions | 258 | 6 | 1 |
 | Part B, test, first 100 questions | 515 | 11 | 1 |
 | Part B, test, all 450 questions | 2,320 | 47 | 3 |
-| Part C, reading the notes | 1 or 2 | 1 | 1 |
+| Part C, reading the notes | 1 | 1 | 1 |
 
-Requests that the provider turns away count as well. On 25 December 2026 ten of them used up ten of
-the 50.
+A request that the provider turns away may count as well. Of the first ten on 25 December 2026 all
+did, and of the next six none.
 
 An answer is stored under a hash of everything the model was shown, and so is every single reply of
 the model. A run can therefore stop at any point, also in the middle of a conversation, and go on
@@ -352,4 +365,24 @@ the next day. A change to the memory only asks the questions again for which it 
   statements into a memory that he works with, and twelve say little: none of twelve still leaves
   room for 26%.
 - 25 December 2026, before the first answer of a model: a busy provider stops the run instead of
-  leaving questions out, and every reply is kept. The first ten requests were all turned away.
+  leaving questions out, and every reply is kept. The first ten requests were all turned away. All
+  English questions are asked before the Indonesian ones, so that the comparison is ready earlier.
+- 25 December 2026, still before the first answer: another model. The first one, GLM 5.3, turned
+  away every request for almost an hour and a half, and so did three other free ones. The new one
+  may keep what it is shown. So the private repository now only measures search, and 40 questions
+  are left for the model instead of 60.
+- 25 and 26 December 2026, after a pilot with five development questions, the first parts of both
+  public repositories and the notes of Part C. The pilot changed six things in how facts are read
+  and compared, and one in the control. None of them looks at which arm wins.
+  - The model no longer thinks before it writes down facts. It used up its whole answer on that.
+  - The kind of a thing stands behind its name in parentheses. As a column of its own, the model
+    left it out in every line, and an answer like that is now asked for again.
+  - The model named the title of a document or a whole section as the place of a fact. Now the
+    program looks for the lines that hold it. That is in
+    [decision 8](adr/0008-facts.md), with numbers.
+  - A date that only says when a document was written is no longer taken for the day since when
+    something is true.
+  - The names that a request carries along begin with those of the project it is about.
+  - Comparing facts, the model writes a line for each pair and does not think before. It was to name
+    only the pairs that are not fine, and used up its whole answer on thinking about all of them.
+  - An empty list of answers does not count as "the model does not know", but is asked for again.

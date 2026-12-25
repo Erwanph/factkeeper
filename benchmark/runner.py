@@ -68,12 +68,15 @@ class Plan:
     control: Sequence[Question] = ()
 
     def jobs(self) -> list[Job]:
-        """Arms take turns question by question, so a slow day at the endpoint hurts all of them."""
+        """Arms take turns question by question, so a slow day at the endpoint hurts all of them.
+
+        They are compared on the English questions, so the quota goes to those first.
+        """
         return [
             Job(arm, question, language, number)
             for number in range(1, self.rounds + 1)
-            for question in self.questions
             for language in ("en", "id")
+            for question in self.questions
             for arm in self.arms
             if language == "en" or arm in self.in_indonesian
         ]
@@ -101,6 +104,8 @@ class Runner:
 
         Call it again later. With a model that remembers its replies nothing is lost.
         """
+        if any(one.project.github is None for one in (*plan.questions, *plan.control)):
+            raise ValueError("The model may keep what it is shown, so a private project stays out.")
         projects = {question.project.name: question.project for question in plan.questions}
         for project in projects.values():
             if "A1" in plan.arms:
@@ -185,30 +190,54 @@ class Runner:
         self._grade(name, questions)
 
     def _read_history(self, chat: Chat, memory: Memory) -> None:
-        """The facts of one history. Another prompt or another model starts from nothing."""
-        key = chat.question.key
-        reading_id = _hash(self._model.model, key, extraction.READ_CHATS, extraction.COMPARE)
-        costs = self._results.read("ingestion-chats.json")
-        before = costs.get(key, {})
-        if before.get("id") == reading_id and before["finished"]:
+        """The facts of one history."""
+        key, costs = chat.question.key, self._results.read("ingestion-chats.json")
+
+        def save(row: Row) -> None:
+            costs[key] = row
+            self._results.write("ingestion-chats.json", costs)
+
+        how = extraction.READ_CHATS, CHAT_BATCH_TOKENS
+        self._read_all(memory, SCOPE, key, *how, costs.get(key, {}), save)
+
+    def _read_all(
+        self,
+        memory: Memory,
+        scope: str,
+        version: str,
+        prompt: str,
+        batch_tokens: int,
+        before: Row,
+        save: Callable[[Row], None],
+    ) -> None:
+        """Read a scope for facts, and compare them. Another prompt or model starts from nothing.
+
+        Comparing has an ID of its own. So after a change to it, the model reads nothing again: what
+        it said about the documents comes from the replies that are kept.
+        """
+        reading = _hash(self._model.model, version, prompt, batch_tokens)
+        comparing = _hash(reading, extraction.COMPARE)
+        if before.get("id") != comparing:
+            memory.forget_facts(scope)
+        elif before["finished"]:
             return
-        if before.get("id") != reading_id:
-            memory.forget_facts(SCOPE)
-        self._model.run_id = reading_id
         finished = False
         try:
-            while memory.read_on(SCOPE, self._model, CHAT_BATCH_TOKENS):
-                pass
-            finished = True
+            while not finished:
+                self._model.run_id = reading if memory.unread(scope) else comparing
+                step = memory.read_on(scope, self._model, batch_tokens)
+                finished = step is None
+                if step:
+                    done = f"{step.facts} facts, {step.left} passages left"
+                    self._say(f"{scope}: {done if step.passages else 'compared facts'}")
         finally:
-            spent = cost_of(memory.spent(reading_id))
-            costs[key] = {"id": reading_id, "finished": finished, **memory.graph(SCOPE), **spent}
-            self._results.write("ingestion-chats.json", costs)
+            spent = memory.spent(reading) + memory.spent(comparing)
+            state = {"id": comparing, "finished": finished}
+            save(state | memory.graph(scope) | cost_of(spent))
 
     def _save(self, answer_id: str, job: Job, answered: Answered) -> None:
         used = sum(answered.steps, Usage())
         self._results.add_answer(
-            job.question.project,
             {
                 "id": answer_id,
                 "question": job.question.key,
@@ -219,7 +248,6 @@ class Runner:
                 "unknown": answered.unknown,
                 "outcome": answered.outcome,
                 "calls": answered.calls,
-                "private": job.arm in LOOPS,
                 "steps": [list(astuple(step)[:3]) for step in answered.steps],
                 "list_price_usd": str(used.list_price_usd),
                 "billed_usd": str(used.billed_usd),
@@ -248,7 +276,7 @@ class Runner:
         )
         if reply.truncated:
             raise ModelFailed(f"The notes about {project.name} were cut off.")
-        file = self._results.folder_for(project) / "notes" / f"{project.name}.md"
+        file = self._results.folder / "notes" / f"{project.name}.md"
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(_first_lines(reply.text, self._memory.embedder), "utf-8", newline="\n")
         costs.setdefault(project.name, {})["A1"] = {"id": notes_id} | cost_of(reply.usage)
@@ -256,32 +284,16 @@ class Runner:
         self._say(f"Notes about {project.name} written.")
 
     def _read_facts(self, project: Project) -> None:
-        """Fill the graph of A3 and A4. Another prompt or another model starts from nothing."""
-        prompts = extraction.READ, extraction.COMPARE, extraction.BATCH_TOKENS
-        reading_id = _hash(self._model.model, project.commit, *prompts)
+        """Fill the graph of A3 and A4."""
         costs = self._results.read("ingestion.json")
-        before = costs.get(project.name, {}).get("A3", {})
-        if before.get("id") != reading_id:
-            self._memory.forget_facts(project.name)
-        elif before["finished"]:
-            return
-        self._model.run_id = reading_id
-        finished = False
-        try:
-            while step := self._memory.read_on(project.name, self._model):
-                done = f"{step.facts} facts, {step.left} passages left"
-                self._say(f"{project.name}: {done if step.passages else 'compared facts'}")
-            finished = True
-        finally:
-            spent = cost_of(self._memory.spent(reading_id))
-            row = {
-                "id": reading_id,
-                "finished": finished,
-                **self._memory.graph(project.name),
-                **spent,
-            }
+
+        def save(row: Row) -> None:
             costs.setdefault(project.name, {}).update({"A3": row, "A4": row})
             self._results.write("ingestion.json", costs)
+
+        before = costs.get(project.name, {}).get("A3", {})
+        how = extraction.READ, extraction.BATCH_TOKENS
+        self._read_all(self._memory, project.name, project.commit, *how, before, save)
 
     def _closed_book_id(self, asked: Sequence[Question], question: Question, attempt: int) -> str:
         questions = [one.en for one in asked]
@@ -294,22 +306,33 @@ class Runner:
             return
         project = asked[0].project
         self._model.run_id = f"closed book {project.name} {attempt}"
-        system = SYSTEM.format(project=project.github or project.name) + CLOSED_BOOK
-        numbered = "\n".join(f"{number}. {one.en}" for number, one in enumerate(asked, 1))
+        system = SYSTEM.format(project=project.github) + CLOSED_BOOK
+        numbered = dict(enumerate(asked, 1))
+
+        def answers(text: str) -> dict[int, str]:
+            return {
+                one.number: one.answer
+                for one in ClosedBookAnswers.model_validate_json(text).answers
+            }
+
+        def missing(text: str) -> str:
+            # The first model that was asked once sent an empty list. That is no UNKNOWN.
+            return (
+                "" if answers(text).keys() == numbered.keys() else "not every question is answered"
+            )
+
+        listed = "\n".join(f"{number}. {one.en}" for number, one in numbered.items())
         reply = self._model.ask(
             "closed book",
-            [{"role": "system", "content": system}, {"role": "user", "content": numbered}],
+            [{"role": "system", "content": system}, {"role": "user", "content": listed}],
             schema=ClosedBookAnswers,
+            wrong=missing,
         )
         if reply.truncated:
             raise ModelFailed("The answers without tools were cut off.")
-        given = {
-            one.number: one.answer
-            for one in ClosedBookAnswers.model_validate_json(reply.text).answers
-        }
-        for number, question in enumerate(asked, 1):
-            answered = Answered(given.get(number, "UNKNOWN"), "ok")
-            self._save(ids[question.key], Job("closed", question, "en", attempt), answered)
+        for number, text in answers(reply.text).items():
+            job = Job("closed", numbered[number], "en", attempt)
+            self._save(ids[job.question.key], job, Answered(text, "ok"))
         self._say(f"Asked {len(asked)} questions about {project.name} without tools.")
 
     def _grade(self, name: str, questions: Sequence[Question], only_full: bool = False) -> None:
@@ -326,8 +349,8 @@ class Runner:
         if only_full:
             open_ones = open_ones[: len(open_ones) // judge.AT_ONCE * judge.AT_ONCE]
         self._model.run_id = f"judge {name}"
-        for question, grade in judge.grade(self._model, open_ones):
-            self._results.add_grade(question.project, grade)
+        for grade in judge.grade(self._model, open_ones):
+            self._results.add_grade(grade)
         if open_ones:
             self._say(f"Graded {len(open_ones)} answers.")
 

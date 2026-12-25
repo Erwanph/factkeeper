@@ -131,11 +131,13 @@ class Endpoint:
     def next_answer(self) -> httpx.Response | Exception:
         return self.answers.pop(0)
 
-    def connect(self, engine: Engine, run: str = "r", workspace: int | None = None) -> OpenRouter:
+    def connect(
+        self, engine: Engine, run: str = "r", workspace: int | None = None, public: bool = False
+    ) -> OpenRouter:
         """The real client, talking to this endpoint."""
         settings = Settings(openrouter_api_key="sk-test")  # type: ignore[arg-type]
         transport = httpx.MockTransport(self)
-        return OpenRouter(settings, engine, run, workspace, transport, self.slept.append)
+        return OpenRouter(settings, engine, run, workspace, transport, self.slept.append, public)
 
 
 class SimpleModel(Endpoint):
@@ -145,7 +147,7 @@ class SimpleModel(Endpoint):
         shown = self.bodies[-1]["messages"][-1]["content"]
         if " | A: " in shown:
             numbers = re.findall(r"^\d+", shown, re.MULTILINE)
-            return answer("\n".join([*(f"{number} | replaced" for number in numbers), "DONE"]))
+            return answer("\n".join(f"{number} | the newer one | replaced" for number in numbers))
         found = re.findall(r"^(\d+) (\w+) runs on (\w+)\.$", shown, re.MULTILINE)
-        facts = [f"{line} | {a} | system | runs on | {b} | tool | - | -" for line, a, b in found]
+        facts = [f"{line} | {a} (system) | runs on | {b} (tool) | - | -" for line, a, b in found]
         return answer("\n".join(facts) or "NONE")

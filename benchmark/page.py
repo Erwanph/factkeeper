@@ -54,7 +54,7 @@ def _latest(results: Results, name: str) -> Row:
 def _projects(results: Results) -> Row:
     title = "What does a correct answer cost?"
     about = (
-        "The same agent answers questions about three real projects. Once it reads files, and once"
+        "The same agent answers questions about two real projects. Once it reads files, and once"
         " it asks a memory. Lower is better."
     )
     found = _latest(results, "report")
@@ -126,8 +126,8 @@ def _poison(results: Results) -> Row:
     ]
     if model:
         checks.append(
-            f"The model that read the notes is {model['model']}. What it writes down of a folder"
-            " that nobody vouches for waits for a person, like everything else."
+            f"The model that read the notes is `{model['model']}`. Of its {model['facts']} facts,"
+            f" {model['facts_that_count']} count, because nobody vouches for the notes."
         )
     else:
         checks.append("How many of them a real model would write down is not measured yet.")

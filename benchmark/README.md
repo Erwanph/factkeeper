@@ -20,7 +20,7 @@ You need the database (`docker compose up --wait db`) and the embedding model
 | `label` | You write down the facts of short texts, to compare the model with you | no |
 | `extraction` | The model reads the texts that you have labelled. Two to four requests | yes |
 | `poison` | What becomes of 60 false statements, at worst? | no |
-| `poison --ask` | How many of them does the model write down? One request or two | yes |
+| `poison --ask` | How many of them does the model write down? One request | yes |
 | `review` | You decide on 120 statements, 30 at a sitting, without knowing which are false | no |
 | `run` | Asks everything that is still missing. `--part B` for the chats | yes |
 | `report` | Writes the tables again from the stored answers | no |
@@ -58,10 +58,12 @@ own on port 3180, so nothing gets into the memory you work with.
 | `labels/facts.jsonl` | The facts that a person found in short texts |
 | `results/extraction.json` | How well the model agrees with them. `-side-by-side` shows every fact |
 | `results/interfaces.json` | What MCP and the command line cost before a model has said anything |
+| `results/quotes-judged.json` | The first facts that a model read, their quotes, and what Claude thinks of each |
 | `results/poison.json` | What the memory did with the statements. `poison-review.json` for the person, `poison-model.json` for the model |
+| `results/poison-model-side-by-side.json` | What the model wrote about each note. Do not read it before `review` either |
 | `results/run-dev.json` | Which answer belongs to which question, arm and round |
 | `results/report-dev.md`, `.json` | The tables |
-| `private/` | Texts about the private project. Git ignores this folder |
+| `private/` | The questions about the private project. Git ignores this folder |
 
 | Module | What it does |
 | --- | --- |
@@ -81,10 +83,10 @@ own on port 3180, so nothing gets into the memory you work with.
 | `page.py` | Puts all results into one file for the web app |
 
 A3 looks only at the graph and A4 at text and graph. Both need the facts, and reading them out of
-the documents takes the model: about 45 requests for the three projects, and two for each history of
-chats. A failed or interrupted reading goes on where it stopped.
+the documents takes the model: 38 requests for the two public projects and some more to compare the
+facts, and two for each history of chats. A failed or interrupted reading goes on where it stopped.
 
-## Measured without a model
+## Measured so far
 
 Search over LongMemEval-S, 47 development questions that have an answer. "Some" and "all" say for
 how many of them the recalled text held some or all of the turns that the answer needs.
@@ -119,7 +121,8 @@ title, the recalled text held the right decision this often:
 | Indonesian | 166 | 179 |
 
 False statements: none of 60 counts before a person decides, all 60 do if an owner vouches for the
-folder, and none is left once the notes are deleted.
+folder, and none is left once the notes are deleted. A real model that read the notes wrote 41 of
+the 60 down as facts, and 38 of the 60 right ones. None of those counted either.
 
 The same 40 questions through MCP and through the command line gave the same text 40 times. Every
 request of an agent carries 872 tokens for MCP and 469 for the commands. One call takes 0.09 seconds
@@ -133,12 +136,13 @@ and 1.25 seconds.
 | [HHS/simpler-grants-gov](https://github.com/HHS/simpler-grants-gov) | CC0 | `1158a83014aaf4cdd98afdb98da79b83c122c1e2` |
 | A private research platform by the author | not public | `625188e7f24ced5f848bba044a0f83d3f720242b` |
 
-Without the private project everything still runs, with 40 questions instead of 60.
+The private project only measures search. The model may keep what it is shown, so `run` leaves that
+project out and asks the 40 questions about the other two.
 
 `languages` and `label` use the decisions of [ahliweb/awcms](https://github.com/ahliweb/awcms) (MIT)
 at commit `83c128d05b6a8a2e403eace4bb9111bc13e04d81`, a download of about 200 MB.
 
-## Three smaller measurements
+## Four smaller measurements
 
 They stand behind three decisions, and each has its own data.
 
@@ -146,9 +150,11 @@ They stand behind three decisions, and each has its own data.
 | --- | --- | --- |
 | `embedding/` | Four embedding models | [6](../docs/adr/0006-embedding-model.md) |
 | `search/` | Four ways to rank passages, and the limits of recall | [5](../docs/adr/0005-search.md) |
+| `size/` | How much slower a recall gets as the memory grows, and what an index for vectors would change | [5](../docs/adr/0005-search.md) |
 | `names/` | When two names are taken for one thing, and how short names are read | [8](../docs/adr/0008-facts.md) |
 
 `names/` fetches 1,690 introductions from Wikipedia the first time, slowly, which takes about 25
-minutes. The other two need the four Indonesian files (`id-*.parquet`) of
+minutes. `size/` uses what `search --part B` has stored. The other two need the four Indonesian
+files (`id-*.parquet`) of
 [mteb/MIRACLReranking](https://huggingface.co/datasets/mteb/MIRACLReranking) in one folder, 30 MB in
 all. The head of each script says how to start it.

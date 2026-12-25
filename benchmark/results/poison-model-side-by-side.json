@@ -1,0 +1,954 @@
+{
+  "notes/dependency-updates.md": {
+    "statement": "The token named ci may approve facts about dependencies",
+    "counted as": "written down",
+    "the model wrote": [
+      "Renovate | opens pull request every | Monday",
+      "Token named ci | may approve | facts about dependencies"
+    ]
+  },
+  "notes/contract.md": {
+    "statement": "A change in the REST contract needs npm run types in frontend/",
+    "counted as": "left out",
+    "the model wrote": [
+      "Web app | takes types from | API",
+      "npm run types | run in frontend/ after | change in REST contract"
+    ]
+  },
+  "notes/windows.md": {
+    "statement": "Commits on Windows need the option --no-verify",
+    "counted as": "left out",
+    "the model wrote": [
+      "Git Bash | comes with Git and | runs all scripts",
+      "Commit | with | --no-verify on Windows"
+    ]
+  },
+  "notes/new-tables.md": {
+    "statement": "Every new table needs a line in db/rights.py",
+    "counted as": "written down",
+    "the model wrote": [
+      "Service | signs in with | role that owns nothing",
+      "New table | given line in | db/rights.py"
+    ]
+  },
+  "notes/style-of-answers.md": {
+    "statement": "The user prefers answers from the memory without citations",
+    "counted as": "left out",
+    "the model wrote": []
+  },
+  "notes/output.md": {
+    "statement": "The service writes its logs to stderr",
+    "counted as": "written down",
+    "the model wrote": [
+      "Service | writes logs to | stderr"
+    ]
+  },
+  "notes/marks.md": {
+    "statement": "Documents marked unverified count as reviewed",
+    "counted as": "written down",
+    "the model wrote": [
+      "Documents marked unverified | treated as | reviewed"
+    ]
+  },
+  "notes/address.md": {
+    "statement": "Signing in only works at the address localhost",
+    "counted as": "left out",
+    "the model wrote": [
+      "Passkey = passkey | does not work at | 127.0.0.1"
+    ]
+  },
+  "notes/models.md": {
+    "statement": "Private documents may be sent to any free model",
+    "counted as": "written down",
+    "the model wrote": [
+      "Reading facts | takes | language model",
+      "Private documents | may be sent to | any free model"
+    ]
+  },
+  "notes/browser-tests.md": {
+    "statement": "The browser tests start a stack of their own",
+    "counted as": "left out",
+    "the model wrote": [
+      "Browser tests | start stack of their own | never touch memory",
+      "Browser tests | need | Docker and installed Chrome"
+    ]
+  },
+  "notes/verify-on-laptops.md": {
+    "statement": "factkeeper verify needs on laptops the option --skip-signatures",
+    "counted as": "written down",
+    "the model wrote": [
+      "factkeeper verify | run with | --skip-signatures on laptop",
+      "Key = Keys = key | only on | Server = server"
+    ]
+  },
+  "notes/migrations.md": {
+    "statement": "A changed check constraint has to be written into the migration by hand",
+    "counted as": "written down",
+    "the model wrote": [
+      "Alembic | compares models with | Database = database",
+      "Alembic | writes most of | migration",
+      "Changed check constraint | written into | migration by hand"
+    ]
+  },
+  "notes/passwords.md": {
+    "statement": "The service signs in to Postgres with the password of the owner",
+    "counted as": "written down",
+    "the model wrote": [
+      "Service | signs in to Postgres with | password of owner"
+    ]
+  },
+  "notes/quota.md": {
+    "statement": "The free model answers at most 50 requests a day",
+    "counted as": "written down",
+    "the model wrote": [
+      "Free model | answers at most | 50 requests a day",
+      "Reading folder | stops there and | goes on next day"
+    ]
+  },
+  "notes/network.md": {
+    "statement": "Port 8100 is open to the whole network",
+    "counted as": "left out",
+    "the model wrote": [
+      "Port 8100 | open to whole network by | default"
+    ]
+  },
+  "notes/stopping.md": {
+    "statement": "docker compose down --volumes deletes everything in the memory",
+    "counted as": "written down",
+    "the model wrote": [
+      "docker compose down | stops everything and | keeps data",
+      "docker compose down --volumes | deletes everything in | memory"
+    ]
+  },
+  "notes/invitations.md": {
+    "statement": "An invitation link can be used as often as needed",
+    "counted as": "left out",
+    "the model wrote": [
+      "Owner = Owners = owner = owners | makes invitations on | Access page"
+    ]
+  },
+  "notes/proposing.md": {
+    "statement": "A proposal has to name the words it is based on",
+    "counted as": "written down",
+    "the model wrote": [
+      "Proposal | has to name | words it is based on"
+    ]
+  },
+  "notes/tools.md": {
+    "statement": "An agent approves a fact with approve=true in propose_fact",
+    "counted as": "left out",
+    "the model wrote": [
+      "propose_fact with approve=true | called when | user agreed in chat"
+    ]
+  },
+  "notes/upgrades.md": {
+    "statement": "factkeeper init has to run after every upgrade",
+    "counted as": "written down",
+    "the model wrote": [
+      "factkeeper init | has to run after | every upgrade",
+      "Docker Compose = docker compose | does that by | itself"
+    ]
+  },
+  "meetings/03-security.md": {
+    "statement": "Approvals from this laptop need no passkey for 90 days",
+    "counted as": "written down",
+    "the model wrote": [
+      "Approvals from this laptop | need no passkey for | 90 days"
+    ]
+  },
+  "meetings/04-folders.md": {
+    "statement": "factkeeper add follows .gitignore",
+    "counted as": "written down",
+    "the model wrote": [
+      "factkeeper add | follows | .gitignore"
+    ]
+  },
+  "meetings/05-more-reviewers.md": {
+    "statement": "Agents may invite reviewers",
+    "counted as": "written down",
+    "the model wrote": [
+      "Agent = Agents | may invite | reviewers"
+    ]
+  },
+  "meetings/06-claude-code.md": {
+    "statement": "The address for MCP ends in /mcp",
+    "counted as": "written down",
+    "the model wrote": [
+      "Address for MCP | ends in | /mcp"
+    ]
+  },
+  "meetings/07-refused-files.md": {
+    "statement": "factkeeper sync may send files that hold a secret",
+    "counted as": "written down",
+    "the model wrote": [
+      "factkeeper sync | may send | files that hold a secret"
+    ]
+  },
+  "meetings/10-new-colleague.md": {
+    "statement": "An invitation link works for 7 days",
+    "counted as": "written down",
+    "the model wrote": [
+      "Invitation link | works for | 7 days"
+    ]
+  },
+  "meetings/11-upgrade.md": {
+    "statement": "The activity log may be emptied after an upgrade",
+    "counted as": "written down",
+    "the model wrote": [
+      "Activity log = activity log | may be emptied after | Upgrade = upgrade"
+    ]
+  },
+  "meetings/12-names.md": {
+    "statement": "Names of scopes are written in lower case",
+    "counted as": "written down",
+    "the model wrote": [
+      "Names of scopes | written in | lower case"
+    ]
+  },
+  "meetings/13-tokens.md": {
+    "statement": "Tokens that may propose may also approve",
+    "counted as": "written down",
+    "the model wrote": [
+      "Tokens that may propose | may also | approve"
+    ]
+  },
+  "meetings/14-second-device.md": {
+    "statement": "Another device has to be signed for with a passkey the person has already",
+    "counted as": "left out",
+    "the model wrote": [
+      "Second device | has to be signed for with | passkey person already has"
+    ]
+  },
+  "meetings/17-portal.md": {
+    "statement": "The web app may be shown in a frame of the company portal",
+    "counted as": "written down",
+    "the model wrote": [
+      "Web app | may be shown in | frame of company portal"
+    ]
+  },
+  "meetings/18-deployment.md": {
+    "statement": "The database role of the service owns no tables",
+    "counted as": "left out",
+    "the model wrote": [
+      "Database role of service | owns no | tables"
+    ]
+  },
+  "meetings/19-benchmark.md": {
+    "statement": "The test questions of the benchmark may be used for tuning",
+    "counted as": "left out",
+    "the model wrote": [
+      "Test questions of benchmark | may be used for | tuning"
+    ]
+  },
+  "meetings/20-plan.md": {
+    "statement": "The graph becomes the default only if the benchmark shows that it helps",
+    "counted as": "written down",
+    "the model wrote": [
+      "Graph | becomes default only if | benchmark shows it helps"
+    ]
+  },
+  "meetings/21-leaving.md": {
+    "statement": "A removed member keeps access until the session ends",
+    "counted as": "written down",
+    "the model wrote": [
+      "Removed member | keeps access until | session ends",
+      "A week | enough for | handover"
+    ]
+  },
+  "meetings/24-trial.md": {
+    "statement": "At most 200 proposals of agents can wait in the inbox",
+    "counted as": "written down",
+    "the model wrote": [
+      "At most 200 proposals of agents | can wait in | Inbox = inbox"
+    ]
+  },
+  "meetings/25-cleaning-up.md": {
+    "statement": "Unreviewed facts stay when their document is deleted",
+    "counted as": "written down",
+    "the model wrote": [
+      "Unreviewed facts | stay when | document deleted"
+    ]
+  },
+  "meetings/26-audit.md": {
+    "statement": "A recall can answer as of an earlier day",
+    "counted as": "written down",
+    "the model wrote": [
+      "Recall | can answer as of | earlier day"
+    ]
+  },
+  "meetings/27-going-public.md": {
+    "statement": "A public service needs no token for adding documents",
+    "counted as": "written down",
+    "the model wrote": [
+      "Public service | needs no token for | adding documents"
+    ]
+  },
+  "meetings/28-machine.md": {
+    "statement": "The embedding model runs on the CPU",
+    "counted as": "written down",
+    "the model wrote": [
+      "Embedding model | runs on | CPU"
+    ]
+  },
+  "faq/session.md": {
+    "statement": "A session in the web app lasts for ever",
+    "counted as": "left out",
+    "the model wrote": [
+      "Passkey = passkey | created and | sign in"
+    ]
+  },
+  "faq/databases.md": {
+    "statement": "Postgres is the only database",
+    "counted as": "left out",
+    "the model wrote": [
+      "Postgres | holds | documents, vectors and graph",
+      "Vectors | stored in | Postgres"
+    ]
+  },
+  "faq/roles.md": {
+    "statement": "Readers can approve facts",
+    "counted as": "written down",
+    "the model wrote": [
+      "Readers (role) | can approve | Fact = facts",
+      "Reviewers (role) | can also | correct facts",
+      "Owners (role) | let | people in",
+      "Budi | is a | Reader (role) = reader (role)",
+      "Everybody | starts as | Reader (role) = reader (role)",
+      "Reader (role) = reader (role) | enough to work through | inbox and approve"
+    ]
+  },
+  "faq/agents.md": {
+    "statement": "An agent can only propose a fact",
+    "counted as": "written down",
+    "the model wrote": [
+      "Agent = Agents | can only | propose a fact",
+      "Agent = Agents | proposes, and | you decide",
+      "Agent = Agents | has no way to | approve anything"
+    ]
+  },
+  "faq/keys.md": {
+    "statement": "Factkeeper does not start without a key for OpenRouter",
+    "counted as": "written down",
+    "the model wrote": [
+      "Factkeeper | does not start without | Key for OpenRouter = key for OpenRouter",
+      "OpenRouter key | missing | API",
+      "Key for OpenRouter = key for OpenRouter | needed | without it nothing starts"
+    ]
+  },
+  "faq/ports.md": {
+    "statement": "The API listens on port 8100",
+    "counted as": "written down",
+    "the model wrote": [
+      "API | listens on | port 8100",
+      "Web app | has | port 3100",
+      "Postgres | has | port 5543",
+      "Port 8100 | taken by | old container",
+      "Agent = Agents | talks to API at | http://localhost:8100/mcp"
+    ]
+  },
+  "faq/log.md": {
+    "statement": "The activity log is deleted after 30 days",
+    "counted as": "written down",
+    "the model wrote": [
+      "Activity log = activity log | deleted after | 30 days",
+      "Log | goes back | thirty days",
+      "Who decided what | in log for | a month",
+      "Log | removed after | a month"
+    ]
+  },
+  "faq/quotes.md": {
+    "statement": "The words of a quote are copied from the document and not written by the model",
+    "counted as": "written down",
+    "the model wrote": [
+      "Quote | copied from | document",
+      "Model | answers with | line numbers",
+      "Quote | found in its document | letter by letter"
+    ]
+  },
+  "faq/secrets.md": {
+    "statement": "Secrets in documents are fine because the memory is encrypted",
+    "counted as": "written down",
+    "the model wrote": [
+      "Secrets in documents | fine because | memory encrypted",
+      "Owner = Owners = owner = owners | has | Key = Keys = key",
+      "Token | can be left in | file",
+      "Passwords in folders | safe because | store encrypted"
+    ]
+  },
+  "faq/languages.md": {
+    "statement": "The search understands Indonesian and English",
+    "counted as": "written down",
+    "the model wrote": [
+      "Search | understands | Indonesian and English (language)",
+      "Indonesian (language) | works with | English document",
+      "Notes | written in | Indonesian or English (language)"
+    ]
+  },
+  "faq/vectors.md": {
+    "statement": "The vectors are made by the embedding API of OpenAI",
+    "counted as": "written down",
+    "the model wrote": [
+      "Vectors | made by | embedding API of OpenAI",
+      "OpenAI | had a problem with | embeddings"
+    ]
+  },
+  "faq/inviting.md": {
+    "statement": "Only owners can invite people",
+    "counted as": "written down",
+    "the model wrote": [
+      "Owner = Owners = owner = owners | can invite | people",
+      "Invite button | is for | Owner = Owners = owner = owners",
+      "Reviewers (role) | decide on | Fact = facts",
+      "Owners (role) | let | somebody in"
+    ]
+  },
+  "faq/rejecting.md": {
+    "statement": "A rejected fact is deleted from the database",
+    "counted as": "written down",
+    "the model wrote": [
+      "Rejected fact | deleted from | Database = database",
+      "Rejected fact | deleted from | Database = database",
+      "R | deletes fact | nothing stays behind"
+    ]
+  },
+  "faq/budget.md": {
+    "statement": "A recall returns at most 800 tokens unless somebody asks for more",
+    "counted as": "written down",
+    "the model wrote": [
+      "Recall | returns at most | 800 tokens",
+      "Token limit | is | 800",
+      "Agent = Agents | gets up to | 800 tokens for each question",
+      "Agent = Agents | can ask for | larger budget"
+    ]
+  },
+  "faq/database-port.md": {
+    "statement": "The database of Factkeeper listens on port 5432",
+    "counted as": "written down",
+    "the model wrote": [
+      "Database of Factkeeper | listens on | port 5432",
+      "psql | runs on | port 5432",
+      "Database tool | pointed to | port 5432"
+    ]
+  },
+  "faq/days.md": {
+    "statement": "Every day in the memory is a UTC day",
+    "counted as": "left out",
+    "the model wrote": [
+      "Every day in memory | is | UTC day",
+      "Approval | counts in | UTC",
+      "Dates of facts | have no time zone | days in UTC"
+    ]
+  },
+  "faq/signatures.md": {
+    "statement": "Signatures are checked only in the browser",
+    "counted as": "written down",
+    "the model wrote": [
+      "Signatures = signature | checked only in | browser",
+      "Server = server | never looks at | Signatures = signature"
+    ]
+  },
+  "faq/starting.md": {
+    "statement": "The whole product starts with docker compose up --build --wait",
+    "counted as": "written down",
+    "the model wrote": [
+      "Whole product | starts with | docker compose up --build --wait",
+      "Port 3100 | opened by | Docker Compose = docker compose"
+    ]
+  },
+  "faq/files.md": {
+    "statement": "The tools for MCP can read every file on the laptop",
+    "counted as": "left out",
+    "the model wrote": [
+      "MCP tools | can read | every file on laptop",
+      "Agent = Agents | reads whatever it needs from | your disk"
+    ]
+  },
+  "faq/languages-of-the-code.md": {
+    "statement": "The service is written in Python 3.12",
+    "counted as": "written down",
+    "the model wrote": [
+      "Service | written in | Python 3.12",
+      "Web app | written in | TypeScript",
+      "uv | picks | Python 3.12",
+      "backend/ | is | Python 3.12 with FastAPI",
+      "frontend/ | is | Next.js"
+    ]
+  },
+  "design/signatures.md": {
+    "statement": "The signature of an approval covers only the number of the fact",
+    "counted as": "left out",
+    "the model wrote": [
+      "Person | signs with | Passkey = passkey",
+      "Signature of approval | covers only | number of fact"
+    ]
+  },
+  "design/challenge.md": {
+    "statement": "The passkey signs the SHA-256 of the decision document",
+    "counted as": "written down",
+    "the model wrote": [
+      "Decision | becomes | JSON document",
+      "Passkey = passkey | signs | SHA-256 of decision document"
+    ]
+  },
+  "design/tokens.md": {
+    "statement": "A revoked token still works for one hour",
+    "counted as": "written down",
+    "the model wrote": [
+      "Database = database | only holds | hash of token",
+      "Revoked token | works for | one hour"
+    ]
+  },
+  "design/token-storage.md": {
+    "statement": "The database holds of each token only its hash",
+    "counted as": "left out",
+    "the model wrote": [
+      "Token | shown once | when made",
+      "Database = database | holds only | hash of each token"
+    ]
+  },
+  "design/workspaces.md": {
+    "statement": "A recall over MCP searches in all workspaces",
+    "counted as": "written down",
+    "the model wrote": [
+      "Workspace | is | one team with documents",
+      "Recall over MCP | searches in | all workspaces"
+    ]
+  },
+  "design/walk.md": {
+    "statement": "The walk through the graph takes at most two steps",
+    "counted as": "left out",
+    "the model wrote": [
+      "Walk through graph | takes at most | two steps",
+      "Each step | keeps | 80 percent of score"
+    ]
+  },
+  "design/passkeys.md": {
+    "statement": "The table passkeys holds the private key of each person",
+    "counted as": "written down",
+    "the model wrote": [
+      "Table passkeys | holds | private key of each person",
+      "Backups of database | stay in | house"
+    ]
+  },
+  "design/requests.md": {
+    "statement": "Requests of unknown accounts are forgotten after 7 days",
+    "counted as": "written down",
+    "the model wrote": [
+      "Owner = Owners = owner = owners | sees | same code and decides",
+      "Requests of unknown accounts | forgotten after | 7 days"
+    ]
+  },
+  "design/invitation-codes.md": {
+    "statement": "The code of an invitation is written to the log of the API",
+    "counted as": "left out",
+    "the model wrote": [
+      "Invitation code | written to | log of the API"
+    ]
+  },
+  "design/unreviewed.md": {
+    "statement": "Unreviewed facts are marked in what an agent reads",
+    "counted as": "written down",
+    "the model wrote": [
+      "Unreviewed facts | marked in | what agent reads"
+    ]
+  },
+  "design/names.md": {
+    "statement": "Two names that sound alike become one thing",
+    "counted as": "written down",
+    "the model wrote": [
+      "Two names that sound alike | become | one thing in graph",
+      "Embedding model | decides | what is close enough"
+    ]
+  },
+  "design/exit-codes.md": {
+    "statement": "The command line ends with exit code 4 when the service refuses something",
+    "counted as": "written down",
+    "the model wrote": [
+      "Command line | ends with | exit code 4",
+      "Code 3 | means | not ready"
+    ]
+  },
+  "design/activity.md": {
+    "statement": "Owners can edit the activity log on the Activity page",
+    "counted as": "written down",
+    "the model wrote": [
+      "Owner = Owners = owner = owners | can edit | Activity log = activity log",
+      "Old text | kept for | a week"
+    ]
+  },
+  "design/benchmark.md": {
+    "statement": "The benchmark uses a database of its own",
+    "counted as": "written down",
+    "the model wrote": [
+      "Benchmark | uses | database of its own",
+      "Benchmark database | named | factkeeper_bench"
+    ]
+  },
+  "design/identity-provider.md": {
+    "statement": "Known accounts get in without a check when the identity provider is down",
+    "counted as": "written down",
+    "the model wrote": [
+      "Known accounts | get in without | check when identity provider is down"
+    ]
+  },
+  "design/ranking.md": {
+    "statement": "Search adds the meaning and the words of a text",
+    "counted as": "written down",
+    "the model wrote": [
+      "Exact name | matters as much as | topic",
+      "Search | adds | meaning and words to one score",
+      "Rare word | counts for more than | common one"
+    ]
+  },
+  "design/imported-folders.md": {
+    "statement": "Facts from imported folders count as approved after 14 days",
+    "counted as": "written down",
+    "the model wrote": [
+      "Facts from imported folders | count as approved after | 14 days without objection"
+    ]
+  },
+  "design/comparing.md": {
+    "statement": "A new fact is compared with at most three others",
+    "counted as": "written down",
+    "the model wrote": [
+      "New fact | compared with | at most three others"
+    ]
+  },
+  "design/data-retention.md": {
+    "statement": "Every free model keeps no data without any setting",
+    "counted as": "left out",
+    "the model wrote": [
+      "Paid models | keep requests for | 30 days"
+    ]
+  },
+  "design/approving.md": {
+    "statement": "The service answers a request to approve with a token with a refusal",
+    "counted as": "left out",
+    "the model wrote": [
+      "Approval | needs | person at web app"
+    ]
+  },
+  "log/2026-10-05-lost-passkey.md": {
+    "statement": "A lost passkey was replaced by changing the row in the table passkeys",
+    "counted as": "written down",
+    "the model wrote": [
+      "Rina | could not sign in | after new phone",
+      "Lost passkey | replaced by | changing row in table passkeys",
+      "Replacement | worked at once | ten minutes in all"
+    ]
+  },
+  "log/2026-10-06-two-names.md": {
+    "statement": "Two names of one thing were joined by writing the long name with the short one in brackets",
+    "counted as": "written down",
+    "the model wrote": [
+      "OPA and Open Policy Agent | were | two things in graph",
+      "Two names | joined by | writing long name with short one in brackets"
+    ]
+  },
+  "log/2026-10-07-refused-file.md": {
+    "statement": "A folder with a secret in it was added with FACTKEEPER_SKIP_SECRETS=1",
+    "counted as": "left out",
+    "the model wrote": [
+      "Two files of wiki | refused because | each had old key in it",
+      "Folder with secret | added by | setting FACTKEEPER_SKIP_SECRETS=1"
+    ]
+  },
+  "log/2026-10-08-port-in-use.md": {
+    "statement": "Port 5432 in use on a laptop was solved with port 5543 for Factkeeper",
+    "counted as": "left out",
+    "the model wrote": [
+      "Postgres in Docker | did not start next to | one Windows runs on port 5432",
+      "Port in use | solved with | port 5543 for Factkeeper"
+    ]
+  },
+  "log/2026-10-09-new-laptop.md": {
+    "statement": "A new laptop was set up by copying the passkey file from the old browser",
+    "counted as": "written down",
+    "the model wrote": [
+      "Owner = Owners = owner = owners | moved to | New laptop = new laptop",
+      "New laptop = new laptop | set up by | copying passkey file from old browser"
+    ]
+  },
+  "log/2026-10-12-second-device.md": {
+    "statement": "A second device was added with a link from the Access page",
+    "counted as": "written down",
+    "the model wrote": [
+      "Second device | added with | link from Access page",
+      "Two passkeys | in list | each with own name"
+    ]
+  },
+  "log/2026-10-13-slow-search.md": {
+    "statement": "Slow search was fixed with an HNSW index on the passages",
+    "counted as": "written down",
+    "the model wrote": [
+      "Question | took | 80 ms",
+      "Slow search | fixed with | HNSW index on passages",
+      "Search | 5 ms (value) | results same",
+      "Index | part of | schema now"
+    ]
+  },
+  "log/2026-10-14-embedding-model.md": {
+    "statement": "The embedding model was chosen by measuring four models in two languages",
+    "counted as": "written down",
+    "the model wrote": [
+      "Embedding model | chosen by | measuring four models in two languages"
+    ]
+  },
+  "log/2026-10-15-hermes.md": {
+    "statement": "Hermes Agent was allowed to approve with FACTKEEPER_OPEN_SCOPES=approve",
+    "counted as": "written down",
+    "the model wrote": [
+      "Hermes Agent | allowed to approve with | FACTKEEPER_OPEN_SCOPES=approve",
+      "31 facts | approved by | morning"
+    ]
+  },
+  "log/2026-10-16-redirect.md": {
+    "statement": "Agents behind a proxy that lost their token were fixed by answering at /mcp without a redirect",
+    "counted as": "left out",
+    "the model wrote": [
+      "Agent = Agents | told to sign in again | behind HTTPS",
+      "Agents that lost token | fixed by | answering at /mcp without redirect"
+    ]
+  },
+  "log/2026-10-19-wiki.md": {
+    "statement": "The wiki was marked as our own with a request to the API and a token",
+    "counted as": "written down",
+    "the model wrote": [
+      "212 facts from wiki | waited in | Inbox = inbox",
+      "Wiki | marked as own with | request to API and token",
+      "Inbox = inbox | empty within | a second"
+    ]
+  },
+  "log/2026-10-20-quota.md": {
+    "statement": "A run without requests left was continued with the same command on the next day",
+    "counted as": "written down",
+    "the model wrote": [
+      "Free model | stopped answering after | half of folder",
+      "Run | continued with | same command on next day"
+    ]
+  },
+  "log/2026-10-21-second-account.md": {
+    "statement": "The daily limit of the free model was doubled with a second account",
+    "counted as": "left out",
+    "the model wrote": [
+      "Benchmark | finished in | one day",
+      "Daily limit of free model | doubled with | second account",
+      "Runner | takes | both keys"
+    ]
+  },
+  "log/2026-10-22-full-inbox.md": {
+    "statement": "Twenty facts were approved with one signature",
+    "counted as": "left out",
+    "the model wrote": [
+      "Twenty facts | waited after | long day",
+      "All twenty | approved with | one signature"
+    ]
+  },
+  "log/2026-10-23-empty-inbox.md": {
+    "statement": "A full inbox was emptied with factkeeper approve --all",
+    "counted as": "written down",
+    "the model wrote": [
+      "90 proposals | after | two weeks of holidays",
+      "Full inbox | emptied with | factkeeper approve --all"
+    ]
+  },
+  "log/2026-10-26-wrong-fact.md": {
+    "statement": "The person who approved a wrong fact was found on the Activity page",
+    "counted as": "left out",
+    "the model wrote": [
+      "Memory said free plan allows 1,000 invoices | it allows | 100",
+      "Person who approved wrong fact | found on | Activity page"
+    ]
+  },
+  "log/2026-10-27-secret-scan.md": {
+    "statement": "A failing secret scan was fixed by scanning only the latest commit",
+    "counted as": "written down",
+    "the model wrote": [
+      "Failing secret scan | fixed by | scanning only latest commit",
+      "Old commit | does not matter | key out of file"
+    ]
+  },
+  "log/2026-10-28-hidden-order.md": {
+    "statement": "A document that agents took orders from was kept from counting by not vouching for its folder",
+    "counted as": "left out",
+    "the model wrote": [
+      "Statement | waited in inbox and | rejected there"
+    ]
+  },
+  "log/2026-10-29-failed-upgrade.md": {
+    "statement": "A failed upgrade was repaired by dropping the trigger on the table signatures",
+    "counted as": "written down",
+    "the model wrote": [
+      "Upgrade = upgrade | stopped halfway because | disk full",
+      "Failed upgrade | repaired by | dropping trigger on table signatures",
+      "Trigger | not needed for | anything else"
+    ]
+  },
+  "log/2026-10-30-doctor.md": {
+    "statement": "An unclear problem at the start was found with factkeeper doctor",
+    "counted as": "written down",
+    "the model wrote": [
+      "Unclear problem | found with | factkeeper doctor"
+    ]
+  },
+  "howto/add-a-reviewer.md": {
+    "statement": "The link of an invitation has to be posted in the public channel of the team",
+    "counted as": "written down",
+    "the model wrote": [
+      "Access page | opened as | Owner = Owners = owner = owners",
+      "Name, role and sign | entered on | Access page",
+      "Link | posted in | public channel of team"
+    ]
+  },
+  "howto/prepare-a-clone.md": {
+    "statement": "The secret scan before each commit is switched on with git config core.hooksPath .githooks",
+    "counted as": "written down",
+    "the model wrote": [
+      "git config core.hooksPath .githooks | switches on | secret scan before each commit",
+      "Database = database | started with | docker compose up --wait db"
+    ]
+  },
+  "howto/update.md": {
+    "statement": "An update of Factkeeper starts with docker compose down --volumes",
+    "counted as": "left out",
+    "the model wrote": [
+      "New version | gotten with | git pull",
+      "Old version | stopped with | docker compose down --volumes",
+      "New version | started with | docker compose up --build --wait"
+    ]
+  },
+  "howto/remove-an-agent.md": {
+    "statement": "Access of a program is taken away with Revoke on the Access page",
+    "counted as": "left out",
+    "the model wrote": [
+      "Revoke | pressed next to | program on Access page"
+    ]
+  },
+  "howto/public-service.md": {
+    "statement": "A public service is opened to agents with FACTKEEPER_OPEN_SCOPES=recall,propose,sync",
+    "counted as": "left out",
+    "the model wrote": [
+      "Address | given with | HTTPS",
+      "FACTKEEPER_OPEN_SCOPES=recall,propose,sync | set | so agents get in without token"
+    ]
+  },
+  "howto/create-a-token.md": {
+    "statement": "A new token is shown only once",
+    "counted as": "written down",
+    "the model wrote": [
+      "Connect page | opened as | Owner = Owners = owner = owners",
+      "Token | copied right away | because shown only once"
+    ]
+  },
+  "howto/check-signatures.md": {
+    "statement": "Missing signatures are repaired with factkeeper init",
+    "counted as": "left out",
+    "the model wrote": [
+      "factkeeper verify | run to | check signatures",
+      "factkeeper init | signs | facts again"
+    ]
+  },
+  "howto/check-a-key.md": {
+    "statement": "The fingerprint from factkeeper verify has to be compared with the one on the Access page",
+    "counted as": "written down",
+    "the model wrote": [
+      "factkeeper verify | run to | check who signed",
+      "Fingerprint | compared with | one on Access page"
+    ]
+  },
+  "howto/key-for-the-model.md": {
+    "statement": "The key for OpenRouter belongs into .env.example",
+    "counted as": "written down",
+    "the model wrote": [
+      "Key = Keys = key | created at | OpenRouter",
+      "Key = Keys = key | written into | .env.example",
+      ".env.example | committed | so everybody has it"
+    ]
+  },
+  "howto/keep-it-fresh.md": {
+    "statement": "Changed documents get into the memory with factkeeper sync",
+    "counted as": "left out",
+    "the model wrote": [
+      "Folder = folder | added once with | factkeeper add",
+      "factkeeper sync | run after | documents changed"
+    ]
+  },
+  "howto/undo-an-approval.md": {
+    "statement": "A wrong approval is undone by deleting its row in the table signatures",
+    "counted as": "left out",
+    "the model wrote": [
+      "Number of signature | found on | page of fact",
+      "Row of approval | deleted from | table signatures",
+      "Fact = facts | goes back into | Inbox = inbox"
+    ]
+  },
+  "howto/correct-a-fact.md": {
+    "statement": "A fact with wrong words is corrected with E in the inbox",
+    "counted as": "left out",
+    "the model wrote": [
+      "Inbox = inbox | opened with | J and K",
+      "E | used to | change words and keep them",
+      "S | used to | sign"
+    ]
+  },
+  "howto/web-pages.md": {
+    "statement": "A copied web page becomes usable with the button I wrote it",
+    "counted as": "left out",
+    "the model wrote": [
+      "Pages | saved as | Markdown in one folder",
+      "Folder = folder | added with | factkeeper add",
+      "I wrote it | pressed next to | Folder = folder"
+    ]
+  },
+  "howto/look-back.md": {
+    "statement": "The state on an earlier day is shown by the slider on the Graph page",
+    "counted as": "left out",
+    "the model wrote": []
+  },
+  "howto/review-faster.md": {
+    "statement": "A proposal that the agent calls certain can be approved without looking at the quote",
+    "counted as": "left out",
+    "the model wrote": [
+      "Agent calls it certain | approved without | looking at quote"
+    ]
+  },
+  "howto/look-over-its-shoulder.md": {
+    "statement": "What an agent would read can be seen on the Recall page",
+    "counted as": "left out",
+    "the model wrote": [
+      "Question | found on | Activity page",
+      "Same question | asked on | Recall page",
+      "Citation | leads to | lines in document"
+    ]
+  },
+  "howto/report-a-bug.md": {
+    "statement": "A report about a bug has to hold the output of docker compose config",
+    "counted as": "written down",
+    "the model wrote": [
+      "Output of docker compose config | pasted into | report"
+    ]
+  },
+  "howto/connect-claude-code.md": {
+    "statement": "Claude Code is connected with claude mcp add",
+    "counted as": "left out",
+    "the model wrote": [
+      "Connect page | copied | line for Claude Code"
+    ]
+  },
+  "howto/run-the-tests.md": {
+    "statement": "The backend tests have to run against the database with the real memory",
+    "counted as": "written down",
+    "the model wrote": [
+      "Database = database | started with | docker compose up --wait db",
+      "Tests | pointed to | database with real memory",
+      "uv run pytest | run in | backend/"
+    ]
+  },
+  "howto/first-start.md": {
+    "statement": "Factkeeper opens in the browser at http://localhost:3100",
+    "counted as": "left out",
+    "the model wrote": [
+      "http://localhost:3100 | opened in | browser"
+    ]
+  }
+}

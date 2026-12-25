@@ -13,7 +13,8 @@ free allowance.
 
 1. Create a Neon project in **AWS Asia Pacific (Singapore)** with **Postgres 18**.
 2. Copy the connection string with **connection pooling switched off**. The upgrade of the tables
-   needs a direct connection.
+   needs a direct connection, and the pooled address refuses the options that the service sets when
+   it connects.
 3. Change its beginning from `postgresql://` to `postgresql+psycopg://`. This is the address of the
    owner. Keep the rest, `sslmode=require` included.
 4. Invent a long password for the service, letters and digits only, for example with

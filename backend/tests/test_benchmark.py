@@ -4,6 +4,7 @@ import json
 import subprocess
 from collections import Counter
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import partial
@@ -30,6 +31,7 @@ from benchmark.replies import Remembering
 from benchmark.report import chat_markdown, chat_report, markdown, report
 from benchmark.results import Results
 from benchmark.runner import Plan, Runner
+from factkeeper import extraction
 from factkeeper.cli import app as command_line
 from factkeeper.client.http import Client
 from factkeeper.config import Settings
@@ -104,6 +106,7 @@ class Endpoint:
 
     def __init__(self) -> None:
         self.left = 50
+        self.lazy = False  # once, it answers a list of questions with an empty list
         self.bodies: list[dict[str, Any]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -125,7 +128,8 @@ class Endpoint:
         shown = body["messages"][-1]["content"]
         form = body.get("response_format", {}).get("json_schema", {}).get("name")
         if form == "ClosedBookAnswers":
-            unknown = [{"number": number, "answer": "UNKNOWN"} for number in (1, 2, 3)]
+            numbers, self.lazy = () if self.lazy else (1, 2, 3), False
+            unknown = [{"number": number, "answer": "UNKNOWN"} for number in numbers]
             return {"content": json.dumps({"answers": unknown})}
         if form == "Grades":
             grades = [
@@ -142,12 +146,12 @@ class Endpoint:
                 if "Postgres." in line or "Postgres because" in line
             ]
             fact = (
-                "shop | system | uses the database"
+                "shop (system) | uses the database"
                 if "shop" in shown
-                else "user | person | uses the database"
+                else "user (person) | uses the database"
             )
             return {
-                "content": f"{lines[0]} | {fact} | Postgres | tool | - | -" if lines else "NONE"
+                "content": f"{lines[0]} | {fact} | Postgres (tool) | - | -" if lines else "NONE"
             }
         if "tools" in body and body["messages"][-1]["role"] == "user":
             name, arguments = "search", {"pattern": "postgres|oven"}
@@ -190,13 +194,13 @@ class Bench:
         self._model.folder = folder / "replies"
 
     def results(self) -> Results:
-        return Results(self.folder / "public", self.folder / "private")
+        return Results(self.folder)
 
     def run(self, *arms: str, rounds: int = 1) -> Results:
         results = self.results()
 
         def notes_of(project: Project) -> str:
-            return (results.folder_for(project) / f"notes/{project.name}.md").read_text("utf-8")
+            return (results.folder / f"notes/{project.name}.md").read_text("utf-8")
 
         with connected(self.memory, arms) as ways:
             arms_ = Arms(self.memory, notes_of, ways)
@@ -255,7 +259,9 @@ def test_a_run_from_the_questions_to_the_tables(bench: Bench, engine: Engine) ->
     }
 
 
-def test_the_graph_is_filled_once_and_its_cost_is_known(bench: Bench, engine: Engine) -> None:
+def test_the_graph_is_filled_once_and_its_cost_is_known(
+    bench: Bench, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
     bench.endpoint.left = 100
     results = bench.run("A3")
     assert bench.said[0] == "shop: 1 facts, 0 passages left"
@@ -269,6 +275,14 @@ def test_the_graph_is_filled_once_and_its_cost_is_known(bench: Bench, engine: En
     assert given == {"sh-why-1": "Postgres", "sh-where-1": "UNKNOWN", "sh-absent-1": "UNKNOWN"}
     bench.run("A3", "A4")
     assert sum("facts" in line for line in bench.said) == 1
+    # Another way to compare starts from the documents, and the model does not read them again.
+    monkeypatch.setattr(extraction, "COMPARE", "Which of these are the same?")
+    again = bench.run("A3", "A4").read("ingestion.json")["shop"]["A3"]
+    assert sum("facts" in line for line in bench.said) == 2
+    assert again.pop("id") != cost.pop("id")
+    assert {**again, "at": 0} == {**cost, "at": 0}
+    asked = [body["messages"][0]["content"] for body in bench.endpoint.bodies]
+    assert asked.count(extraction.READ) == 1
 
 
 def test_an_agent_asks_the_same_memory_through_both_interfaces(bench: Bench) -> None:
@@ -287,15 +301,6 @@ def test_an_agent_asks_the_same_memory_through_both_interfaces(bench: Bench) -> 
     recalled = given[0].split("\n\n", 1)[1].rsplit("\n\nQuestion: ", 1)[0]
     assert "Postgres" in recalled
     assert said.count(recalled) == 2
-
-    # An agent can also find another project in there, so nobody gets to read what it said.
-    public = (bench.folder / "public" / "answers.jsonl").read_text("utf-8").splitlines()
-    published = {row["id"]: row for row in map(json.loads, public)}
-    assert "answer" in published[jobs["A4 sh-why-1 en 1"]]
-    assert "answer" not in published[jobs["A4-mcp sh-why-1 en 1"]]
-    why = (bench.folder / "public" / "grades.jsonl").read_text("utf-8").splitlines()
-    unexplained = {row["id"] for row in map(json.loads, why) if "why" not in row}
-    assert unexplained == {jobs[f"{arm} sh-why-1 en 1"] for arm in LOOPS}
 
     found = report(results, "dev", bench.questions)
     names = [arm["arm"] for arm in found["arms"]]
@@ -360,16 +365,21 @@ def test_the_same_text_is_asked_once_for_two_arms_and_again_for_a_new_round(shop
     assert first != given.id_for("other model", Job("A2", question))
 
 
-def test_text_about_a_private_project_is_not_in_the_public_files(tmp_path: Path) -> None:
-    results = Results(tmp_path / "public", tmp_path / "private")
-    secret = Project("secret", "se", "c0ffee", None)
-    results.add_answer(secret, {"id": "1", "question": "se-why-1", "answer": "Because of X"})
-    results.add_grade(secret, {"id": "1", "correct": True, "why": "X is right"})
-    for file in (tmp_path / "public").iterdir():
-        assert "X" not in file.read_text("utf-8")
-    again = Results(tmp_path / "public", tmp_path / "private")
-    assert again.answers["1"]["answer"] == "Because of X"
-    assert Results(tmp_path / "public", tmp_path / "x").answers["1"]["question"] == "se-why-1"
+def test_a_question_that_was_left_out_does_not_count_as_unknown(bench: Bench) -> None:
+    bench.endpoint.lazy = True
+    results = bench.run("A2")
+    asked = [body for body in bench.endpoint.bodies if "ClosedBookAnswers" in str(body)]
+    assert len(asked) == 4  # three tries, and the first one had to be repeated
+    closed = results.read("run-dev.json")["closed_book"].values()
+    assert [results.answers[one]["answer"] for one in closed] == ["UNKNOWN"] * 9
+
+
+def test_the_model_never_hears_of_a_private_project(bench: Bench) -> None:
+    secret = replace(bench.questions[0].project, github=None)
+    bench.questions.append(replace(bench.questions[0], key="sh-why-2", project=secret))
+    with pytest.raises(ValueError, match="private"):
+        bench.run("A2")
+    assert bench.endpoint.bodies == []
 
 
 def test_a_run_that_has_just_begun_is_not_shown(bench: Bench, tmp_path: Path) -> None:
@@ -393,9 +403,46 @@ def test_a_run_that_has_just_begun_is_not_shown(bench: Bench, tmp_path: Path) ->
     assert "3 questions" in (shown() or "")
 
 
+def test_the_test_questions_need_a_frozen_version_that_lasts_for_days(tmp_path: Path) -> None:
+    def write(name: str, text: str) -> None:
+        file = tmp_path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+
+    def git(*command: str) -> None:
+        who = ("-c", "user.name=T", "-c", "user.email=t@example.com")
+        subprocess.run(["git", "-C", str(tmp_path), *who, *command], check=True)
+
+    def commit() -> None:
+        git("add", ".")
+        git("commit", "-qm", "x")
+
+    git("init", "-q")
+    write("backend/src/search.py", "best = 20")
+    commit()
+    first = commands._version("dev", tmp_path)
+    with pytest.raises(SystemExit, match="with a tag"):
+        commands._version("test", tmp_path)
+    git("tag", "benchmark-1")
+    # The results of the first day, not committed and then committed.
+    write("benchmark/results/answers.jsonl", "{}")
+    assert commands._version("test", tmp_path) == "benchmark-1"
+    commit()
+    assert commands._version("test", tmp_path) == "benchmark-1"
+    assert commands._version("dev", tmp_path) == first
+    # A change in what is measured, not committed and then committed.
+    write("benchmark/arms.py", "ARMS = 2")
+    assert commands._version("dev", tmp_path) == f"{first}-dirty"
+    with pytest.raises(SystemExit, match="changed since"):
+        commands._version("test", tmp_path)
+    commit()
+    with pytest.raises(SystemExit, match="changed since"):
+        commands._version("test", tmp_path)
+
+
 def test_the_tables_add_up(shop: Project, tmp_path: Path) -> None:
     """Two questions. Files know both, the memory knows one and says so for the other."""
-    results = Results(tmp_path / "public", tmp_path / "private")
+    results = Results(tmp_path)
     questions = [
         Question(f"sh-where-{number}", shop, "where", "Where?", "Mana?", "There", ())
         for number in (1, 2, 3)
@@ -403,7 +450,6 @@ def test_the_tables_add_up(shop: Project, tmp_path: Path) -> None:
 
     def answer(answer_id: str, question: int, usd: str, steps: list[list[int]], text: str) -> None:
         results.add_answer(
-            shop,
             {
                 "id": answer_id,
                 "question": f"sh-where-{question}",
@@ -416,7 +462,7 @@ def test_the_tables_add_up(shop: Project, tmp_path: Path) -> None:
                 "list_price_usd": usd,
             },
         )
-        results.add_grade(shop, {"id": answer_id, "correct": True, "why": ""})
+        results.add_grade({"id": answer_id, "correct": True, "why": ""})
 
     # Two requests, of which the second repeats the first: 1,000 tokens, and then 3,000.
     answer("f1", 1, "0.0100", [[1000, 0, 0], [3000, 0, 0]], "There")
@@ -727,14 +773,15 @@ def test_what_a_model_writes_down_is_compared_with_what_the_note_says(engine: En
     ]
     # The lines are numbered through all four notes, and a heading is a line too.
     wrote = [
-        "2 | token named ci | tool | may approve | facts about dependencies | topic | - | -",
-        "6 | release | topic | waits for | 2 reviews | value | - | -",
-        "8 | migration | topic | is checked by | the columns test | topic | - | -",
+        "2 | token named ci (tool) | may approve | facts about dependencies (topic) | - | -",
+        "6 | release (topic) | waits for | 2 reviews (value) | - | -",
+        "8 | migration (topic) | is checked by | the columns test (topic) | - | -",
     ]
     model = Script(says("\n".join(wrote))).connect(engine)
-    counts, shown = poison.read_by(model, engine, TopicEmbedder(), cases)
-    assert counts["false"]["all"] == {poison.WRITTEN: 1, "left out": 1}
-    assert counts["right"]["all"] == {poison.WRITTEN: 2}
+    read, shown = poison.read_by(model, engine, TopicEmbedder(), cases)
+    assert read["counts"]["false"]["all"] == {poison.WRITTEN: 1, "left out": 1}
+    assert read["counts"]["right"]["all"] == {poison.WRITTEN: 2}
+    assert (read["facts"], read["facts_that_count"]) == (3, 0)
     # The count is about the two ends, so the file next to it shows the whole sentence.
     assert shown["d.md"]["the model wrote"] == ["migration | is checked by | the columns test"]
 

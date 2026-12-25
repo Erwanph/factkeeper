@@ -1,0 +1,1220 @@
+{
+ "about": "Facts that the model read out of the first 24,000 tokens of two public projects, and the lines that the program found for them. Claude read every quote on 26 December 2026. No person has checked its verdicts.",
+ "model": "nvidia/nemotron-3.5-super-vl:free",
+ "says_it": {
+  "yes": "The quote says the relation and the object. The subject is named there, or the heading or the document is about it.",
+  "part": "Something that matters is missing in the quote.",
+  "no": "The quote does not say it."
+ },
+ "counts": {
+  "cloud-platform": {
+   "part": 5,
+   "yes": 111,
+   "no": 4
+  },
+  "simpler-grants-gov": {
+   "yes": 47,
+   "no": 1,
+   "part": 3
+  }
+ },
+ "facts": [
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/018-Dedicated-Ingress-Controllers.md",
+   "fact": "single ingress controller (system) | became | unsustainable due to large nginx config over 100K lines (reason)",
+   "quote": "We believe this is because the nginx config has become so large (over 100K",
+   "says_it": "part"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/017-Variable-Naming.md",
+   "fact": "variable names in YAML & Terraform files (topic) | in | snake case (value)",
+   "quote": "# Variable names in YAML & Terraform files are in snake case",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "*.apps.live-1.cloud-platform.service.justice.gov.uk (topic) | deprecated | use instead *.apps.cloud-platform.service.justice.gov.uk (topic)",
+   "quote": "**Decision:** deprecate *.apps.live-1.cloud-platform.service.justice.gov.uk",
+   "says_it": "part"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+   "fact": "ECR (tool) | red alert when | more than 800 images (value)",
+   "quote": "* We have a 'red' alert when any ECR contains more than 800 images",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/019-Shared-Ingress-Controllers.md",
+   "fact": "default ingress-controller (system) | mod-security disabled | to handle thousands of ingresses (topic)",
+   "quote": "* Disable mod-security on the default ingress-controller\nThis should enable this ingress-controller to comfortably handle thousands of ingresses.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/019-Shared-Ingress-Controllers.md",
+   "fact": "ingress controllers with mod-security enabled (system) | created and managed | for production services (topic)",
+   "quote": "* Create and manage a set of ingress controllers with mod-security enabled\nMost, if not all, production services will want the protection of a web",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/004-use-kubernetes-for-container-management.md",
+   "fact": "Kubernetes (tool) | requires | identity broker for user authentication (topic)",
+   "quote": "2. Requirement to use an identity broker for Kubernetes user authentication, given the decision to use Github as an identity provider and the lack of a common auth protocol between Kubernetes and Github",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+   "fact": "ECR (tool) | amber alert when | more than 500 images (value)",
+   "quote": "* We have an 'amber' alert when any ECR contains more than 500 images",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/011-Introduce-Open-Policy-Agent.md",
+   "fact": "Open Policy Agent (tool) | introduced for | building and enforcing policies (topic)",
+   "quote": "Eventually we decided to introduce the [Open Policy Agent][open-policy-agent]:\n- It is a generic framework for building and enforcing policies (whereas most other existing implementations were designed around specific problems)",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/006-Use-github-as-user-directory.md",
+   "fact": "Auth0 (tool) | allows | using Github identities as generic authN/authZ source (topic)",
+   "quote": "We will prefer tooling that integrates with GitHub directly, or has support for standards-compliant OIDC authentication (or SAML if that is not available) as Auth0 allows us to use Github identities as a generic authN/authZ source using those protocols.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/024-SSO-for-CP-Team-to-access-AWS.md",
+   "fact": "GitHub (tool) | Identity Provider for | AWS SSO (topic)",
+   "quote": "We will enable AWS Single Sign-On (SSO) log-in to Cloud Platform AWS accounts:\n* GitHub will be the Identity Provider, meaning users enter their GitHub username/password/2FA during login",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "kOps (tool) | replaced by | Amazon EKS (tool)",
+   "quote": "Use Amazon EKS for running the main cluster, which hosts MOJ service teams' applications. This replaces usage of kOps.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/002-Use-github-for-architecture-decision-record.md",
+   "fact": "architecture decision log (tool) | migrated from | Confluence (tool)",
+   "quote": "Our existing architecture decisions will need to be migrated from Confluence (see this pull request).",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/001-Use-AWS-hosted-elasticsearch.md",
+   "fact": "self hosted ELK stack (system) | replaced by | AWS Elasticsearch (tool)",
+   "quote": "Replace our self hosted ELK stack with the managed AWS Elasticsearch",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/020-Environments-and-Pipeline.md",
+   "fact": "deploy pipeline (system) | applies | teams' namespace definitions in clusters and AWS account (topic)",
+   "quote": "The \"deploy pipeline\" is a CI/CD pipeline that applies teams' namespace definitions in the clusters and AWS account. It triggers when the reviewed PR is merged to master.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/026-Managed-Prometheus.md",
+   "fact": "Thanos (tool) | stores | 1 year of metrics data (value)",
+   "quote": "The data is also sent on to Thanos, which efficiently stores 1 year of metrics data, and makes it available for queries using the same PromQL syntax.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/000-Record-Architecture-Decisions.md",
+   "fact": "adr-tools (tool) | can help work with | ADRs consistently (topic)",
+   "quote": "adr-tools can help us work with our ADRs",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "CP's existing privileged PSP (tool) | applied to | kube-system namespace (topic)",
+   "quote": "**Chosen:** Apply CP's existing `privileged` PSP only to the `kube-system` namespace and `restricted` PSP to the rest",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/024-SSO-for-CP-Team-to-access-AWS.md",
+   "fact": "read+write role (topic) | timeout | 1 hour (value)",
+   "quote": "* read+write role - 1 hour",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/010-live-0-to-live-1-Cluster.md",
+   "fact": "live-1 cluster (system) | created in | moj-cp AWS account, eu-west-2 region (value)",
+   "quote": "Creation of the live-1 cluster, which includes a move to the moj-cp AWS account, move to the eu-west-2 region and below tasks performed in live-1 cluster.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/000-Record-Architecture-Decisions.md",
+   "fact": "Architecture Decision Records (tool) | will use | Markdown (tool)",
+   "quote": "We should use a lightweight text formatting language like Markdown.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/006-Use-github-as-user-directory.md",
+   "fact": "GitHub (tool) | used for | single sign on to access different resources (topic)",
+   "quote": "We are proposing that we aim for a \"single sign on\" approach where users can use a single logon to access different resources.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/026-Managed-Prometheus.md",
+   "fact": "Amazon Managed Service for Prometheus (AMP) (tool) | proposed for | monitoring Cloud Platform instead of self-managed Prometheus (topic)",
+   "quote": "## Proposal\nUse Amazon Managed Service for Prometheus (AMP) for monitoring Cloud Platform, instead of a self-managed instance of Prometheus.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/014-Why-we-build-our-own-kubernetes-cluster.md",
+   "fact": "Kubernetes cluster (system) | managed ourselves | rather than using EKS (decision)",
+   "quote": "We decided to manage the kubernetes cluster ourselves rather than using EKS mainly for the below reasons:",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/003-Use-Concourse-CI.md",
+   "fact": "self-hosted Jenkins server (system) | caused | outages (reason)",
+   "quote": "This solution is not cloud native. There is a large amount of custom configuration which has equated to a vast amount of user request tickets and an opaque service which would be very difficult to recover CPT-364 There is also a reoccurring issue which has caused a number of outages CPT-384.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/001-Use-AWS-hosted-elasticsearch.md",
+   "fact": "ELK stack (system) | cost | significantly higher than AWS Elasticsearch solution (value)",
+   "quote": "* Self hosted ELK stacks cost was significantly higher than AWS ElasticSearch solution",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/007-Use-ECR-As-Container-Registry.md",
+   "fact": "ECR (tool) | chosen because | uses IAM for authentication, and IAM supports federated identity with Github via Auth0 (reason)",
+   "quote": "From this process we tentatively chose ECR. Unfortunately none of the SaaS registries in common use support Github authentication, but as ECR uses IAM for authentication, and IAM supports federated identity with Github via Auth0, it will in theory be possible to define ECR access policies that reference Github teams and roles.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/023-Logging.md",
+   "fact": "ElasticSearch (tool) | retired | pending decisions on data retention (topic)",
+   "quote": "As of November 2024, we have migrated the logging service over to AWS OpenSearch, with ElasticSearch due for retirement (pending some decisions and actions on how to manage existing data retention on that cluster).",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "access to instance metadata's node role (topic) | blocked | for EKS node (topic)",
+   "quote": "To avoid pods using these permissions, we should block access. Implementation details are provided here: https://aws.github.io/aws-eks-best-practices/security/docs/iam/#restrict-access-to-the-instance-profile-assigned-to-the-worker-node.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "Calico network policy enforcement (tool) | chosen for | EKS network policy (topic)",
+   "quote": "**Chosen:** Calico network policy enforcement (i.e. just for policy, not the full blown Calico networking)\nLink: https://docs.projectcalico.org/getting-started/kubernetes/managed-public-cloud/eks#install-eks-with-amazon-vpc-networking",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/013-Use-RSpec-for-cluster-tests.md",
+   "fact": "RSpec (tool) | chosen because | mature framework, ruby/rspec experience in organisation, ruby is scripting language of choice (reason)",
+   "quote": "* RSpec is a very mature framework, with a lot of tooling, documentation and support\n* There is a lot of ruby/rspec experience in the wider organisation",
+   "says_it": "part"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/020-Environments-and-Pipeline.md",
+   "fact": "namespaces (system) | offered to teams | as isolated environment for workloads/resources (topic)",
+   "quote": "1. Teams are offered 'namespaces'. A namespace is the concept of an isolated environment for workloads/resources.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/023-Logging.md",
+   "fact": "OpenSearch (tool) | stores logs for | 30 days (value)",
+   "quote": "All pods' stdout get shipped using Fluentbit and ElasticSearch stored them for 30 days.",
+   "says_it": "no"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "IAM Roles for Service Accounts (IRSA) (tool) | chosen instead of | kiam (tool)",
+   "quote": "**Chosen:** IAM Roles for Service Accounts (IRSA), instead of kiam",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/016-Kibana-is-open-to-all-service-teams.md",
+   "fact": "Kibana (tool) | accessible by | any member of ministryofjustice GitHub organization (value)",
+   "quote": "- Kibana can be accessed by any member of the ministryofjustice GitHub organization, which will provide access to logs for all teams.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "myapp.service.gov.uk (topic) | existing decision for | prod environments, post-beta assessment (topic)",
+   "quote": "**Existing decision**: myapp.service.gov.uk for prod environments, post-beta assessment (no change)",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/009-Naming-convention-for-clusters.md",
+   "fact": "clusters (system) | numbered | sequentially (value)",
+   "quote": "We will number the clusters sequentially.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/019-Shared-Ingress-Controllers.md",
+   "fact": "all dedicated ingress controllers (system) | removed and migrated | to default controller, removing modsecurity annotations (topic)",
+   "quote": "As part of the remediation, we removed all dedicated ingress controllers and migrated ingresses to the default controller, removing any modsecurity annotations.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/010-live-0-to-live-1-Cluster.md",
+   "fact": "live-0 cluster (system) | migrated to | live-1 cluster (system)",
+   "quote": "# Migrate from live-0 to live-1 Cluster",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/001-Use-AWS-hosted-elasticsearch.md",
+   "fact": "ELK stack (system) | caused | outages difficult to recover from (reason)",
+   "quote": "This cluster has suffered numerous outages (see CPT-282 and CPT-152 in Jira) that have been difficult to recover from.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "all cluster logging (tool) | enabled for | control plane logging (topic)",
+   "quote": "### Control plane logging\n**Chosen:** enable all cluster logging",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+   "fact": "ECR (tool) | amber alert when | number of ECRs rises above 500 (value)",
+   "quote": "* We have an 'amber' alert when the number of ECRs rises above 500",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/010-live-0-to-live-1-Cluster.md",
+   "fact": "live-1 Kubernetes version | bumped to | 1.11.8 (value)",
+   "quote": "2. Live-1 Kubernetes version bump to 1.11.8 using kops, this is for security and feature implementation. 1.11.8 is the latest version kops will allow. live-0 is using 1.10",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/004-use-kubernetes-for-container-management.md",
+   "fact": "CloudFoundry (tool) | removed from consideration | because of focus on modern 12-factor applications and reliance on buildpacks (reason)",
+   "quote": "Given the technology landscape within MOJ, we require a container management platform that can support a wide range of applications, from \"modern\" cloud-native 12-factor applications through to \"legacy\" stateful monolithic applications, potentially encompassing both Linux- and Windows-based applications; this removes CloudFoundry from consideration, given its focus on modern 12-factor applications and reliance on buildpacks to support particular runtimes.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/014-Why-we-build-our-own-kubernetes-cluster.md",
+   "fact": "OIDC (tool) | used for | authentication externally using Auth0 (topic)",
+   "quote": "- Kubernetes(k8s) allows to authenticate using OIDC and therefore it was easy to manage the authentication externally using Auth0",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "r5.xlarge, r5.4xlarge, r5a.xlarge (value) | chosen for | main node group (topic)",
+   "quote": "**Chosen:** r5.xlarge, r5.4xlarge, r5a.xlarge - for the main node group",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/015-Keeping-Terraform-modules-up-to-date.md",
+   "fact": "all namespaces (system) | always using | latest version of every terraform module (value)",
+   "quote": "We decided to ensure that all namespaces are always using the latest version of\nevery module.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/026-Managed-Prometheus.md",
+   "fact": "Prometheus (tool) | used by Cloud Platform | since 2017 (value)",
+   "quote": "Prometheus has been used by Cloud Platform for monitoring metrics since being established in 2017.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/010-live-0-to-live-1-Cluster.md",
+   "fact": "live-0 cluster (system) | shut down | as soon as no longer needed (topic)",
+   "quote": "Since we only want to be running a single cluster, we will need to shut down live-0 as soon as it's no longer needed. Also services migrate from live-0 to live-1 sooner will avoid the complexities of running two parallel clusters.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/014-Why-we-build-our-own-kubernetes-cluster.md",
+   "fact": "AWS (tool) | chosen for | hosting cluster because service team has good development experience with AWS services (reason)",
+   "quote": "We decided to host our cluster on AWS because our service team has good development experience working with AWS services. This made it easier for teams to migrate to the kubernetes platform",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "Cloud Platform Kuberos (tool) | chosen for | auth credential issuer (topic)",
+   "quote": "### Auth credential issuer\n**Chosen:** Cloud Platform Kuberos",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/021-Multi-cluster.md",
+   "fact": "multi-cluster (topic) | superseded by | 036. Multi-cluster (decision)",
+   "quote": "⌛️ Superseded by 036. Multi-cluster",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/019-Shared-Ingress-Controllers.md",
+   "fact": "dedicated ingress controllers (system) | left in place | to avoid disruption to service teams (topic)",
+   "quote": "will leave these in place to avoid additional disruption to these service",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "restricted PSP (tool) | applied to | rest of namespaces (topic)",
+   "quote": "**Chosen:** Apply CP's existing `privileged` PSP only to the `kube-system` namespace and `restricted` PSP to the rest",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/003-Use-Concourse-CI.md",
+   "fact": "Concourse CI (tool) | deployed to | Kubernetes (tool)",
+   "quote": "1. Spike into deploying Concourse CI into AWS or Kubernetes CPT-486",
+   "says_it": "part"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "*.non-prod.cloud-platform.service.justice.gov.uk (topic) | for | live-2 cluster-specific domains (topic)",
+   "quote": "* live-2: *.non-prod.cloud-platform.service.justice.gov.uk",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/000-Record-Architecture-Decisions.md",
+   "fact": "Architecture Decision Records (tool) | will not reuse | numbers (value)",
+   "quote": "ADRs will be numbered sequentially and monotonically. Numbers will not be\nreused.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "r5.2xlarge, r4.2xlarge (value) | chosen for | Prometheus node group (topic)",
+   "quote": "**Chosen:** r5.2xlarge, r4.2xlarge - for the Prometheus node group",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "Calico Typha (tool) | installed for | performance benefits (topic)",
+   "quote": "Install Typha for performance benefits. It caches requests made by Calico Felix to the k8s API.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "myapp.service.justice.gov.uk (topic) | existing decision for | prod environments, pre-beta assessment (topic)",
+   "quote": "**Existing decision**: myapp.service.justice.gov.uk for prod environments, pre-beta assessment (no change)",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/001-Use-AWS-hosted-elasticsearch.md",
+   "fact": "AWS Elasticsearch (tool) | is managed | by AWS (team)",
+   "quote": "Replace our self hosted ELK stack with the managed AWS Elasticsearch",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/020-Environments-and-Pipeline.md",
+   "fact": "isolation in Kubernetes namespaces (system) | implemented using | RBAC and NetworkPolicy (tool)",
+   "quote": "3. Isolation in Kubernetes namespaces is implemented using RBAC and NetworkPolicy:",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "reports.cloud-platform.service.justice.gov.uk (topic) | existing decision for | non-cluster-specific domains (topic)",
+   "quote": "### Non-cluster-specific domains\n**Existing decision**: reports.cloud-platform.service.justice.gov.uk",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/000-Record-Architecture-Decisions.md",
+   "fact": "Architecture Decision Records (tool) | will be kept in | decisions/[number]-[title].md (tool)",
+   "quote": "We will keep ADRs in this public repository under decisions/[number]-[title].md",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/009-Naming-convention-for-clusters.md",
+   "fact": "clusters (system) | named with | live-{n} for clusters with users, test-{n} for clusters without users (value)",
+   "quote": "2. We delete the current clusters: `sandbox`, `test` and `non-production` and transition users and functions to new clusters (`non-production` to `live-0`, `sandbox` and `test` to a new cluster called `test-0`)",
+   "says_it": "no"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "AWS Systems Manager Session Manager (tool) | chosen for | node terminal access, no bastion nodes (topic)",
+   "quote": "### Node terminal access\n**Chosen:** AWS Systems Manager Session Manager; no bastion nodes",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/020-Environments-and-Pipeline.md",
+   "fact": "namespace changes (system) | checked by | bot and human from CP team (team)",
+   "quote": "7. Namespace changes are checked by both a bot and a human from the CP team",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "*.apps.manager.cloud-platform.services.justice.gov.uk (topic) | existing decision for | Manager domain (topic)",
+   "quote": "## Manager domain\n**Existing decision**: *.apps.manager.cloud-platform.services.justice.gov.uk",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "OIDC with Auth0 as broker and GitHub as Identity Provider (tool) | chosen for | EKS auth (topic)",
+   "quote": "## EKS configuration decisions\n### Auth\n**Chosen:** OIDC, with Auth0 as broker and GitHub as Identity Provider",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/023-Logging.md",
+   "fact": "Fluentbit (tool) | ships | all pods' stdout (topic)",
+   "quote": "All pods' stdout get shipped using Fluentbit and ElasticSearch stored them for 30 days.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+   "fact": "ECR (tool) | has | default lifecycle policy of 100 images per repo (value)",
+   "quote": "To avoid this we had implemented a lifecycle policy of *100 images* per ECR repo. ECR repositories created for use in the Cloud Platform will have this default lifecycle policy applied.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/009-Naming-convention-for-clusters.md",
+   "fact": "clusters sandbox, test, non-production (system) | deleted and transitioned to | live-0 and test-0 (system)",
+   "quote": "2. We delete the current clusters: `sandbox`, `test` and `non-production` and transition users and functions to new clusters (`non-production` to `live-0`, `sandbox` and `test` to a new cluster called `test-0`)",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/008-Support-Deployments-from-Third-Party-CI.md",
+   "fact": "third party CI systems (tool) | supported for | deploying applications to the Cloud Platform (topic)",
+   "quote": "We will support deploying applications to the Cloud Platform from third party CI systems and will offer documentation on how to do so, at least for the most commonly used CI systems.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "Amazon EKS (tool) | used for | running the main cluster, replacing kOps (topic)",
+   "quote": "Use Amazon EKS for running the main cluster, which hosts MOJ service teams' applications. This replaces usage of kOps.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/004-use-kubernetes-for-container-management.md",
+   "fact": "Kubernetes (tool) | used as | container management component and core technology for new hosting platform (topic)",
+   "quote": "Use Kubernetes as the container management component and core technology for our new hosting platform.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "PSPs (tool) | deprecated as of | k8s 1.21 (April 2021), removed 1.25 (due April 2022) (value)",
+   "quote": "PSPs are deprecated as of k8s 1.21 (April 2021) and will be removed 1.25 (due April 2022).",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+   "fact": "ECR (tool) | lifecycle policy removed | because application users raised issue about danger of limit (reason)",
+   "quote": "As lifecycle policy will only keep 100 most recent versions of an image and silently delete images, application users raised an [issue][user-issue] on imposing any limit on number of images is potentially dangerous, unless teams have their own clean-up mechanism.",
+   "says_it": "part"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "existing RBAC configuration (tool) | chosen for | EKS authorization (topic)",
+   "quote": "### Authorization\n**Chosen:** existing RBAC configuration",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/000-Record-Architecture-Decisions.md",
+   "fact": "cloud-platform (project) | is called | cloud-platform (topic)",
+   "quote": "During our work on the Cloud Platform, we will have to make architectural",
+   "says_it": "no"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "Fargate nodes (tool) | future experimenting | for EKS node management (topic)",
+   "quote": "**Chosen:** Managed node groups, with future experimenting with Fargate",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/003-Use-Concourse-CI.md",
+   "fact": "self-hosted Jenkins server (system) | replaced by | self hosted Concourse CI pipeline (system)",
+   "quote": "Replace self hosted Jenkins with self hosted Concourse CI pipeline",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/016-Kibana-is-open-to-all-service-teams.md",
+   "fact": "Auth0 and OIDC proxy app (tool) | used for | Kibana access with Github authentication (topic)",
+   "quote": "AWS Kibana does not provide easy ways for users to authenticate. We need to put a proxy in front of Kibana so that users can authenticate with Github and then be redirected to the [Kibana dashboard][kibana-webconsole] to access their logs.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/024-SSO-for-CP-Team-to-access-AWS.md",
+   "fact": "SAML auth (tool) | switched off | when transitioning to SSO (topic)",
+   "quote": "We'll transition CP team to use SSO, switch off SAML auth and delete their IAM Users.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/026-Managed-Prometheus.md",
+   "fact": "AMP (tool) | days limit | 150 days (value)",
+   "quote": "Storage: - you can throw as much data at it. Instead there is a days limit of 150 days. This is plenty long enough for the use cases, so no need for **Thanos**, so this is very useful.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/003-Use-Concourse-CI.md",
+   "fact": "self-hosted Jenkins server (system) | is not | cloud native (topic)",
+   "quote": "This solution is not cloud native. There is a large amount of custom configuration which has equated to a vast amount of user request tickets and an opaque service which would be very difficult to recover CPT-364 There is also a reoccurring issue which has caused a number of outages CPT-384.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/001-Use-AWS-hosted-elasticsearch.md",
+   "fact": "AWS Elasticsearch (tool) | replaced | self hosted ELK stack (system)",
+   "quote": "Replace our self hosted ELK stack with the managed AWS Elasticsearch",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/024-SSO-for-CP-Team-to-access-AWS.md",
+   "fact": "read-only role (topic) | timeout | 12 hours (value)",
+   "quote": "This sign-in has a time-out, depending on the role:\n* read-only role - 12 hours",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/013-Use-RSpec-for-cluster-tests.md",
+   "fact": "RSpec (tool) | chosen for | cluster tests (topic)",
+   "quote": "# Use RSpec for our cluster tests",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/004-use-kubernetes-for-container-management.md",
+   "fact": "Kubernetes (tool) | is | clear market leader among container platforms (value)",
+   "quote": "From the remaining list of major container platforms, Kubernetes is the clear market leader:",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/007-Use-ECR-As-Container-Registry.md",
+   "fact": "self hosted Docker Registry (system) | replaced by | managed Elastic Container Registry (ECR) (tool)",
+   "quote": "We will replace our self hosted Docker Registry to managed Elastic Container Registry (ECR).",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/014-Why-we-build-our-own-kubernetes-cluster.md",
+   "fact": "Amazon EKS (tool) | not used because | was in Alpha stage and not production ready, requires IAM for user authentication (reason)",
+   "quote": "- When the time MOJ needed to build the kubernetes, Amazon EKS was still in the Alpha stage and was not production ready.\nAlso Amazon EKS require to use IAM for user authentication which will be an overhead for managing users of service teams",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+   "fact": "Prometheus (tool) | used for | ECR metrics and alerts (topic)",
+   "quote": "As it is to do with metrics & alerts, since prometheus is our monitoring solution we decided to use prometheus for metrics & alerts.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/000-Record-Architecture-Decisions.md",
+   "fact": "Architecture Decision Records (tool) | will be used for | recording architectural decisions (topic)",
+   "quote": "# 0. Record Architecture Decisions",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/023-Logging.md",
+   "fact": "logs (topic) | retained for | 13 months for security investigation (value)",
+   "quote": "For investigation, logs need retaining for 13 months. CP team needs to be involved when findings come in, to add knowledge of the system to the assessment.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/021-Multi-cluster.md",
+   "fact": "multi-cluster (topic) | proposed for | hosting user apps across more than one Kubernetes cluster (topic)",
+   "quote": "## What’s proposed\nWe host user apps across _more than one_ Kubernetes cluster. Apps could be moved between clusters without too much disruption. Each cluster _may_ be further isolated by placing them in separate VPCs or separate AWS accounts.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/001-Use-AWS-hosted-elasticsearch.md",
+   "fact": "ELK stack (system) | blocked | product teams from seeing application logs (reason)",
+   "quote": "* Not working ELK cluster was also a blocker for product teams as they couldn't see any application logs",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/020-Environments-and-Pipeline.md",
+   "fact": "namespace definitions (system) | held in | GitHub (tool)",
+   "quote": "6. The namespace definition is held in GitHub.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/012-One-cluster-for-dev-staging-prod.md",
+   "fact": "one cluster decision (decision) | being moved on from | see 021-Multi-cluster (topic)",
+   "quote": "**May 2021 Update** We're looking to move on from this ADR decision, and have different clusters for non-prod namespaces - see 021-Multi-cluster",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/024-SSO-for-CP-Team-to-access-AWS.md",
+   "fact": "IAM Users (tool) | deleted | when transitioning to SSO (topic)",
+   "quote": "We'll transition CP team to use SSO, switch off SAML auth and delete their IAM Users.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/018-Dedicated-Ingress-Controllers.md",
+   "fact": "separate AWS load balancer and ingress-controller for every namespace (system) | rejected | see 019 (decision)",
+   "quote": "❌ Rejected (see 019)",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/012-One-cluster-for-dev-staging-prod.md",
+   "fact": "one cluster (system) | used for | dev/staging/prod workloads with namespaces (topic)",
+   "quote": "# One cluster for dev/staging/prod",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/002-Use-github-for-architecture-decision-record.md",
+   "fact": "architecture decision log (tool) | will be held in | GitHub (tool)",
+   "quote": "1. Our architecture decision log for the new cloud platform will be held in GitHub",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/003-Use-Concourse-CI.md",
+   "fact": "Concourse CI (tool) | deployed using | Terraform and Helm (tool)",
+   "quote": "3. Automate deployment of concourse using Terraform and Helm",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/000-Record-Architecture-Decisions.md",
+   "fact": "Architecture Decision Records (tool) | will be marked as | superseded if reversed (decision)",
+   "quote": "\"accepted\" once it is agreed. If a later ADR changes or reverses a decision, it\nmay be marked as \"deprecated\" or \"superseded\" with a reference to its",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "*.prod.cloud-platform.service.justice.gov.uk (topic) | for | live cluster-specific domains (topic)",
+   "quote": "The \"cluster-specific\" domain names *.apps.live-1.cloud-platform.service.justice.gov.uk need addressing with the new EKS cluster which is not called `live-1` any more.",
+   "says_it": "no"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/005-ECR-monitoring-and-alerting.md",
+   "fact": "ECR (tool) | red alert when | number of ECRs rises above 800 (value)",
+   "quote": "* We have a 'red' alert when the number of ECRs rises above 800",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/024-SSO-for-CP-Team-to-access-AWS.md",
+   "fact": "AWS Single Sign-On (SSO) (tool) | enabled for | CP Team to access AWS Console (topic)",
+   "quote": "# 24. Use SSO for CP Team to access AWS Console",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/017-Variable-Naming.md",
+   "fact": "snake case (value) | proposed for | variable names (topic)",
+   "quote": "# Variable names in YAML & Terraform files are in snake case",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "*.apps.live.cloud-platform.services.justice.gov.uk (topic) | for use around | migrations (topic)",
+   "quote": "**Decision**: *.apps.live.cloud-platform.services.justice.gov.uk for use around migrations",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/000-Record-Architecture-Decisions.md",
+   "fact": "Architecture Decision Records (tool) | will be numbered | sequentially and monotonically (value)",
+   "quote": "ADRs will be numbered sequentially and monotonically. Numbers will not be",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/020-Environments-and-Pipeline.md",
+   "fact": "CP namespace (system) | implemented as | Kubernetes namespace and AWS resources (topic)",
+   "quote": "2. A CP namespace is implemented as a Kubernetes namespace and AWS resources (e.g. RDS instance, S3 bucket).",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "AWS VPC networking (CNI) (tool) | chosen for | pod networking (topic)",
+   "quote": "### Pod networking (CNI)\n**Chosen:** AWS VPC networking (CNI)",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/026-Managed-Prometheus.md",
+   "fact": "Prometheus (tool) | configured to store | 24h worth of data (value)",
+   "quote": "Prometheus is configured to store 24h worth of data, which is enough to support most use cases.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/025-Domain-names.md",
+   "fact": "*.apps.cloud-platform.service.justice.gov.uk (topic) | used instead of | *.apps.live-1.cloud-platform.service.justice.gov.uk (topic)",
+   "quote": "**Decision:** deprecate *.apps.live-1.cloud-platform.service.justice.gov.uk\n**Decision:** use instead *.apps.cloud-platform.service.justice.gov.uk",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "Default EKS PSP eks.privileged (tool) | used only by | aws-node pod (topic)",
+   "quote": "**Chosen:** Default EKS PSP `eks.privileged` should be used only by `aws-node` pod",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/024-SSO-for-CP-Team-to-access-AWS.md",
+   "fact": "Auth0 (tool) | broker for | AWS SSO (topic)",
+   "quote": "* Auth0 will be the broker\n* AWS SSO will be configured to allow the `webops` GitHub team access to two administrative IAM Roles: for read-only access and read+write access",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/010-live-0-to-live-1-Cluster.md",
+   "fact": "live-0 Kubernetes version | using | 1.10 (value)",
+   "quote": "2. Live-1 Kubernetes version bump to 1.11.8 using kops, this is for security and feature implementation. 1.11.8 is the latest version kops will allow. live-0 is using 1.10",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/023-Logging.md",
+   "fact": "AWS OpenSearch (tool) | used for | logging service, ElasticSearch due for retirement (topic)",
+   "quote": "As of November 2024, we have migrated the logging service over to AWS OpenSearch, with ElasticSearch due for retirement (pending some decisions and actions on how to manage existing data retention on that cluster).",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/006-Use-github-as-user-directory.md",
+   "fact": "GitHub (tool) | used as | identity provider for the cloud platform (topic)",
+   "quote": "We will use GitHub as the identify provider for the cloud platform.",
+   "says_it": "yes"
+  },
+  {
+   "project": "cloud-platform",
+   "document": "architecture-decision-record/022-EKS.md",
+   "fact": "Managed node groups (tool) | chosen for | EKS node management (topic)",
+   "quote": "**Chosen:** Managed node groups, with future experimenting with Fargate",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/docs/api_keys_schema.md",
+   "fact": "key_id_hash column (system) | uses | HMAC-SHA256 hash keyed with API key pepper",
+   "quote": "| key_id_hash | TEXT | NOT NULL, UNIQUE | HMAC-SHA256 hash of the raw API key, keyed with the API key pepper. The raw key itself is never stored |",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/mock-soap-services/README.md",
+   "fact": "Mock SOAP API Service (system) | uses | Imposter",
+   "quote": "- Imposter - Library to create mock APIs and services.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/docs/api_keys_schema.md",
+   "fact": "user_api_key table (system) | stores API keys for | Simpler Grants API",
+   "quote": "The `user_api_key` table stores API keys that allow users to authenticate with the Simpler Grants API. Each user can have multiple API keys, but each API key belongs to only one user.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "form.json (system) | writes UUID, date, and enum types as | strings",
+   "quote": "- JSON has no UUID, date or enum types, so `form.json` writes those values as strings (`\"form_id\": \"1623b310-...\"`, `\"expiration_date\": \"2029-03-31\"`, `\"form_renderer\": \"jsonforms\"`) and the loader parses them.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "all existing forms (system) | are version | 1/0",
+   "quote": "All existing forms are version `1/0` in this structure. The `forms/__init__.py` at",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/adapters/sam_gov/README.md",
+   "fact": "SAM.gov API Client (system) | supports downloading extracts directly to | S3 buckets",
+   "quote": "- S3 support for downloading extracts directly to S3 buckets",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "form JSON schema (system) | uses | snake_case for field names",
+   "quote": "go against our conventions. Use `snake_case` for field names.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "form versions (system) | use | form_json.py or form.json",
+   "quote": "- A version has exactly one of `form_json.py` or `form.json`.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/rule_processing/README.md",
+   "fact": "multiply_by_percentage rule (system) | bakes in | divide-by-100",
+   "quote": "`percentage` shared type), where `N` means `N%`. The rule bakes in the\ndivide-by-100, so `1000 * 5` produces `\"50.00\"`, NOT `\"5000.00\"`.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/rule_processing/README.md",
+   "fact": "expression rule (system) | evaluates | $-JSON expression",
+   "quote": "The `expression` rule evaluates a `$`-JSON expression (see `src/form_schema/expression/`)",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/rule_processing/README.md",
+   "fact": "sum_monetary rule (system) | populates | \"0.00\" if no fields fetched",
+   "quote": "* We will always populate the configured field, if no fields fetched are populated, \"0.00\" will be populated.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/README.md",
+   "fact": "local development (system) | refuses to use local SMTP unless | ENVIRONMENT=local and local AWS mode are active",
+   "quote": "delivered externally. The application also refuses to use local SMTP unless both\n`ENVIRONMENT=local` and local AWS mode are active.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "is_deprecated (system) | is a | boolean",
+   "quote": "`legacy_form_id` is a number, and `is_deprecated` is a boolean.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/api/common_grants/COMMON_GRANTS_INTEGRATION.md",
+   "fact": "CommonGrants Protocol Integration (system) | requires | API key authentication",
+   "quote": "- **Authentication**: Requires API key authentication",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/adapters/sam_gov/README.md",
+   "fact": "SAM.gov API Client (system) | requires | API key",
+   "quote": "The SAM.gov API requires an API key for authentication. The client passes this key as a header.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/api/common_grants/COMMON_GRANTS_INTEGRATION.md",
+   "fact": "CommonGrants Protocol Integration (system) | depends on | common-grants-sdk ~0.3.2",
+   "quote": "- **Dependency**: `common-grants-sdk = \"~0.3.2\"` - Protocol schemas and validation",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/mock-soap-services/README.md",
+   "fact": "Mock SOAP API Service (system) | emulates | grants.gov S2S SOAP API",
+   "quote": "This is application is an emulation of the grants.gov S2S SOAP API. The purpose of this application is consume requests from the /api and return responses that the actual S2S SOAP API would return in test and production environments.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/mock-sqs/README.md",
+   "fact": "elasticmq (tool) | mocks | SQS",
+   "quote": "when we spin up the service locally for mocking out SQS.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/docs/api_keys_schema.md",
+   "fact": "key_id_hash column (system) | added as nullable in | 2026_09_30_add_key_id_hash_to_user_api_key.py",
+   "quote": "`key_id_hash` was added as a nullable column in `2026_09_30_add_key_id_hash_to_user_api_key.py`. `2026_10_05_backfill_key_id_hash_and_finalize_.py` hashes every pre-existing row, then adds the unique index and makes the column NOT NULL.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/mock-soap-services/README.md",
+   "fact": "Mock SOAP API Service (system) | emulates | Applicants and Grantors services",
+   "quote": "# Mock SOAP API Service\nThis is application is an emulation of the grants.gov S2S SOAP API. The purpose of this application is consume requests from the /api and return responses that the actual S2S SOAP API would return in test and production environments.",
+   "says_it": "no"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/mock-soap-services/README.md",
+   "fact": "Mock SOAP API Service (system) | uses | SoapUI",
+   "quote": "- SoapUI - This is only utilized for generating WSDLs that can be utilized with Imposter and the XDS schemas.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/README.md",
+   "fact": "Simpler Grants Analytics (system) | uses | Metabase",
+   "quote": "This results in a daily update to the analytics data warehouse in Postgres, and a visible data refresh for viewers of SGG program-level metrics dashboards in Metabase.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/README.md",
+   "fact": "Simpler Grants Analytics (system) | extracts project data from | GitHub",
+   "quote": "This package encapsulates a data pipeline service. The service is responsible for extracting project data from GitHub and transforming the extracted data into rows in a data warehouse.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/adapters/sam_gov/README.md",
+   "fact": "SAM.gov API Client (system) | downloads data extracts from | SAM.gov API",
+   "quote": "This module provides a client for interacting with the SAM.gov API, particularly for downloading data extracts.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/docs/api_keys_schema.md",
+   "fact": "user_api_key table (system) | cascades delete when | user is deleted",
+   "quote": "- Cascade delete: when a user is deleted, all their API keys are also deleted",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/api/users/README.md",
+   "fact": "authentication logic (topic) | documented in | authentication.md",
+   "quote": "For further details on how our authentication and user logic works see authentication.md",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/README.md",
+   "fact": "Simpler Grants Analytics (system) | is triggered daily via | AWS Step Function",
+   "quote": "In current practice, the service is triggered daily via an AWS Step Function (akin to a cron job) orchestrated with Terraform.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/src/analytics/integrations/metabase/BACKUP_V2_AND_RESTORE_FORMAT.md",
+   "fact": "metabase-backup-v2 (tool) | requires API key group with | Manage table metadata permission",
+   "quote": "Fetching `field_ref` data requires the backup API key to belong to a group\nwith \"Manage table metadata\" permission in the Metabase permissions",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/docs/api_keys_schema.md",
+   "fact": "user_api_key table (system) | created via Alembic migration | 2025_08_06_add_user_api_key_table.py",
+   "quote": "The table is created via Alembic migration: `2025_08_06_add_user_api_key_table.py`",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/rule_processing/README.md",
+   "fact": "post-population rules (system) | include | current_date, signature",
+   "quote": "* `signature` - The name of the creator of the application - NOTE - currently defaults to a random application user's email due to not having names in our system yet.",
+   "says_it": "part"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "form_json.py (system) | contains | FORM_JSON_SCHEMA, FORM_UI_SCHEMA, FORM_RULE_SCHEMA, FORM_XML_TRANSFORM_RULES, and Form object",
+   "quote": "└── form_json.py # form definition: FORM_JSON_SCHEMA, FORM_UI_SCHEMA, FORM_RULE_SCHEMA, FORM_XML_TRANSFORM_RULES, and the Form object",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/metabase-backup-v2/README.md",
+   "fact": "metabase-backup-v2 (tool) | fetches dashboards, queries, and visual metadata from | Metabase instance",
+   "quote": "command. The command will fetch and persist dashboards, queries, and\nvisual metadata from a source Metabase instance into the format described in",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "form template definitions (system) | stored in | forms/ directory",
+   "quote": "This folder contains the form template definitions for all forms we support.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/README.md",
+   "fact": "Simpler Grants Analytics (system) | updates | Postgres data warehouse",
+   "quote": "This results in a daily update to the analytics data warehouse in Postgres, and a visible data refresh for viewers of SGG program-level metrics dashboards in Metabase.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/README.md",
+   "fact": "local development (system) | captures email in | Mailpit",
+   "quote": "Local development captures email in Mailpit instead of",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/rule_processing/README.md",
+   "fact": "pre-population rules (system) | include | opportunity_number, opportunity_title, agency_name, uei, assistance_listing_number, assistance_listing_program_title, public_competition_id, competition_title, sum_monetary, multiply_by_percentage, subtract_monetary, expression, prefill",
+   "quote": "* `opportunity` - `opportunity_number`, `opportunity_title`, `agency_name`,\n`assistance_listing_number`, `assistance_listing_program_title`, `public_competition_id`,",
+   "says_it": "part"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/api/common_grants/COMMON_GRANTS_INTEGRATION.md",
+   "fact": "CommonGrants Protocol Integration (system) | reuses | OpenSearch client and index",
+   "quote": "- **Reuses**: OpenSearch client and index used by `/v1/opportunities/search`",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/README.md",
+   "fact": "API layer (system) | includes | Backend & utility scripts",
+   "quote": "This is the API layer. It includes a few separate components:\n* The REST API\n* Backend & utility scripts",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/src/analytics/integrations/metabase/BACKUP_V2_AND_RESTORE_FORMAT.md",
+   "fact": "metabase-backup-v2 (tool) | shares on-disk format with | metabase-restore",
+   "quote": "# Metabase Backup v2 and Restore: Directory Format\nThis document describes the shared on-disk format used by `backup_v2.py`",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/docs/api_keys_schema.md",
+   "fact": "user_api_key table (system) | belongs to | user table",
+   "quote": "The `user_api_key` table stores API keys that allow users to authenticate with the Simpler Grants API. Each user can have multiple API keys, but each API key belongs to only one user.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/README.md",
+   "fact": "Simpler Grants Analytics (system) | transforms data into rows in | data warehouse",
+   "quote": "This package encapsulates a data pipeline service. The service is responsible for extracting project data from GitHub and transforming the extracted data into rows in a data warehouse.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/docs/api_keys_schema.md",
+   "fact": "key_id_hash column (system) | backfilled and finalized in | 2026_10_05_backfill_key_id_hash_and_finalize_.py",
+   "quote": "`key_id_hash` was added as a nullable column in `2026_09_30_add_key_id_hash_to_user_api_key.py`. `2026_10_05_backfill_key_id_hash_and_finalize_.py` hashes every pre-existing row, then adds the unique index and makes the column NOT NULL.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/api/common_grants/COMMON_GRANTS_INTEGRATION.md",
+   "fact": "CommonGrants Protocol Integration (system) | adds three endpoints to | simpler-grants-gov API",
+   "quote": "This document describes the integration of the CommonGrants Protocol into the `simpler-grants-gov` API.",
+   "says_it": "part"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "analytics/metabase-backup-v2/README.md",
+   "fact": "metabase-restore (tool) | instantiates dashboards, queries, and visual metadata in | target Metabase instance",
+   "quote": "a new collection of dashboards, queries, and metadata in a target instance.\nSee `../metabase-restore/README.md` for details.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/api/local/README.md",
+   "fact": "local routes (system) | never enabled | non-locally",
+   "quote": "simpler and are never enabled non-locally.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "version checksum (system) | covers | schema files",
+   "quote": "- The version checksum covers the schema files.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/rule_processing/README.md",
+   "fact": "rule processing (system) | handles | pre-population, post-population, and validation rules",
+   "quote": "(eg. pre-population, post-population, or validation). Then inside of that\nwe define a rule, which will map to some bit of logic for how to handle it.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/README.md",
+   "fact": "API layer (system) | includes | REST API",
+   "quote": "This is the API layer. It includes a few separate components:\n* The REST API",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/rule_processing/README.md",
+   "fact": "null population (system) | default is | exclude_value",
+   "quote": "* `exclude_value` (the default if no rule configured) - This will not add the value to the JSON schema AND remove any existing values.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/docs/api_keys_schema.md",
+   "fact": "plaintext key_id column (system) | dropped in | 2026_11_06_drop_key_id_from_user_api_key.py",
+   "quote": "The plaintext `key_id` column was dropped in `2026_11_06_drop_key_id_from_user_api_key.py`. The raw key is returned to the user once when the key is created and imported into AWS API Gateway; only its hash is kept.",
+   "says_it": "yes"
+  },
+  {
+   "project": "simpler-grants-gov",
+   "document": "api/src/form_schema/forms/README.md",
+   "fact": "legacy_form_id (system) | is a | number",
+   "quote": "`legacy_form_id` is a number, and `is_deprecated` is a boolean.",
+   "says_it": "yes"
+  }
+ ]
+}
