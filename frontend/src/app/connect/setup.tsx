@@ -134,7 +134,15 @@ export function Setup({
             ...(missing && { headers: { Authorization: `Bearer ${missing}` } }),
           })}
         />
-        <p>One that can only start programs runs the command line tool instead.</p>
+        <p className="max-w-prose">
+          One that can only start programs runs the command line tool instead. Install that first,
+          from the top folder of the repository. It needs{" "}
+          <a href="https://docs.astral.sh/uv/" className={LINK}>
+            uv
+          </a>
+          .
+        </p>
+        <Copyable text="uv tool install --python 3.12 ./backend" />
         <Copyable
           text={servers({
             command: "factkeeper",
@@ -147,7 +155,8 @@ export function Setup({
       <Way name="Teach it when to ask">
         <p className="max-w-prose">
           A skill tells the agent when to ask the memory first, how to cite what comes back, and
-          what it must never propose. Copy the folder{" "}
+          what it must never propose. It explains the MCP tools and the commands, and an agent needs
+          only one of the two. Copy the folder{" "}
           <code className="font-mono text-sm">skills/factkeeper-memory</code> from the repository
           into the place where your agent keeps its skills:{" "}
           <code className="font-mono text-sm">~/.claude/skills</code> for Claude Code and{" "}

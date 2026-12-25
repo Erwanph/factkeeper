@@ -71,6 +71,13 @@ Connect Claude Code, and it can ask by itself:
 claude mcp add --transport http factkeeper http://127.0.0.1:8100/mcp
 ```
 
+An agent can run the commands instead of using MCP. For that, `factkeeper` has to work in every
+folder. This installs it for your user, from the top folder of the repository:
+
+```
+uv tool install --python 3.12 ./backend
+```
+
 http://localhost:3100 shows what an agent would read for a question, and what waits for your
 decision. The first person who creates a passkey there owns the memory. The Connect page has the
 setup for other agents, and the Status page says what is wrong when something does not work.
