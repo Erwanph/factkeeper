@@ -40,8 +40,9 @@ threads takes 11.1 ms. Batches were slower still, because short texts are padded
 
 - **ONNX Runtime reports to Microsoft how it is used, unless somebody switches that off.** Texts are
   not part of it, according to its privacy notes, but nobody who runs a memory at home expects it.
-  The service switches it off before the library starts, and a test watches over that. In a container
-  without a network, the library alone called two times in 20 seconds, and the service never did.
+  The service switches it off before the library starts, and a test watches over that. In a
+  container without a network, the library alone called two times in 20 seconds, and the service
+  never did.
 - The service takes about 530 MiB of memory at rest, so the smallest cloud machine is too small. For
   the use under load see [decision 11](0011-public-demo.md).
 - Another model means other vectors. All passages have to be embedded again, which takes about a

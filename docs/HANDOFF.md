@@ -1,101 +1,109 @@
 # Handoff
 
-Updated 25 December 2026, in the middle of phase 4. Keep this current. A new session has to be able
-to continue from this file alone.
+Updated 25 December 2026. Keep this current. A new session has to be able to continue from this file
+alone.
 
 ## Where it stands
 
-Phases 3 and 4 are written and tested in parts, and the sections further down still describe the end
-of phase 1. They have to be brought up to date.
+Everything that needs neither a language model nor an account is built and tested. What is left
+waits for something that only Erwan can give, see the end of this page.
 
-- **Done.** Facts with their history and the graph, reading them out of documents, the benchmark
-  runner for parts A and B, sign-in with passkeys, signed decisions, and all pages of the web app:
-  Recall, Inbox, Graph, Connect, Activity, Access, Benchmark, Status.
-- **Seen working in Chrome with sample data.** A review by keyboard with one signature, tokens,
-  invitations, removing a person, and the slider over time.
-- **Not done in phase 4.** The browser tests still describe the old pages and need a passkey from
-  Chrome's virtual authenticator. No production build and no accessibility check has run with the new
-  pages. `compose.yaml` does not pass on `FACTKEEPER_OPENROUTER_API_KEY`, `FACTKEEPER_WEB_ORIGIN` and
-  `FACTKEEPER_PUBLIC_URL` yet. The code refers to decisions 8 (facts) and 9 (signed decisions), which
-  are not written.
-- **Nothing that needs a language model has run.** The key in `.env` is empty. Until it is there, no
-  fact was read by a real model, and parts A and B of the benchmark have no results.
-- **Next.** Finish phase 4 as above, then phase 5 (a database role that does not own the tables,
-  remote MCP with OAuth, the poisoning test) and phase 6 (report, package, deployment files, demo).
+| Phase | State | What is still open |
+| --- | --- | --- |
+| 0. Ground | Done | The checks on GitHub have never run. The account is blocked there because of its billing |
+| 1. Recall | Done | Three questions in a fresh Claude Code session, by Erwan |
+| 2. Measure before the graph | The rules, 60 questions, the runner and the tables are done | Every run that asks a model |
+| 3. Facts and the graph | Built, and tested with a stand-in for the model | Whether the graph helps, and for which questions |
+| 4. The web app | Done | |
+| 5. Trust and sign-in for agents | Done, and the table of false facts is in the report | The review by a person |
+| 6. Ship | Report, README, film, LangChain package, demo content and deployment files are done | The test questions, the deployment, the licence |
 
-Days in the memory are UTC days. A fact counts once its first day has begun anywhere on Earth, so a
-planned change can show up to a day early.
+How it works is in the [README](../README.md) and the [decisions](adr/). The results, also the bad
+ones, are in the [report](benchmark-report.md).
 
-## State at the end of phase 1
-
-Documents go in and cited passages come out, through REST, MCP (HTTP and stdio), the command line
-and a web page.
-
-- **Service.** It owns the database and the embedding model. Everything else is a client of its REST
-  interface, see [decision 7](adr/0007-one-service.md).
-- **Command line.** `add`, `sync`, `recall`, `open`, `scopes` and `mcp` talk to the service. `init`
-  and `doctor` look at the database. All take `--json`. Exit codes: 0 fine, 1 error, 2 wrong use, 3
-  not ready, 4 refused.
-- **MCP.** Two tools, `recall` and `open_source`, which cost an agent 275 tokens. `.mcp.json`
-  connects this repository to its own memory.
-- **Search.** One exact query that adds meaning and words, see [decision 5](adr/0005-search.md). The
-  embedding model runs on the CPU, see [decision 6](adr/0006-embedding-model.md).
-- **Web.** Recall shows what an agent reads and where it comes from. Each citation leads to the
-  lines in the document. Status shows the health checks.
-- **Database.** 13 tables. Facts, decisions and the audit log have their tables and rules, and
-  nothing writes to them yet.
-
-How to run and test it is in the [README](../README.md).
-
-## Verified on 24 December 2026
+## Verified
 
 | What | How |
 | --- | --- |
-| A folder goes in and an answer comes out | Two public repositories: 70 documents in 9 seconds, 361 in 40. A second sync changes nothing |
-| Search finds the right passage | `benchmark/search`: at 800 tokens it is in the text for 92% of the English and 83% of the Indonesian questions |
-| Recall stays silent when it should | 13 of 16 questions without an answer, and none of 148 with one |
-| MCP works over HTTP and over stdio | The official client calls both tools, and gets the same text |
-| Tokens and hosts are checked | Expired, revoked and wrong tokens, missing scopes, foreign origins and foreign host names are refused |
-| One workspace cannot see another | Search, open and scopes are tried with two workspaces |
-| Backend | 94 tests on a real PostgreSQL 18 |
-| Web | 18 browser tests with their own stack, at two sizes, in light and dark mode, with accessibility checks and three kinds of outage |
-| A clean clone starts with one command | Checked in phase 0, before the model was part of the image |
-| CI | Not run yet. GitHub did not start the jobs, because Actions is blocked on the account |
+| The backend | 319 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
+| No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
+| The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
+| MCP | The official client over HTTP and stdio. With sign-in, the whole way with a certified provider and the official client |
+| The skill | Passes `skills-ref`, the check of the standard |
+| The LangChain package | The standard tests that LangChain has for retrievers, against a real service |
+| The infrastructure files | `tofu validate`, and 5 tests with a stand-in for Google |
+| The demo | Its facts stand word for word in their documents (`test_demo.py`). The film plays the whole story on a fresh stack |
+| How names are matched | Names of 1,467 things from Wikidata and 589 articles, see the [report](benchmark-report.md) |
+| The size of the public demo | The image with one processor and 1 GiB on the laptop: ready after 3.7 to 4.1 seconds, 40 questions at once without an error, at most 673 MiB of memory in use |
+| Nothing calls home | In a container without a network, the service looked up no name but that of its database |
+| The workflows of GitHub Actions | Read by `actionlint` and `zizmor`, which found no error. They have never run |
 
 ## Weak or not verified
 
-- **Whoever has the database password can fake an approval.** The constraints check that a decision
-  is complete, not that it is true. Phase 5 has to close this. See
-  [decision 2](adr/0002-database-enforces-trust.md).
-- **Nothing writes to the audit table yet**, and the owner of the database can switch its trigger
-  off.
-- **A query that lists rows can forget its workspace.** Every read path needs a test with two
-  workspaces.
-- **An unreviewed fact could replace an approved one.** No check constraint can prevent that,
-  because it spans two rows. It belongs in the code of phase 3.
-- **`/health/ready` tells everyone the versions in use.** Hide it before the public demo.
-- **The benchmark numbers for quota and size are guesses** until the pilot of five questions.
-- **The questions behind the search numbers** were written by a model and not checked by a person.
-  The limits of recall were chosen on the same questions.
-- **A false alarm.** An example of a signed URL looks like a secret, so its file is refused. The
-  comment `gitleaks:allow` on that line lets it in.
-- **Tokens are counted with the tokenizer of the embedding model.** For a language model the budget
-  is an estimate.
-- **The neighbours were read, not tried.**
-- **Only this Windows 11 laptop was tested.** The backend checks also passed in a Linux container.
-  The browser tests have not run on Linux, and nothing has run on macOS.
+- **Nothing has asked a real language model.** Reading facts out of documents, comparing them, the
+  answers and the judge of the benchmark have only seen a stand-in.
+- **Nothing is deployed.** The rights of the account that deploys, `factkeeper init` at Neon and all
+  of [deploy/README.md](../deploy/README.md) have never met a real account.
+- **The 60 questions and the 120 statements were written by a model.** No person has checked them.
+- **Four numbers of the walk through the graph are guesses**, and so is its limit for a busy thing.
+  They stand at the top of `memory/search.py`.
+- **One thing can have two entries.** The rule for names merges 98% rightly, and only a tenth of
+  what it could. [Decision 8](adr/0008-facts.md) names what to try next.
+- **A session at the identity provider was only tried with one provider**, and not in the cloud.
+- **The first visitor on localhost becomes the owner.** Compare the fingerprint that
+  `factkeeper verify` prints with the one on the Access page.
+- **The policy for scripts in the web app allows inline ones**, because Next.js writes them.
+- **Search slows down with size.** At about 20,000 passages a recall would take 300 ms, which is an
+  estimate.
+- **An example of a signed URL looks like a secret**, so its file is refused. The comment
+  `gitleaks:allow` on that line lets it in.
+- **Tokens are counted with the tokenizer of the embedding model.** For a language model that is an
+  estimate.
+- **The neighbours were read and not tried.**
+- **Only one Windows 11 laptop and Linux containers were tested.** Nothing has run on macOS.
 
-## Next: phase 2, measure before the graph
+## Next
 
-The benchmark runner, and the arms A0, A1 and A2 on the 20 development questions. See
-[the protocol](benchmark-protocol.md). The key for OpenRouter is still missing, so the runner is
-built and tested with a stand-in for the model first.
+1. **With a key in `.env`**, run `uv run --env-file .env --project backend python -m benchmark run`
+   for the development questions. The free model answers 50 requests a day, and the same command
+   goes on the next day. Start with a pilot of five questions, because all numbers about quota and
+   size are guesses until then: part A about 265 requests, part B 260, all of part B 2,320.
+2. **Look at the results with the rule in the [protocol](benchmark-protocol.md).** If text and facts
+   together do not clearly win, recall shows only text by default.
+3. **Freeze.** Commit, set the tag `benchmark-1`, and run the test questions once.
+4. **Fill the open rows** in the report, the README and the Benchmark page.
+5. **Deploy** with [deploy/README.md](../deploy/README.md), and correct what does not work there.
+6. **Part D, how well facts are read.** Names are done. Things and relations are not built yet. They
+   need 60 to 150 short texts in both languages that a person has labelled, then a small script for
+   precision and recall.
 
 ## Waiting for Erwan
 
-| Decision | Needed before | Why |
+| What | What it opens | How |
 | --- | --- | --- |
-| Paste an OpenRouter key into `.env` | Any call to a model | Only he can create one. Decided: free models only, so at most 50 requests a day |
-| Ask three questions in a fresh Claude Code session | Phase 1 counts as accepted | Open a new session in this folder and allow the MCP server `factkeeper`. The Claude Code program on this laptop is not signed in outside the app, so no script can do it |
-| Unblock GitHub Actions | CI can run | The reason is on the Billing and licensing page of the account, which only he can open |
-| Licence | The repository goes public | Without one nobody may use the code |
+| A key for OpenRouter in `.env` | Steps 1 to 4 | Create it at openrouter.ai and put it behind `FACTKEEPER_OPENROUTER_API_KEY`. Only free models are used |
+| The billing block at GitHub | The checks on every push, and the deployment | Billing and licensing in the settings of the account. Then `gh run rerun 51598254774` |
+| Three questions in a new Claude Code session in this folder | The end of phase 1 | Allow the MCP server `factkeeper` when it asks |
+| The review of 120 statements, 30 at a sitting | How many false facts get past a person | `python -m benchmark review`. Do not read `benchmark/poison/cases.toml` before |
+| The first passkey at http://localhost:3100 | His own memory | Then vouch for his own folders in the Inbox |
+| Accounts at Google Cloud, Neon and Vercel | The public demo | `deploy/README.md`. Google wants a payment card |
+| A licence | Others may use the code | Without one all rights are reserved |
+| Whether the repository becomes public | The link in a CV | Read [notes and history](#before-it-becomes-public) first |
+
+### Before it becomes public
+
+- gitleaks found no secret in the whole history on 25 December 2026. A hook scans every new commit.
+- `notes/`, `benchmark/private/` and `.cache/` are ignored by git and were never committed.
+- The report names a private research platform by its kind and its scores, and nothing else about
+  it.
+
+## Traps
+
+- Docker on this laptop has less than 2 GB of memory for everything. Run the browser tests, the
+  film, the demo and the tests of the infrastructure one after the other.
+- The browser tests use the ports 3190, 8190 and 5590, the film 3160, 8160 and 5560, the blind
+  review 3180, 8180 and 5580. The normal stack may stay up beside them.
+- Passkeys belong to `localhost`. At `127.0.0.1` they do not work.
+- `next dev` on Node 22.11 needs `NODE_OPTIONS=--experimental-require-module`.
+- Days in the memory are UTC days. A fact counts once its first day has begun anywhere on Earth, so
+  a planned change can show up to 14 hours early.

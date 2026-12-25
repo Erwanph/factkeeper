@@ -14,18 +14,19 @@ something.
 **A session only looks.** Being signed in shows the inbox, the graph and the log. Whatever changes
 what counts as true, or who gets in, needs the passkey again, with a PIN, a finger or a face.
 
-**The passkey signs the decision itself.** The service writes a JSON document that says what is about
-to happen: each fact with its sentence, its status and the hashes of its evidence, and what will
-count or end because of it. The SHA-256 of that document is the WebAuthn challenge. So the signature
-covers every word of it. The browser hashes what it shows, and does not sign anything else.
+**The passkey signs the decision itself.** The service writes a JSON document that says what is
+about to happen: each fact with its sentence, its status and the hashes of its evidence, and what
+will count or end because of it. The SHA-256 of that document is the WebAuthn challenge. So the
+signature covers every word of it. The browser hashes what it shows, and does not sign anything
+else.
 
 **Three roles.** A reader looks and searches. A reviewer also decides on facts. An owner also lets
-people and programs in, and says which folders are their own. A session ends after 7 days. Whoever is
-taken off the list is out at once, because every request looks at it.
+people and programs in, and says which folders are their own. A session ends after 7 days. Whoever
+is taken off the list is out at once, because every request looks at it.
 
 **An invitation is a link that works once, for 7 days.** Whoever opens it first gets in. The service
-only stores a hash of its code, and the code stands behind the `#` of the link, so that it appears in
-no log.
+only stores a hash of its code, and the code stands behind the `#` of the link, so that it appears
+in no log.
 
 **It is written twice.** When the signature comes back, the service writes the document again. If a
 fact has changed in the meantime, nothing is stored and the person looks again.
@@ -34,13 +35,13 @@ fact has changed in the meantime, nothing is stored and the person looks again.
 "I wrote this folder", inviting people, creating tokens, letting accounts in and taking all of that
 back. A token that nobody signed for would be a way around the rule.
 
-**Anybody can check it later.** `factkeeper verify` gets the facts, the documents, the signatures and
-the public keys, and compares them on the client. It finds a fact that counts without a signature, and
-one that says something other than what was signed.
+**Anybody can check it later.** `factkeeper verify` gets the facts, the documents, the signatures
+and the public keys, and compares them on the client. It finds a fact that counts without a
+signature, and one that says something other than what was signed.
 
-**The service has a role that owns nothing.** `factkeeper init` works as the owner of the tables. The
-service signs in with a role that can add to the signatures and the log, and never change them. A
-trigger refuses the same to the owner.
+**The service has a role that owns nothing.** `factkeeper init` works as the owner of the tables.
+The service signs in with a role that can add to the signatures and the log, and never change them.
+A trigger refuses the same to the owner.
 
 ## Rejected
 

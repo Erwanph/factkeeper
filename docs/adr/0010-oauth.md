@@ -21,10 +21,10 @@ mistakes in it are security holes.
 - Every token is checked for its signature, the issuer, the address it is made out to, and its end.
   Only signatures with a key pair count. PyJWT does this work.
 - A token is good for `/mcp` and for nothing else, because that is the address in it.
-- **Being known to the provider is not enough.** The first time an account comes, it gets a 403 and a
-  short code. The owner sees the same code on the Access page and lets the account in with a signed
-  decision, as [decision 9](0009-signed-decisions.md) describes. From then on it is a program in the
-  list like any other, and can be revoked.
+- **Being known to the provider is not enough.** The first time an account comes, it gets a 403 and
+  a short code. The owner sees the same code on the Access page and lets the account in with a
+  signed decision, as [decision 9](0009-signed-decisions.md) describes. From then on it is a program
+  in the list like any other, and can be revoked.
 - What it may do is what the owner allowed, and of that only what the person agreed to at the
   provider. `recall` and `propose` exist there. Approving does not exist.
 

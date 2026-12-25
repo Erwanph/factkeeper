@@ -17,8 +17,8 @@ a stranger must not be able to change anything in it.
 - **Strangers may search, and nothing else.** They get the scope `recall`, all of them together 120
   requests a minute, and no language model, because the service has no key for one. The embedding
   model runs inside the service, so a recall costs nothing but its time.
-- **Not even the first owner can just sign up.** At an address that others can reach, a passkey needs
-  an invitation, and only somebody who can open the database can make the first one.
+- **Not even the first owner can just sign up.** At an address that others can reach, a passkey
+  needs an invitation, and only somebody who can open the database can make the first one.
 - **The Google part is written in OpenTofu**, and its tests run without an account. Neon and Vercel
   are set up by hand, once. Two more providers would mean two more long-lived keys.
 - **GitHub deploys without a stored key.** Google trusts runs of this repository on the main branch,
@@ -70,8 +70,8 @@ What the free plans allowed on 25 December 2026, according to their own pages:
 - **Cloud SQL.** It costs money from the first hour.
 - **One small server for everything.** It is the easiest to understand, and somebody has to keep it
   patched for as long as the link is in a CV.
-- **Let visitors decide in the Inbox.** It would show more. But then every visitor sees what the last
-  one did, and somebody has to clean up. The video shows it instead.
+- **Let visitors decide in the Inbox.** It would show more. But then every visitor sees what the
+  last one did, and somebody has to clean up. The video shows it instead.
 - **Two instances.** The limit for strangers is counted in memory, so each instance would allow the
   full number, and the highest possible bill would double.
 

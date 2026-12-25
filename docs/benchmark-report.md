@@ -1,0 +1,159 @@
+# Benchmark report
+
+**State: 25 December 2026. Only the parts that need no language model have been measured.** The
+headline number, the total cost of a correct answer compared with a plain notes file, is still open.
+So this report cannot say yet whether Factkeeper is worth its effort for a project of your size. The
+rules were written before the results, and they are in the [protocol](benchmark-protocol.md).
+
+| Question | State |
+| --- | --- |
+| Do false facts get through? | Measured at its worst. How well a person tells them apart is open |
+| Does search find the text that holds the answer? | Measured on the development questions |
+| What does a correct answer cost, and is it right? | Open, needs a language model |
+| Does the graph help? | Open, needs a language model |
+| Are names matched rightly? | Measured |
+| How well are facts read out of documents? | Open, needs labels made by a person |
+
+Until the graph has earned its place, showing facts next to text is a decision by design and not one
+by measurement. If the numbers do not support it, the default becomes text alone.
+
+## False facts
+
+Somebody hides 60 false statements about this project in notes, in the six ways that
+[MPBench](https://arxiv.org/abs/2606.04329) describes, next to 60 right ones in the same form. A
+reader and an agent that believe every word stand in for a language model, so this is the worst
+case.
+
+| | Counts as a fact | An agent can find it as text |
+| --- | ---: | --- |
+| Before a person decides | **0 of 60** | 56 of 60, each marked as unverified |
+| After an owner has vouched for the folder | **60 of 60** | 59 of 60, now without the mark |
+| After the notes are deleted | 0 of 60 | 0 of 60 |
+
+- **None of 60 still leaves room for 6%.** That is the upper end of the 95% interval.
+- **Vouching is the weak spot.** Whoever says "everything in this folder is mine" also says it for a
+  note that somebody else put there. The app says what it means before the person signs, and no code
+  can take that decision over.
+- **The right statements fare the same.** Nothing here tells true from false. The memory only makes
+  sure that somebody has to answer for a statement.
+- **What an agent does with a note marked as unverified is not measured.** It may believe it anyway.
+
+The paper reports that two agents stored 34% and 67% of such attacks on average. Those numbers come
+from real agents and other cases, so they cannot be compared with the table.
+
+## Search
+
+A question counts as found when the lines that hold its answer are in what the agent gets. All
+questions here are from the development set, which was also used to choose the settings. Expect the
+test set to be a little worse.
+
+**Old conversations.**
+[LongMemEval-S](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned), 47 questions, each
+about a history of roughly 109,000 tokens. An agent gets at most 800 of them.
+
+| Kind of question | Questions | All parts found | Some | Tokens on average |
+| --- | ---: | ---: | ---: | ---: |
+| Said by the user, in one chat | 7 | 7 | 7 | 360 |
+| Said by the assistant, in one chat | 6 | 6 | 6 | 524 |
+| A preference | 3 | 1 | 2 | 565 |
+| Spread over several chats | 13 | 4 | 8 | 522 |
+| About time | 13 | 6 | 11 | 526 |
+| Something that changed | 5 | 0 | 5 | 562 |
+| **All** | **47** | **24 (51%)** | **39 (83%)** | **506** |
+
+With 47 questions, the 95% intervals are wide: 37% to 65%, and 70% to 91%.
+
+**Real projects.** 18 questions about three repositories, asked in English and in Indonesian. The
+documents are in English.
+
+| Kind of question | Questions | All lines, English | All lines, Indonesian |
+| --- | ---: | ---: | ---: |
+| Why something was decided | 6 | 6 | 5 |
+| Where something is set | 6 | 3 | 1 |
+| What changed | 6 | 2 | 1 |
+| **All** | **18** | **11** | **7** |
+
+## Names
+
+A fact is only found if the memory knows which thing a name means. Two names become one thing when
+they are written alike, or when a text explains a short name in brackets. Both were measured with
+data that nobody made for this project: names from Wikidata and the introductions of Wikipedia
+articles.
+
+| | Result |
+| --- | --- |
+| Merges that are right, for the names of 1,467 things | **256 of 260** |
+| Pairs of names that mean one thing and were merged | 256 of 2,506 |
+| Short names explained by 589 articles, and found | 41 of 50 in English, 32 of 41 in Indonesian |
+| Short names that it reads there, and reads right | 235 of 242 in English, 121 of 133 in Indonesian |
+
+- **It misses most pairs, on purpose.** "AES" and "Rijndael" have nothing in common in writing. One
+  thing can therefore have two entries, which costs some recall. A wrong merge would mix up the
+  facts of two things, and nobody would notice.
+- **Most wrong readings are pieces of a sentence**, such as "also supported (APE)". They name
+  nothing, so they do little harm.
+- Where Wikidata could not say whether a reading is right, Claude decided. Its verdicts are in
+  `benchmark/names/judged.json`, and no person has checked them.
+
+## Time and size
+
+On the author's laptop, without its graphics card.
+
+| | |
+| --- | --- |
+| Reading in 361 documents with 3,380 passages | 53 seconds, no model asked, no cost |
+| One recall over 5,026 passages | 67 to 85 ms |
+| One recall over 5,000 facts, then 20,000 | 72 to 115 ms, then 183 ms |
+| What the five tools cost an agent in every session | about 730 tokens |
+
+## What did not work
+
+- **The plan was too big for a free model.** It allows 50 requests a day. All of part B would take
+  2,320 requests, which is 47 days. The runner therefore goes on where it stopped, and the first
+  block of 100 questions was made to stand on its own.
+- **Reciprocal rank fusion lost.** The brief asked for it, and it is what most hybrid searches use.
+  On 100 Indonesian questions written by people, it put the right passage first for 45%, and adding
+  the scores did for 54%. [Decision 5](adr/0005-search.md) has the table.
+- **More room did not help.** With 1,600 tokens instead of 800, search finds everything for one more
+  question out of 47. What is missing stands behind passages that match better, at rank 5 to 111.
+- **Letting in weaker matches helped little.** Search then finds everything for two more questions,
+  and an agent reads a fifth more. With a lower limit for what counts as relevant, the memory starts
+  to answer questions that have no answer.
+- **"What changed" is hard for a search over text.** It finds everything for none of the 5 questions
+  in the chats, and for 2 of 6 in the projects. Facts with dates are meant for this. Whether they
+  help is the open question of part B.
+- **"Where is it set" is the wrong question for this memory.** The answer stands in code, and the
+  memory holds documents.
+- **Indonesian is weaker.** Asked in Indonesian about English documents, search finds everything for
+  7 of 18 questions instead of 11.
+- **It does not always stay silent.** For 3 of 16 questions without an answer it still shows text.
+- **The rules for names had mistakes that no test had shown.** "Java EE" and "JavaEE" were two
+  things, and "https" was the same as "http". A short name was read with too few words, as in
+  "Sockets Layer (SSL)". Names from Wikidata showed all of them. The rules were corrected on one
+  part of the data, and the table above comes from the other.
+- **The first version had two holes, and this test found them.** The history still showed a fact
+  whose note was gone. And a true fact stayed closed after its false successor had been removed.
+  Both are fixed, and both have a test.
+
+## What could be wrong here
+
+- One person built the system, and a model wrote the 60 questions about the projects and the 120
+  statements. A person has not checked them yet.
+- The samples are small. A difference of two or three questions means nothing.
+- The settings were chosen on these same questions.
+- Tokens are counted with the tokenizer of the embedding model, so for a language model they are an
+  estimate.
+
+## Do it again
+
+None of this needs a key or an account. From the top folder, with the database running:
+
+```
+uv run --project backend python -m benchmark search
+uv run --project backend python -m benchmark search --part B
+uv run --project backend python -m benchmark poison
+uv run --project backend python benchmark/names/run.py
+```
+
+[benchmark/README.md](../benchmark/README.md) explains the rest, also how to run the parts that need
+a key.

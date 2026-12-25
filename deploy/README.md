@@ -34,9 +34,9 @@ gcloud storage buckets create gs://YOUR-PROJECT-tofu --location=asia-southeast1 
 gcloud storage buckets update gs://YOUR-PROJECT-tofu --versioning
 ```
 
-Copy `terraform.tfvars.example` to `terraform.tfvars` and fill it in. `web_origin` is the address that
-the web app will have at Vercel, so choose that name now. A passkey belongs to its address, and after
-a change of the address nobody can sign in any more.
+Copy `terraform.tfvars.example` to `terraform.tfvars` and fill it in. `web_origin` is the address
+that the web app will have at Vercel, so choose that name now. A passkey belongs to its address, and
+after a change of the address nobody can sign in any more.
 
 The service cannot start before its secrets have a value, so make their names first:
 
@@ -45,8 +45,8 @@ tofu init -backend-config="bucket=YOUR-PROJECT-tofu"
 tofu apply -target="google_secret_manager_secret.this"
 ```
 
-Open [Secret Manager](https://console.cloud.google.com/security/secret-manager) and add one version to
-each of the three. Pasting them there keeps them out of the history of your shell.
+Open [Secret Manager](https://console.cloud.google.com/security/secret-manager) and add one version
+to each of the three. Pasting them there keeps them out of the history of your shell.
 
 | Secret | Value |
 | --- | --- |
@@ -77,8 +77,8 @@ Import the repository, and choose `frontend` as the root directory. Before the f
 | `FACTKEEPER_API_URL` | `api_url` from `tofu output` |
 | `FACTKEEPER_DEMO` | `1` |
 
-The name of the Vercel project has to give the address that you wrote into `web_origin`. From then on
-Vercel builds every change of the main branch by itself.
+The name of the Vercel project has to give the address that you wrote into `web_origin`. From then
+on Vercel builds every change of the main branch by itself.
 
 ## 5. Become the owner, and fill the memory
 
@@ -86,8 +86,8 @@ Vercel builds every change of the main branch by itself.
 gcloud run jobs execute factkeeper-init --region=asia-southeast1 --args="invite,YOUR NAME" --wait
 ```
 
-The log of this run holds a link that works once, for seven days. Open it on the device whose passkey
-you want to use. Then follow [demo/README.md](../demo/README.md) from step 1, with
+The log of this run holds a link that works once, for seven days. Open it on the device whose
+passkey you want to use. Then follow [demo/README.md](../demo/README.md) from step 1, with
 `FACTKEEPER_URL` set to the address of the API.
 
 ## Look at it as a stranger

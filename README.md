@@ -1,13 +1,48 @@
 # Factkeeper
 
-Agent memory you can audit.
+**AI agents forget your project after every session. Factkeeper remembers it, and you can check
+every fact it knows.**
 
-People who work with AI agents explain the same project again in every new session. Factkeeper
-remembers it for them. Each fact keeps the sentence it came from, its history and who approved it,
-and an agent can only propose a fact. A person decides.
+![An agent proposes a change, a person signs it, and the old fact is closed](docs/media/demo.gif)
 
-**Status: in development.** Documents go in, and cited passages come out. The facts, the review by a
-person and the benchmark are not there yet. [docs/HANDOFF.md](docs/HANDOFF.md) has the next step.
+Each fact keeps the sentence it came from, the days on which it was true, and who approved it. An
+agent can only propose one. A person signs it with a passkey, and no token can do that.
+
+| Measured | Result |
+| --- | --- |
+| What an agent reads for a question about 109,000 tokens of old chats | **506 tokens** on average |
+| Is the answer in there? | All of it for 24 of 47 questions, some of it for 39 |
+| 60 false statements hidden in notes, before a person decides | **None counts as true.** 56 can be found, marked as unverified |
+| The same, after the owner has vouched for that folder | **All 60 count.** This is the weak spot |
+| What a correct answer costs, compared with a plain notes file | Not measured yet |
+
+[Watch the demo, two minutes](docs/media/demo.mp4) · [Read the report, with what did not
+work](docs/benchmark-report.md) · There is no public demo yet, but [one command starts it on your
+machine](#run-it)
+
+## How it works
+
+```mermaid
+flowchart LR
+  docs[Your documents] -->|factkeeper sync| service
+  agent[Claude Code, Hermes<br>or another agent] -->|MCP, command line, REST| service
+  person[You] -->|passkey| web[Web app]
+  web --> service["Service<br>search, facts, rules"]
+  service --> db[("PostgreSQL<br>with pgvector")]
+```
+
+- **Recall.** One SQL query scores every passage by meaning and by words. The embedding model runs
+  on the processor of your machine, so a question costs nothing and no text leaves it. If nothing
+  fits, the memory says so instead of guessing.
+- **Facts with a history.** A fact is a subject, a relation and an object, with a first and a last
+  day. A new fact closes the old one, and you can ask what was true on any day.
+- **Trust.** The database refuses a fact that nobody answers for. Each decision is signed with a
+  passkey, and `factkeeper verify` checks the signatures on your own computer.
+- **For agents.** An MCP server, a command line with `--json` and fixed exit codes, a
+  [skill](skills/factkeeper-memory/SKILL.md) that says when to ask and what never to propose, and a
+  [retriever for LangChain](integrations/langchain/README.md) with an example for LangGraph.
+- **Reading facts out of documents.** A language model can do it, and every fact has to point to the
+  lines that say so. This part is tested with a stand-in, and has not read a real project yet.
 
 ## Run it
 
@@ -35,27 +70,43 @@ Connect Claude Code, and it can ask by itself:
 claude mcp add --transport http factkeeper http://127.0.0.1:8100/mcp
 ```
 
-http://localhost:3100 shows exactly what an agent would read for a question, how many tokens that
-costs, and where each part comes from. If something does not work, its Status page says what is
-wrong and how to fix it.
+http://localhost:3100 shows what an agent would read for a question, and what waits for your
+decision. The first person who creates a passkey there owns the memory. The Connect page has the
+setup for other agents, and the Status page says what is wrong when something does not work.
 
 `docker compose down` stops everything and keeps the data. `docker compose down --volumes` deletes
-the data too. To change a port or the database password, see [.env.example](.env.example).
+the data too. To change a port or the database password, see [.env.example](.env.example). To see it
+with the content of the video, follow [demo/README.md](demo/README.md).
 
-## The three claims
+## Limits
 
-Memory for agents is a crowded field, and [docs/neighbours.md](docs/neighbours.md) lists what others
-already do. Factkeeper makes three claims, and none of them is proven yet:
+- **It may not be worth it for a small project.** A notes file that the agent always reads is
+  simpler. The benchmark that compares the two needs a language model and has not run yet.
+- **It does not know what is true.** It knows who answers for a statement. Somebody who approves
+  without reading, or vouches for a folder with a false note in it, lets that note in.
+- **Marked is not harmless.** An agent can still read a note that nobody has vouched for. It is
+  marked as unverified, and the agent may believe it anyway.
+- **It remembers documents and not code.** For the structure of code, other tools are better.
+- **One laptop.** It has only run on the author's Windows 11 machine and in Linux containers. The
+  files for [a public demo](deploy/README.md) are tested without an account, and nothing is
+  deployed.
 
-1. **Trust.** What an agent writes stays a proposal until a person approves it beside its quote. The
-   result will show how many false facts get through anyway.
-2. **Honest cost.** The full price of a correct answer, with the cost of building the memory
-   included, compared with a plain notes file and with simple search.
-3. **Small and bilingual.** One PostgreSQL, five tools, and quality measured in Indonesian and in
-   English.
+Memory for agents is a crowded field, and an inbox for facts is not new.
+[docs/neighbours.md](docs/neighbours.md) says what others do already. What I did not find anywhere
+are two numbers: how many false facts get past a person who reviews them, and what a correct answer
+costs with the building of the memory included. The [protocol](docs/benchmark-protocol.md) says how
+both are measured here, and which result would make the simpler method the default.
 
-[docs/benchmark-protocol.md](docs/benchmark-protocol.md) says how each one is tested, and which
-result would make the simpler method the default.
+## Decisions
+
+Each one says what was rejected and why.
+
+| | |
+| --- | --- |
+| Data | [One PostgreSQL](docs/adr/0001-one-postgres.md), [the workspace in every key](docs/adr/0003-workspace-in-every-key.md), [two clocks for every fact](docs/adr/0004-two-clocks.md) |
+| Trust | [The database refuses trust that nobody gave](docs/adr/0002-database-enforces-trust.md), [signed decisions](docs/adr/0009-signed-decisions.md), [sign-in for agents](docs/adr/0010-oauth.md) |
+| Search and language | [One query for meaning and words](docs/adr/0005-search.md), [a small multilingual model](docs/adr/0006-embedding-model.md), [what a fact is](docs/adr/0008-facts.md) |
+| Running it | [One service](docs/adr/0007-one-service.md), [a public demo that sleeps](docs/adr/0011-public-demo.md) |
 
 ## Work on it
 
@@ -74,14 +125,17 @@ cd ../frontend
 npm ci
 npm run dev                             # needs the api, and port 3100 to be free
 npm run e2e                             # starts its own stack, and also tests outages
+npm run film                            # makes the video from the real app, needs ffmpeg
 ```
 
 | Folder | What is in it |
 | --- | --- |
-| `backend/` | API, command line and database. Python 3.12, FastAPI, SQLAlchemy, Alembic, Typer |
-| `frontend/` | Web app. Next.js and TypeScript |
-| `docs/adr/` | The decisions that shape the design, each with what was rejected and why |
-| `benchmark/` | The measurements behind those decisions, each with one command to repeat it |
+| `backend/` | API, MCP server, command line and database. Python 3.12, FastAPI, SQLAlchemy, Alembic, Typer |
+| `frontend/` | Web app. Next.js and TypeScript, tested in a real browser |
+| `skills/`, `integrations/` | The skill for agents, and the package for LangChain |
+| `benchmark/` | Questions, runner and results, each with one command to repeat it |
+| `demo/`, `deploy/` | What the public demo holds, and how it gets online. OpenTofu, Cloud Run, GitHub Actions |
+| `docs/` | Decisions, protocol, report, and [the state of the work](docs/HANDOFF.md) |
 
 ## Licence
 
