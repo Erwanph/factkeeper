@@ -92,6 +92,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Inbox
+         * @description What waits for a person, or one fact to decide on again. Whoever may search may look.
+         */
+        get: operations["get_inbox_v1_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/export": {
         parameters: {
             query?: never;
@@ -331,26 +351,6 @@ export interface paths {
         };
         /** Get Me */
         get: operations["get_me_v1_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/inbox": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Inbox
-         * @description What waits, or one fact that the person wants to decide on again.
-         */
-        get: operations["get_inbox_v1_inbox_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1615,6 +1615,42 @@ export interface operations {
             };
         };
     };
+    get_inbox_v1_inbox_get: {
+        parameters: {
+            query?: {
+                fact?: string | null;
+                most?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "user-agent"?: string | null;
+                "Factkeeper-Session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_export_v1_export_get: {
         parameters: {
             query?: {
@@ -2054,40 +2090,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_inbox_v1_inbox_get: {
-        parameters: {
-            query?: {
-                fact?: string | null;
-                most?: number;
-            };
-            header?: {
-                "Factkeeper-Session"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Inbox"];
                 };
             };
             /** @description Validation Error */

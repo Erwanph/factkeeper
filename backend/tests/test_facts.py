@@ -559,6 +559,26 @@ def test_an_agent_hears_what_its_proposal_may_replace(memory: Facts) -> None:
     assert old.status == "active"
 
 
+def test_an_agent_that_reads_an_old_text_hears_that_it_is_outdated(memory: Facts) -> None:
+    memory.add({"a.md": OLD_LINE}, MARCH)
+    memory.vouch()
+    old = memory.state("Billing", "runs on", ORACLE, OLD_LINE, valid_from=MARCH)
+    new = memory.approved_instead(old, "Billing", "runs on", "Postgres", JUNE)
+    now = f"[F{new.id}] Billing runs on Postgres (since 2026-06-15)"
+    outdated = f"This is outdated: {now} took the place of F{old.id}."
+
+    def says(evidence: str, **more: Any) -> proposing.Proposed:
+        return memory.propose("Billing", "runs on", "Oracle database", evidence, **more)
+
+    assert says("Billing runs on Oracle, a").text == outdated
+    assert says("The user said so.", since=MARCH).text == outdated
+    assert proposing.waiting(memory.session, memory.id) == []
+    # Unless it means another time, because things can go back to what they were.
+    back = says("The user said that we went back.", since=JULY, replaces=f"F{new.id}")
+    assert back.fact.trust == "waiting"
+    assert f"It would replace {now[:-1]}" in back.text
+
+
 def test_what_replaces_a_fact_belongs_where_the_old_one_was(memory: Facts) -> None:
     memory.add({"a.md": OLD_LINE})
     memory.vouch()

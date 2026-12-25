@@ -88,7 +88,7 @@ test("somebody joins as a reader, looks, and is removed", async ({ page, browser
   await expect(budi.getByText("Prices are checked every Monday").first()).toBeVisible();
   await expect(budi.getByRole("button", { name: /Approve|Reject|Sign/ })).toHaveCount(0);
   await budi.keyboard.press("a");
-  await expect(budi.getByText(/^0 of \d+ decided/)).toBeVisible();
+  await expect(budi.getByText("approve", { exact: true })).toHaveCount(0);
 
   // The link worked once.
   const third = await somebody(browser);
@@ -117,12 +117,28 @@ test("the owner says who wrote a folder, and can take it back", async ({ page })
   await expect(folder).toContainText("Nobody has said who wrote it.");
 });
 
-test("signing out takes the inbox away, and the passkey brings it back", async ({ page }) => {
+test("a visitor can only look at the inbox, until a passkey opens it", async ({
+  page,
+  request,
+}) => {
+  await propose(request, {
+    subject: "Refunds",
+    relation: "take",
+    object: "three days",
+    evidence: "Refunds take three days since March.",
+  });
   await page.goto("/access");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-  // At this address a passkey would not work, so the page leads to the other one.
   await page.goto("http://127.0.0.1:3190/inbox");
+  const inbox = page.locator("main");
+  await inbox.getByRole("button", { name: "Refunds take three days" }).click();
+  await expect(inbox).toContainText("Refunds take three days since March.");
+  await expect(inbox).toContainText("You can look around.");
+  await expect(inbox.getByRole("button", { name: /Approve|Reject|Sign/ })).toHaveCount(0);
+  await expectAccessible(page);
+  // At this address a passkey would not work, so the page leads to the other one.
+  await inbox.getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/sign-in?next=%2Finbox");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page).toHaveURL("/inbox");

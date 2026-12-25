@@ -14,7 +14,6 @@ from factkeeper import accounts, decisions
 from factkeeper.accounts import Person
 from factkeeper.activity import Activity, Kind
 from factkeeper.errors import NotSignedIn
-from factkeeper.memory.inbox import Inbox
 from factkeeper.people import Access, Me, People, Welcome
 
 router = APIRouter(prefix="/v1")
@@ -94,17 +93,6 @@ def post_sign_out(people: ThePeople, session: Session = None) -> None:
 @router.get("/me")
 def get_me(people: ThePeople, person: ThePerson) -> Me:
     return people.me(person)
-
-
-@router.get("/inbox")
-def get_inbox(
-    people: ThePeople,
-    person: ThePerson,
-    fact: str | None = None,
-    most: Annotated[int, Field(ge=1, le=200)] = 100,
-) -> Inbox:
-    """What waits, or one fact that the person wants to decide on again."""
-    return people.inbox(person, fact, most)
 
 
 @router.post("/decisions/ask")

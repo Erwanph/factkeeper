@@ -10,7 +10,7 @@ from factkeeper import decisions
 from factkeeper.api.people import Session, get_people
 from factkeeper.contract import Proposal
 from factkeeper.extraction import Step
-from factkeeper.memory import graph, proposing, reading, recall, sync
+from factkeeper.memory import graph, inbox, proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller
 from factkeeper.memory.views import FactView
 from factkeeper.people import People
@@ -120,6 +120,17 @@ def post_fact(
 @router.get("/proposals")
 def get_proposals(service: TheService, caller: TheCaller) -> list[FactView]:
     return service.proposals(caller)
+
+
+@router.get("/inbox")
+def get_inbox(
+    service: TheService,
+    caller: TheCaller,
+    fact: str | None = None,
+    most: Annotated[int, Field(ge=1, le=200)] = 100,
+) -> inbox.Inbox:
+    """What waits for a person, or one fact to decide on again. Whoever may search may look."""
+    return service.inbox(caller, fact, most)
 
 
 @router.get("/export")

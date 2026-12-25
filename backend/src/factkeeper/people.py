@@ -25,7 +25,7 @@ from factkeeper.db.models import (
 )
 from factkeeper.embedding import Embedder
 from factkeeper.errors import Refused
-from factkeeper.memory.inbox import Inbox, inbox, waiting
+from factkeeper.memory.inbox import waiting
 
 
 @dataclass(frozen=True)
@@ -157,10 +157,6 @@ class People:
         with transaction(self._engine) as session:
             counts = waiting(session, person.workspace_id)
         return Me(person.name, person.role, sum(counts.values()))
-
-    def inbox(self, person: Person, fact: str | None, most: int) -> Inbox:
-        with transaction(self._engine) as session:
-            return inbox(session, person.workspace_id, most, fact)
 
     def ask_to_decide(
         self, person: Person, wanted: Sequence[decisions.Decision]

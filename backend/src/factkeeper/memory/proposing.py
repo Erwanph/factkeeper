@@ -77,6 +77,9 @@ def propose(session: Session, embedder: Embedder, caller: Caller, proposal: Prop
 def _answer(fact: FactView) -> str:
     if fact.trust == "rejected" and fact.decided_by == OUTDATED_RULE:
         return f"This is outdated: a newer fact took the place of {fact.handle}."
+    if new := fact.replaced_by:
+        now = f"[{new.handle}] {new.statement} ({new.when})"
+        return f"This is outdated: {now} took the place of {fact.handle}."
     if fact.trust == "rejected":
         return f"A person rejected this before, as {fact.handle}. Do not propose it again."
     if fact.trust != "waiting":

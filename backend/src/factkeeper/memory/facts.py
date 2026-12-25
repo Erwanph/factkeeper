@@ -89,7 +89,8 @@ def record(
     """Store claims as facts. One that is known already only gets another quote.
 
     Gives back one fact for each claim. A fact that a person rejected stays rejected, however often
-    a text repeats it. An agent changes nothing about a fact that is trusted already.
+    a text repeats it. An agent changes nothing about a fact that is trusted already, or that was
+    until another one took its place.
     """
     things = [claim.subject for claim in claims]
     things += [claim.object for claim in claims if isinstance(claim.object, Named)]
@@ -106,6 +107,11 @@ def record(
                 recorded.append(fact)
                 continue
             fact = None  # the owner's documents do not say it any more, so a person has to agree
+        elif fact is None and author.origin == "agent":
+            ended = _ended(session, workspace, source_id, subject, thing, claim)
+            if ended:
+                recorded.append(ended)
+                continue
         if fact is None:
             fact = _new(workspace, source_id, subject, thing, claim, vector, author)
             fact.tokens = embedder.count(claim.statement)
@@ -182,6 +188,51 @@ def _known(
 
     One that was dropped because another fact says the same leads to that other fact.
     """
+    for fact in _in_the_same_words(session, workspace, source, subject, thing, new):
+        same_dates = None in (fact.valid_from, new.valid_from) or fact.valid_from == new.valid_from
+        if same_dates and fact.status != "superseded":
+            return _same_as(session, fact) if fact.decided_by_rule == SAME_RULE else fact
+    return None
+
+
+def _ended(
+    session: Session,
+    workspace: int,
+    source: int | None,
+    subject: int,
+    thing: int | None,
+    new: Claim,
+) -> Fact | None:
+    """The fact that said this until another one took its place, if the agent means that time.
+
+    It does when it gives the same first day, or points at the same words. Otherwise things may have
+    gone back to what they were, and that is for a person to decide.
+    """
+    for fact in _in_the_same_words(session, workspace, source, subject, thing, new):
+        if fact.status != "superseded":
+            continue
+        same_day = new.valid_from is not None and fact.valid_from == new.valid_from
+        same_words = select(FactQuote).where(
+            FactQuote.workspace_id == workspace,
+            FactQuote.fact_id == fact.id,
+            FactQuote.document_id == new.quote.document,
+            FactQuote.start_char < new.quote.end,
+            FactQuote.end_char > new.quote.start,
+        )
+        if same_day or session.scalar(select(same_words.exists())):
+            return fact
+    return None
+
+
+def _in_the_same_words(
+    session: Session,
+    workspace: int,
+    source: int | None,
+    subject: int,
+    thing: int | None,
+    new: Claim,
+) -> list[Fact]:
+    """Facts with this subject, relation and object. The ones that count come first."""
     about_the_same = session.scalars(
         select(Fact)
         .where(
@@ -193,19 +244,15 @@ def _known(
             ),
             Fact.subject_id == subject,
             Fact.object_id.is_not_distinct_from(thing),
-            Fact.status != "superseded",
         )
         .order_by((Fact.status == "active").desc(), Fact.id)
     )
-    for fact in about_the_same:
-        same_dates = None in (fact.valid_from, new.valid_from) or fact.valid_from == new.valid_from
-        if (
-            same_dates
-            and key(fact.predicate) == key(new.predicate)
-            and (thing or key(fact.object_text or "") == key(str(new.object)))
-        ):
-            return _same_as(session, fact) if fact.decided_by_rule == SAME_RULE else fact
-    return None
+    return [
+        fact
+        for fact in about_the_same
+        if key(fact.predicate) == key(new.predicate)
+        and (thing or key(fact.object_text or "") == key(str(new.object)))
+    ]
 
 
 def _same_as(session: Session, dropped: Fact) -> Fact:

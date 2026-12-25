@@ -5,7 +5,7 @@ import { useSigning } from "@/components/sign";
 import type { Folder } from "@/lib/schema";
 
 /** One decision about a folder settles everything that a model read in it. */
-export function Folders({ folders, role }: { folders: Folder[]; role: string }) {
+export function Folders({ folders, role }: { folders: Folder[]; role?: string }) {
   const { sign, window } = useSigning(() => {});
   if (folders.length === 0) return null;
   return (

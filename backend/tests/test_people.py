@@ -10,9 +10,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
+from conftest import as_service
+from factkeeper.api.app import create_app
 from factkeeper.cli import app as cli
 from factkeeper.config import Settings
 from factkeeper.db.models import AuditEvent, FactQuote, Signature, Workspace
+from helpers import TopicEmbedder
 from passkey import Device, Signer
 from test_facts import Facts
 
@@ -83,7 +86,6 @@ def test_from_the_first_passkey_to_an_approved_fact(client: TestClient) -> None:
 
 PRIVATE = [
     ("GET", "/v1/me"),
-    ("GET", "/v1/inbox"),
     ("GET", "/v1/access"),
     ("GET", "/v1/activity"),
     ("POST", "/v1/decisions/ask"),
@@ -121,6 +123,20 @@ def test_every_route_for_people_is_in_that_list(client: TestClient) -> None:
         and not any(one["name"] == "authorization" for one in route["parameters"])
     }
     assert wants_a_person == {*PRIVATE, ("POST", "/v1/sign-out")}
+
+
+def test_a_visitor_may_look_at_the_inbox_and_change_nothing(settings: Settings) -> None:
+    public = settings.model_copy(update={"open_scopes": "recall"})
+    app = create_app(as_service(public), TopicEmbedder())
+    with TestClient(app, base_url="http://localhost") as visitor:
+        rina = Browser(visitor, "Rina")
+        token = rina.decide("create_token", name="agent", scopes=["propose"])["secret"]
+        agent = {"Authorization": f"Bearer {token}"}
+        handle = visitor.post("/v1/facts", json=PROPOSAL, headers=agent).json()["fact"]["handle"]
+        [item] = visitor.get("/v1/inbox").json()["items"]
+        assert item["fact"]["handle"] == handle
+        assert visitor.post("/v1/facts", json=PROPOSAL).status_code == 403
+        assert visitor.get("/v1/inbox", headers=agent).status_code == 403
 
 
 def test_who_did_what(client: TestClient) -> None:

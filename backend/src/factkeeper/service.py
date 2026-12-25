@@ -18,7 +18,7 @@ from factkeeper.errors import NotAllowed, NotSignedIn, Refused
 from factkeeper.extraction import Extractor, Step
 from factkeeper.identity import IdentityProvider
 from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
-from factkeeper.memory import graph, proposing, reading, recall, sync
+from factkeeper.memory import graph, inbox, proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller, interface_of
 from factkeeper.memory.views import FactView
 
@@ -122,6 +122,11 @@ class Service:
         caller.needs("recall")
         with transaction(self.engine) as session:
             return proposing.waiting(session, caller.workspace_id)
+
+    def inbox(self, caller: Caller, fact: str | None, most: int) -> inbox.Inbox:
+        caller.needs("recall")
+        with transaction(self.engine) as session:
+            return inbox.inbox(session, caller.workspace_id, most, fact)
 
     def export(self, caller: Caller, scope: str | None = None) -> list[FactView]:
         caller.needs("recall")

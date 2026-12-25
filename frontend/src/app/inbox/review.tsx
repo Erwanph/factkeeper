@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { BUTTON } from "@/components/button";
 import { LINK, Quote, Statement } from "@/components/fact";
 import { type Decision, useSigning } from "@/components/sign";
@@ -15,10 +15,11 @@ import { Edit } from "./edit";
  */
 export function Review({
   items,
-  mayDecide,
+  lookOnly,
 }: {
   items: [InboxItem, ...InboxItem[]];
-  mayDecide: boolean;
+  /** Why this person cannot decide, if they cannot. */
+  lookOnly: ReactNode;
 }) {
   const region = useRef<HTMLDivElement>(null);
   const [marks, setMarks] = useState<Record<string, Decision>>({});
@@ -61,13 +62,16 @@ export function Review({
   };
 
   const undo = () =>
-    setMarks((all) => Object.fromEntries(Object.entries(all).filter(([one]) => one !== fact.handle)));
+    setMarks((all) =>
+      Object.fromEntries(Object.entries(all).filter(([one]) => one !== fact.handle)),
+    );
 
   const approve = (replaces?: string) =>
     decide({ decision: "approve", fact: fact.handle, ...(replaces && { replaces }) });
 
-  const actions: Action[] = mayDecide
-    ? [
+  const actions: Action[] = lookOnly
+    ? []
+    : [
         {
           key: "a",
           label: ends ? `Approve, end ${ends.handle}` : "Approve",
@@ -82,8 +86,7 @@ export function Review({
         },
         { key: "e", label: "Edit", act: () => setEditing(true) },
         ...(mark ? [{ key: "u", label: "Undo", act: undo }] : []),
-      ]
-    : [];
+      ];
   const signAll = () => {
     if (decided.length > 0) sign(decided);
   };
@@ -115,16 +118,16 @@ export function Review({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p>
-            {decided.length} of {items.length} decided
-            {mayDecide ? (
+            {lookOnly
+              ? `${items.length} ${items.length === 1 ? "fact" : "facts"} to decide on. `
+              : `${decided.length} of ${items.length} decided. `}
+            {lookOnly || (
               <span className="text-faded pointer-coarse:hidden">
-                . Move with <Key>J</Key> and <Key>K</Key>.
+                Move with <Key>J</Key> and <Key>K</Key>.
               </span>
-            ) : (
-              <span className="text-faded">. As a reader you can look, but not decide.</span>
             )}
           </p>
-          {mayDecide && (
+          {!lookOnly && (
             <button
               type="button"
               aria-disabled={decided.length === 0}
@@ -238,9 +241,7 @@ function Mark({ decision }: { decision?: Decision }) {
 
 /** A key that does the same as the button. Nobody needs to see it on a phone. */
 const Key = ({ children }: { children: string }) => (
-  <kbd className="font-mono text-sm font-normal opacity-70 pointer-coarse:hidden">
-    {children}
-  </kbd>
+  <kbd className="font-mono text-sm font-normal opacity-70 pointer-coarse:hidden">{children}</kbd>
 );
 
 function Whence({ item: { kind, fact } }: { item: InboxItem }) {
