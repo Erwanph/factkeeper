@@ -8,22 +8,30 @@ from factkeeper.text.words import is_filler
 
 # A number keeps its dots, because version 1.8 is not version 18. C++ and C# keep their signs.
 _PART = re.compile(r"\d+(?:\.\d+)+|[^\W_]+[+#]*")
-_ARTICLE = re.compile(r"(?:the|an?)\s+(?=\S)", re.IGNORECASE)
+_ARTICLE = re.compile(r"^(?:the|an?)\s+(?=\S)", re.IGNORECASE)
 _MARKUP = re.compile(r"\[([^\]]*)\]\([^)]*\)|[*`]")
 _IN_BRACKETS = re.compile(r"\s*\(([^()]+)\)")
 _LONGEST_NAME = 5  # words
+# Here the last letter stands for "secure", and HTTPS is something else than HTTP.
+_SECURE = {"amqps", "ftps", "https", "imaps", "ldaps", "mqtts", "smtps"}
 
 
 def key(name: str) -> str:
-    """The same text for every way of writing one name. It is compared, and never shown."""
-    parts = _PART.findall(_ARTICLE.sub("", unicodedata.normalize("NFKC", name).strip(), count=1))
+    """The same text for every way of writing one name. It is compared, and never shown.
+
+    The database keeps it with every name. Once somebody has facts, a change here needs a migration
+    that works out entity_aliases.key again.
+    """
+    name = unicodedata.normalize("NFKC", name).replace("♯", "#").strip()
+    parts = _PART.findall(_ARTICLE.sub("", name))
     if parts and _is_plural(parts[-1]):
         parts[-1] = parts[-1][:-1]
     return "".join(parts).casefold()
 
 
 def _is_plural(word: str) -> bool:
-    return len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is"))
+    ends = word.endswith("s") and not word.endswith(("ss", "us", "is", "js"))
+    return ends and len(word) > 3 and word.casefold() not in _SECURE
 
 
 def abbreviations(text: str) -> dict[str, str]:

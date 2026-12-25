@@ -12,6 +12,9 @@ from factkeeper.text.names import abbreviations, key, spans
         ("risk-veto", "riskVeto"),
         ("GitHub", "the Github"),
         ("Node.js", "NodeJS"),
+        ("Node.js", "Nodejs"),
+        ("Kafka Connect", "kafka-connect"),
+        ("C#", "C♯"),
         ("feature flags", "Feature flag"),
         ("simpler.grants.gov", "Simpler Grants gov"),
         ("ＡＷＳ", "AWS"),  # noqa: RUF001 (full-width letters are the point)
@@ -26,6 +29,9 @@ def test_these_are_one_name(one: str, other: str) -> None:
     [
         ("PostgreSQL 1.8", "PostgreSQL 18"),
         ("C++", "C"),
+        ("C♯", "C"),
+        ("HTTPS", "HTTP"),
+        ("https", "http"),
         ("AWS", "AW"),
         ("access", "acces"),
         ("Redis", "Redi"),
