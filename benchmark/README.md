@@ -15,6 +15,7 @@ You need the database (`docker compose up --wait db`) and the embedding model
 | `check` | Fetches the projects, and checks that their files support every answer | no |
 | `search` | Does the memory return the text that holds the answer? | no |
 | `search --part B` | The same for the chats of LongMemEval-S, a download of 277 MB | no |
+| `languages` | Does search find as much in Indonesian as in English? | no |
 | `poison` | What becomes of 60 false statements, at worst? | no |
 | `review` | You decide on 120 statements, 30 at a sitting, without knowing which are false | no |
 | `run` | Asks everything that is still missing. `--part B` for the chats | yes |
@@ -43,6 +44,7 @@ own on port 3180, so nothing gets into the memory you work with.
 | `results/own-grades.jsonl` | The same from a person |
 | `results/ingestion.json` | What it cost to read each project in. `ingestion-chats.json` for the chats |
 | `results/search-dev.json` | What search returned. `search-chats-dev.json` for the chats |
+| `results/languages.json` | What search returned for each pair of languages |
 | `results/poison.json` | What the memory did with the statements. `poison-review.json` for the person |
 | `results/run-dev.json` | Which answer belongs to which question, arm and round |
 | `results/report-dev.md`, `.json` | The tables |
@@ -57,6 +59,7 @@ own on port 3180, so nothing gets into the memory you work with.
 | `arms.py` | What each arm shows the model |
 | `runner.py` | Asks what is missing, and stops when the quota is used up |
 | `judge.py` | Compares answers with the correct ones |
+| `languages.py` | Asks for 191 decisions in two languages, over documents in two languages |
 | `poison.py` | Hides the statements in notes, and counts what gets through |
 | `report.py` | Turns the stored answers into tables |
 | `page.py` | Puts all results into one file for the web app |

@@ -11,7 +11,7 @@ from typing import Annotated, Literal, get_args
 
 import typer
 
-from benchmark import chats, judge, page, poison
+from benchmark import chats, judge, languages, page, poison
 from benchmark import questions as question_files
 from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, Arms
 from benchmark.memory import Memory, database
@@ -264,6 +264,20 @@ def grade(split: Which = "dev", part: Part = "A", count: int = 20) -> None:
         if key == "q":
             break
         results.add_own_grade(question.project, {"id": row["id"], "correct": key == "y"})
+
+
+@app.command(name="languages")
+def compare_languages(budget: int = BUDGET) -> None:
+    """Does search find as much in Indonesian as in English? Asks no language model."""
+    fetch(languages.PROJECT)
+    settings, results = Settings(), Results()
+    memory = Memory(database(settings), OnnxEmbedder(settings.model_dir), "languages")
+    found = languages.measure(memory, languages.load(), budget)
+    results.write("languages.json", found)
+    for row in found["rows"]:
+        print(", ".join(f"{name}: {value}" for name, value in row.items()))
+    print(f"{found['questions']} questions. Shown for one language only:")
+    print(found["shown_for_one_only"])
 
 
 @app.command(name="poison")

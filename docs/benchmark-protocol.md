@@ -84,6 +84,15 @@ by the quota and not by what the rounds before have shown.
 compared on the English questions. The Indonesian twins measure two things: whether search returns
 the supporting lines, which needs no model call, and whether A2 and A4 still answer correctly.
 
+**Documents in two languages.** The repositories above are documented in English, and 18 questions
+are too few to compare languages. [ahliweb/awcms](https://github.com/ahliweb/awcms) (MIT) keeps
+every one of its decisions in both languages, at commit `83c128d0`. The title of a decision is the
+question, and what stands below the title is the document. So each question is asked in both
+languages, over documents in both. The report says how often recall shows a part of the right
+decision within 800 tokens, and how often it comes first. A document that only mentions the right
+decision counts as wrong. Decisions with the same title in both languages stay in the memory and are
+not asked for. No setting is tuned on this data.
+
 ## Part B: LongMemEval-S
 
 The [cleaned version](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned) has 500
@@ -301,5 +310,8 @@ shows another text.
   and is split into what the memory does, what a person does and what a model does. The first of
   these is measured. A chat history is read in one request. Part B needs more requests than the
   first estimate said, because the facts of each history are also compared.
+- 25 December 2026: decisions in two languages, to measure what the language costs. The rule and the
+  code were written before the first run and not changed after it. They were committed after it,
+  because the secret scan had stopped that commit.
 - 25 December 2026: how names are matched is measured with names from Wikidata. The labels are still
   needed for things and relations.

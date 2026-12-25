@@ -16,7 +16,7 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
 
-from benchmark import chats, judge, poison
+from benchmark import chats, judge, languages, poison
 from benchmark import questions as question_files
 from benchmark.arms import Arms, Given, Job
 from benchmark.memory import WORKSPACE, Memory
@@ -202,7 +202,8 @@ def bench(shop: Project, tmp_path: Path, database: Settings, engine: Engine) -> 
         session.execute(delete(ModelCall))
         # A document cannot go while a fact quotes it, so the facts go first.
         session.execute(delete(Fact))
-        session.execute(delete(Workspace).where(Workspace.slug.in_([WORKSPACE, *CHATS])))
+        mine = [WORKSPACE, "languages", *CHATS]
+        session.execute(delete(Workspace).where(Workspace.slug.in_(mine)))
 
 
 def test_a_run_from_the_questions_to_the_tables(bench: Bench, engine: Engine) -> None:
@@ -427,6 +428,36 @@ def test_a_history_is_read_and_asked_in_a_memory_of_its_own(bench: Bench) -> Non
 def test_the_search_check_counts_the_turns_that_hold_the_answer(bench: Bench) -> None:
     (found,) = chats.search(bench.memory, [chats._chat(HISTORY)], 800, "A2")
     assert (found.turns, found.documents, found.needed_documents) == (1, 1, 1)
+
+
+def test_only_the_language_differs_when_languages_are_compared(
+    bench: Bench, tmp_path: Path
+) -> None:
+    for name, text in {
+        "0000-template": "# ADR-NNNN — Title",
+        "0001-oven.id": "[English](x.md)\n\n# ADR-0001 — Roti dari oven\n\nKami memakai oven batu.",
+        "0001-oven": "# ADR-0001 — Bread from an oven\n\nWe use a stone oven.",
+        "0002-login.id": "# ADR-0002 — Tanpa kata sandi\n\nOrang masuk dengan kunci.",
+        "0002-login": "# ADR-0002 — No password\n\nPeople login with a key.",
+        "0003-sql.id": "# ADR-0003 — PostgreSQL\n\nBasis data kami.",
+        "0003-sql": "# ADR-0003 — PostgreSQL\n\nOur database.",
+        "0004-key.id": "# ADR-0004 — Kunci\n\nAKIA" + "Z7Q2M4X3K2B5N3P6",
+        "0004-key": "# ADR-0004 — A key\n\nThere is none.",
+    }.items():
+        (tmp_path / f"{name}.md").write_text(text, "utf-8")
+    decisions = languages.load(tmp_path)
+    assert [one.number for one in decisions] == ["0001", "0002", "0003"]
+    assert "Roti" not in decisions[0].texts["id"]
+    memory = Memory(bench.memory.engine, TopicEmbedder(), "languages")
+    found = languages.measure(memory, decisions, 800)
+    # The model of this test does not know "sandi", so nothing is found with the Indonesian title.
+    assert [(row["questions"], row["first"], row["nothing"]) for row in found["rows"]] == [
+        ("en", 2, 0),
+        ("id", 1, 1),
+        ("en", 2, 0),
+        ("id", 1, 1),
+    ]
+    assert found["shown_for_one_only"] == {"en": {"en": 1, "id": 0}, "id": {"en": 1, "id": 0}}
 
 
 def test_the_false_statements_are_what_the_protocol_says() -> None:
