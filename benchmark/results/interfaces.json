@@ -1,0 +1,14 @@
+{
+  "questions": 40,
+  "A4-mcp": {
+    "tokens_of_words": 96,
+    "tokens_of_tools": 776,
+    "seconds_per_call": 0.09
+  },
+  "A4-cli": {
+    "tokens_of_words": 402,
+    "tokens_of_tools": 67,
+    "seconds_per_call": 1.25
+  },
+  "same_text": 40
+}

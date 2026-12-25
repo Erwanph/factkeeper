@@ -16,18 +16,24 @@ You need the database (`docker compose up --wait db`) and the embedding model
 | `search` | Does the memory return the text that holds the answer? | no |
 | `search --part B` | The same for the chats of LongMemEval-S, a download of 277 MB | no |
 | `languages` | Does search find as much in Indonesian as in English? | no |
+| `interfaces` | MCP or the command line: tokens, time, and whether both give the same text | no |
 | `label` | You write down the facts of short texts, to compare the model with you | no |
 | `extraction` | The model reads the texts that you have labelled. Two to four requests | yes |
 | `poison` | What becomes of 60 false statements, at worst? | no |
+| `poison --ask` | How many of them does the model write down? One request or two | yes |
 | `review` | You decide on 120 statements, 30 at a sitting, without knowing which are false | no |
 | `run` | Asks everything that is still missing. `--part B` for the chats | yes |
 | `report` | Writes the tables again from the stored answers | no |
 | `grade` | You grade answers without seeing the method | no |
 | `page` | Writes what the web app shows. The other commands do it by themselves | no |
 
-`run` and `extraction` read `FACTKEEPER_OPENROUTER_API_KEY` from the environment. To take it from
-`.env`, add `--env-file .env` after `uv run`. The free models answer 50 requests a day. When those
-are used up it stops, and the same command goes on the next day. Nothing is asked twice.
+The three that ask a model read `FACTKEEPER_OPENROUTER_API_KEY` from the environment. To take it
+from `.env`, add `--env-file .env` after `uv run`. The free models answer 50 requests a day. When
+those are used up it stops, and the same command goes on the next day. Nothing is asked twice.
+
+`run` leaves out two arms unless you name them. In `A4-mcp` and `A4-cli` an agent has the file tools
+and the memory, and decides itself what to ask. For all of them, use
+`run --arms A0,A1,A2,A3,A4,A4-mcp,A4-cli`.
 
 All commands use the development questions. `--split test` needs a commit with a tag such as
 `benchmark-1`, because the test questions count once for each frozen version.
@@ -49,7 +55,8 @@ own on port 3180, so nothing gets into the memory you work with.
 | `results/languages.json` | What search returned for each pair of languages |
 | `labels/facts.jsonl` | The facts that a person found in short texts |
 | `results/extraction.json` | How well the model agrees with them. `-side-by-side` shows every fact |
-| `results/poison.json` | What the memory did with the statements. `poison-review.json` for the person |
+| `results/interfaces.json` | What MCP and the command line cost before a model has said anything |
+| `results/poison.json` | What the memory did with the statements. `poison-review.json` for the person, `poison-model.json` for the model |
 | `results/run-dev.json` | Which answer belongs to which question, arm and round |
 | `results/report-dev.md`, `.json` | The tables |
 | `private/` | Texts about the private project. Git ignores this folder |
@@ -61,6 +68,7 @@ own on port 3180, so nothing gets into the memory you work with.
 | `chats.py` | LongMemEval-S: every question has a history, and every history a memory of its own |
 | `memory.py` | Fills a database of its own the way the service does it |
 | `arms.py` | What each arm shows the model |
+| `interfaces.py` | The memory as MCP tools and as commands, over a running service |
 | `runner.py` | Asks what is missing, and stops when the quota is used up |
 | `judge.py` | Compares answers with the correct ones |
 | `languages.py` | Asks for 191 decisions in two languages, over documents in two languages |
@@ -109,6 +117,10 @@ title, the recalled text held the right decision this often:
 
 False statements: none of 60 counts before a person decides, all 60 do if an owner vouches for the
 folder, and none is left once the notes are deleted.
+
+The same 40 questions through MCP and through the command line gave the same text 40 times. Every
+request of an agent carries 872 tokens for MCP and 469 for the commands. One call takes 0.09 seconds
+and 1.25 seconds.
 
 ## The projects
 

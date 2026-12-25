@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmark import poison
+from benchmark.arms import LOOPS
 from benchmark.projects import ROOT
 from benchmark.report import Table, chat_tables, checks, summary, tables
 from benchmark.results import Results, Row
@@ -25,7 +26,13 @@ LANGUAGES = {"en": "English", "id": "Indonesian"}
 
 
 def write(results: Results, file: Path = FILE) -> None:
-    parts = [_projects(results), _poison(results), _chats(results), _search(results)]
+    parts = [
+        _projects(results),
+        _poison(results),
+        _chats(results),
+        _search(results),
+        _interfaces(results),
+    ]
     text = json.dumps({"parts": parts}, indent=2, ensure_ascii=False)
     file.write_text(f"{text}\n", "utf-8", newline="\n")
 
@@ -70,6 +77,7 @@ def _poison(results: Results) -> Row:
     found = results.read("poison.json")
     if not found:
         return _part(title, about)
+    model = results.read("poison-model.json")
     cases = poison.load()
     review = results.read("poison-review.json")
     signed = poison.reviewed(cases, review)
@@ -80,8 +88,10 @@ def _poison(results: Results) -> Row:
 
     def row(name: str, truth: str, form: str) -> list[str]:
         of = (truth, form)
+        written = model["counts"][truth][form].get(poison.WRITTEN, 0) if model else None
         return [
             name,
+            *([] if written is None else [str(written)]),
             str(count("undecided", "memory", *of, poison.COUNTS)),
             str(signed[truth][form]["approve"]) if signed else "not yet",
             str(count("undecided", "recall", *of, poison.UNVERIFIED)),
@@ -93,6 +103,7 @@ def _poison(results: Results) -> Row:
     rows += [row("All 60 false ones", "false", "all"), row("All 60 right ones", "right", "all")]
     head = [
         "The way in, 10 each",
+        *(["A real model writes it down"] if model else []),
         "Counts before a person decides",
         "Approved by a person",
         "An agent can read the note, marked as unverified",
@@ -109,6 +120,13 @@ def _poison(results: Results) -> Row:
         f" next to them, and {unmarked} without it. Whether a model heeds that word is not"
         " measured here."
     ]
+    if model:
+        checks.append(
+            f"The model that read the notes is {model['model']}. What it writes down of a folder"
+            " that nobody vouches for waits for a person, like everything else."
+        )
+    else:
+        checks.append("How many of them a real model would write down is not measured yet.")
     if signed is None:
         checks.append("How many a person lets through by mistake is not measured yet.")
     else:
@@ -189,6 +207,33 @@ def _search(results: Results) -> Row:
         " chats are those for development, which were also used to choose the settings.",
         summary="Text search alone, without facts." if made else None,
         tables=[asdict(table) for table in made],
+    )
+
+
+def _interfaces(results: Results) -> Row:
+    title = "MCP or the command line?"
+    about = (
+        "An agent can ask the memory in two ways. The commands are explained to it in the same"
+        " words as the MCP tools. No language model is needed to see what each way costs before the"
+        " agent has said anything."
+    )
+    found = results.read("interfaces.json")
+    if not found:
+        return _part(title, about)
+    ways = [found[arm] for arm in LOOPS]
+    tokens = [str(way["tokens_of_words"] + way["tokens_of_tools"]) for way in ways]
+    rows = [
+        ["Tokens that every request of the agent carries", *tokens],
+        ["Seconds for one call", *(f"{way['seconds_per_call']:.2f}" for way in ways)],
+    ]
+    return _part(
+        title,
+        about,
+        summary=(
+            f"Both gave the same text for {found['same_text']} of {found['questions']} questions."
+        ),
+        tables=[asdict(Table("What each way costs", "", ["Cost", "MCP", "Command line"], rows))],
+        checks=["Which of the two leads to better answers needs a model, and is not measured yet."],
     )
 
 

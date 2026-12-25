@@ -23,7 +23,8 @@ from mcp.shared.exceptions import MCPError
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
-from conftest import as_service, serve
+from benchmark.interfaces import serve
+from conftest import as_service
 from factkeeper import programs
 from factkeeper.api.app import create_app
 from factkeeper.config import Settings

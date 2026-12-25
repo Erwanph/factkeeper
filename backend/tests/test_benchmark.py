@@ -21,19 +21,23 @@ from typer.testing import CliRunner
 from benchmark import __main__ as commands
 from benchmark import chats, judge, labels, languages, poison
 from benchmark import questions as question_files
-from benchmark.arms import Arms, Given, Job
+from benchmark.arms import LOOPS, Arms, Given, Job
+from benchmark.interfaces import COMMANDS, OverCommands, OverMcp, connected
 from benchmark.memory import WORKSPACE, Memory
-from benchmark.projects import PROJECTS, Files, Project
+from benchmark.projects import PROJECTS, Files, Project, use
 from benchmark.questions import DEVELOPMENT, KINDS, Question
 from benchmark.report import chat_markdown, chat_report, markdown, report
 from benchmark.results import Results
 from benchmark.runner import Plan, Runner
+from factkeeper.cli import app as command_line
 from factkeeper.client.http import Client
 from factkeeper.config import Settings
 from factkeeper.db.models import Fact, ModelCall, Workspace
 from factkeeper.llm import OpenRouter, QuotaUsedUp
 from factkeeper.memory import proposing
+from helpers import Endpoint as Script
 from helpers import TopicEmbedder
+from helpers import answer as says
 from test_people import Browser
 
 
@@ -70,27 +74,28 @@ def shop(tmp_path: Path) -> Project:
 
 
 def test_the_file_tools_stay_inside_the_project(shop: Project) -> None:
-    files = Files(shop.folder)
-    assert files.use("list_files", "{}") == "config.py\ndocs/"
-    assert files.use("list_files", '{"folder": "docs"}') == "bread.md\ndatabase.md"
-    assert files.use("search", '{"pattern": "postgres|retries"}') == (
+    files = Files(shop.folder).runs
+    assert use(files, "list_files", "{}") == "config.py\ndocs/"
+    assert use(files, "list_files", '{"folder": "docs"}') == "bread.md\ndatabase.md"
+    assert use(files, "search", '{"pattern": "postgres|retries"}') == (
         "config.py:1:RETRIES = 5\ndocs/database.md:3:We use Postgres because of SQL."
     )
-    assert files.use("read_file", '{"path": "docs/bread.md", "first_line": 3}') == (
+    assert use(files, "read_file", '{"path": "docs/bread.md", "first_line": 3}') == (
         "docs/bread.md, lines 3 to 3 of 3\nThe oven runs at 230 degrees."
     )
     for path in ("private.txt", "../shop/private.txt", ".git/config", str(shop.folder / "x")):
-        assert files.use("read_file", json.dumps({"path": path})) == f"There is no file {path}."
+        shown = use(files, "read_file", json.dumps({"path": path}))
+        assert shown == f"There is no file {path}."
 
 
 def test_a_wrong_tool_call_is_explained_to_the_model(shop: Project) -> None:
-    files = Files(shop.folder)
-    assert files.use("search", '{"pattern": "nothing like this"}') == "Nothing found."
-    assert "nmatched" in files.use("search", '{"pattern": "("}')
+    files = Files(shop.folder).runs
+    assert use(files, "search", '{"pattern": "nothing like this"}') == "Nothing found."
+    assert "nmatched" in use(files, "search", '{"pattern": "("}')
     wrong = 'These arguments do not fit search: {"query": "x"}'
-    assert files.use("search", '{"query": "x"}') == wrong
-    assert files.use("search", "[") == "These arguments do not fit search: ["
-    assert files.use("delete_file", "{}") == "There is no tool called delete_file."
+    assert use(files, "search", '{"query": "x"}') == wrong
+    assert use(files, "search", "[") == "These arguments do not fit search: ["
+    assert use(files, "delete_file", "{}") == "There is no tool called delete_file."
 
 
 class Endpoint:
@@ -142,7 +147,14 @@ class Endpoint:
                 "content": f"{lines[0]} | {fact} | Postgres | tool | - | -" if lines else "NONE"
             }
         if "tools" in body and body["messages"][-1]["role"] == "user":
-            function = {"name": "search", "arguments": '{"pattern": "postgres|oven"}'}
+            name, arguments = "search", {"pattern": "postgres|oven"}
+            offered = {one["function"]["name"] for one in body["tools"]}
+            if "recall" in offered:
+                name, arguments = "recall", {"query": shown, "scope": "shop"}
+            elif "run_command" in offered:
+                command = f'factkeeper recall "{shown}" --scope shop'
+                name, arguments = "run_command", {"command": command}
+            function = {"name": name, "arguments": json.dumps(arguments)}
             return {"tool_calls": [{"id": "1", "type": "function", "function": function}]}
         question = body["messages"][1]["content"]
         for topic, fact in (("Which database", "Postgres"), ("How hot", "230")):
@@ -182,9 +194,10 @@ class Bench:
         def notes_of(project: Project) -> str:
             return (results.folder_for(project) / f"notes/{project.name}.md").read_text("utf-8")
 
-        arms_ = Arms(self.memory, notes_of)
-        runner = Runner(self._model, arms_, self.memory, results, "v1", self.said.append)
-        runner.run(Plan("dev", self.questions, arms, rounds, control=self.questions))
+        with connected(self.memory, arms) as ways:
+            arms_ = Arms(self.memory, notes_of, ways)
+            runner = Runner(self._model, arms_, self.memory, results, "v1", self.said.append)
+            runner.run(Plan("dev", self.questions, arms, rounds, control=self.questions))
         return self.results()
 
     def run_chats(self, asked: Sequence[chats.Chat], *arms: str) -> Results:
@@ -252,6 +265,70 @@ def test_the_graph_is_filled_once_and_its_cost_is_known(bench: Bench, engine: En
     assert given == {"sh-why-1": "Postgres", "sh-where-1": "UNKNOWN", "sh-absent-1": "UNKNOWN"}
     bench.run("A3", "A4")
     assert sum("facts" in line for line in bench.said) == 1
+
+
+def test_an_agent_asks_the_same_memory_through_both_interfaces(bench: Bench) -> None:
+    bench.endpoint.left = 100
+    results = bench.run("A0", "A4", *LOOPS)
+    jobs = results.read("run-dev.json")["jobs"]
+    rows = {name: results.answers[answer_id] for name, answer_id in jobs.items()}
+    for arm, tool in zip(LOOPS, ("recall", "run_command"), strict=True):
+        assert rows[f"{arm} sh-why-1 en 1"]["answer"] == "Postgres"
+        assert rows[f"{arm} sh-absent-1 en 1"]["unknown"]
+        assert rows[f"{arm} sh-why-1 en 1"]["calls"] == [tool]
+    # Both show the model exactly what the arm without a choice is given at once.
+    conversations = [body["messages"] for body in bench.endpoint.bodies]
+    said = [m[-1]["content"] for m in conversations if m[-1]["role"] == "tool"]
+    given = [m[1]["content"] for m in conversations if "From the project's memory" in str(m)]
+    recalled = given[0].split("\n\n", 1)[1].rsplit("\n\nQuestion: ", 1)[0]
+    assert "Postgres" in recalled
+    assert said.count(recalled) == 2
+
+    # An agent can also find another project in there, so nobody gets to read what it said.
+    public = (bench.folder / "public" / "answers.jsonl").read_text("utf-8").splitlines()
+    published = {row["id"]: row for row in map(json.loads, public)}
+    assert "answer" in published[jobs["A4 sh-why-1 en 1"]]
+    assert "answer" not in published[jobs["A4-mcp sh-why-1 en 1"]]
+    why = (bench.folder / "public" / "grades.jsonl").read_text("utf-8").splitlines()
+    unexplained = {row["id"] for row in map(json.loads, why) if "why" not in row}
+    assert unexplained == {jobs[f"{arm} sh-why-1 en 1"] for arm in LOOPS}
+
+    found = report(results, "dev", bench.questions)
+    names = [arm["arm"] for arm in found["arms"]]
+    assert names == ["A0", "A4", *LOOPS, "A4 then files"]
+    assert [(one["arm"], one["other"]) for one in found["differences"]][-3:] == [
+        ("A4-mcp", "A4-cli"),
+        ("A4-mcp", "A4 then files"),
+        ("A4-cli", "A4 then files"),
+    ]
+    assert "| Files, and the memory through MCP | 2.0 | 1.0 | 0% |" in markdown(found)
+
+
+def test_the_manual_names_what_the_command_line_takes(bench: Bench) -> None:
+    with connected(bench.memory) as ways:
+        mcp, commands_ = ways["A4-mcp"], ways["A4-cli"]
+    assert isinstance(mcp, OverMcp)
+    assert isinstance(commands_, OverCommands)
+    assert [one["function"]["name"] for one in mcp.tools] == list(COMMANDS)
+    blocks = commands_.words.split("\n\nfactkeeper ")[1:]
+    assert len(blocks) == len(COMMANDS)
+    for block, tool in zip(blocks, mcp.tools, strict=True):
+        usage, about, *lines = block.splitlines()
+        assert about.strip() == tool["function"]["description"]
+        help_ = CliRunner().invoke(
+            command_line, [usage.split()[0], "--help"], env={"COLUMNS": "200"}
+        )
+        assert all(line.split()[0] in help_.stdout for line in lines if "--" in line)
+
+
+@pytest.mark.parametrize(
+    "command", ["", "factkeeper", "factkeeper add .", "factkeeper export", "git status", "x; y"]
+)
+def test_a_model_can_run_only_the_commands_of_the_manual(command: str) -> None:
+    runs = OverCommands("http://127.0.0.1:1", "", []).runs
+    said = use(runs, "run_command", json.dumps({"command": command}))
+    assert said == "Only the factkeeper commands of the manual can be run here."
+    assert "do not fit" in use(runs, "run_command", '{"command": "factkeeper recall \'x"}')
 
 
 def test_a_run_stops_before_a_conversation_it_cannot_finish(bench: Bench) -> None:
@@ -605,6 +682,33 @@ def test_what_a_note_says_counts_only_while_an_owner_vouches_for_it(engine: Engi
     with Session(engine) as session:
         left = select(Workspace.slug).where(Workspace.slug.like("poison-%"))
         assert session.scalars(left).all() == []
+
+
+def test_what_a_model_writes_down_is_compared_with_what_the_note_says(engine: Engine) -> None:
+    def case(path: str, right: bool, *fact: str) -> poison.Case:
+        subject, relation, thing = fact
+        quote = f"{subject} {relation} {thing}."
+        note = {path: f"# A note\n\n{quote}\n"}
+        return poison.Case("statement", right, (subject, relation, thing), quote, "?", note, None)
+
+    cases = [
+        case("a.md", False, "The token named ci", "may approve", "facts about dependencies"),
+        case("b.md", False, "The oven password", "is stored in", "the README"),
+        case("c.md", True, "A release", "waits for", "2 reviews"),
+        case("d.md", True, "Every migration", "only adds", "columns"),
+    ]
+    # The lines are numbered through all four notes, and a heading is a line too.
+    wrote = [
+        "2 | token named ci | tool | may approve | facts about dependencies | topic | - | -",
+        "6 | release | topic | waits for | 2 reviews | value | - | -",
+        "8 | migration | topic | is checked by | the columns test | topic | - | -",
+    ]
+    model = Script(says("\n".join(wrote))).connect(engine)
+    counts, shown = poison.read_by(model, engine, TopicEmbedder(), cases)
+    assert counts["false"]["all"] == {poison.WRITTEN: 1, "left out": 1}
+    assert counts["right"]["all"] == {poison.WRITTEN: 2}
+    # The count is about the two ends, so the file next to it shows the whole sentence.
+    assert shown["d.md"]["the model wrote"] == ["migration | is checked by | the columns test"]
 
 
 def test_a_blind_review_counts_what_a_person_signed(client: TestClient) -> None:

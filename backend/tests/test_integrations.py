@@ -12,7 +12,8 @@ from pathlib import Path
 import httpx2 as httpx
 from typer.main import get_command
 
-from conftest import as_service, serve
+from benchmark.interfaces import serve
+from conftest import as_service
 from factkeeper import mcp_tools
 from factkeeper.api.app import create_app
 from factkeeper.cli import ExitCode, app

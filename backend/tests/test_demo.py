@@ -6,7 +6,8 @@ import httpx2 as httpx
 import pytest
 
 import demo.__main__ as demo
-from conftest import as_service, serve
+from benchmark.interfaces import serve
+from conftest import as_service
 from factkeeper.api.app import create_app
 from factkeeper.client.http import Client
 from factkeeper.client.syncing import send_folder

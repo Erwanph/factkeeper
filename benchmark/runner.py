@@ -13,7 +13,7 @@ from hashlib import sha256
 from pydantic import BaseModel, ConfigDict
 
 from benchmark import judge
-from benchmark.arms import SYSTEM, Answered, Arms, Job
+from benchmark.arms import LOOPS, SYSTEM, Answered, Arms, Job
 from benchmark.chats import SCOPE, Chat
 from benchmark.memory import Memory
 from benchmark.projects import Project
@@ -102,7 +102,7 @@ class Runner:
         for project in projects.values():
             if "A1" in plan.arms:
                 self._write_notes(project)
-            if {"A3", "A4"} & set(plan.arms):
+            if {"A3", "A4", *LOOPS} & set(plan.arms):
                 self._read_facts(project)
         jobs = {job.name: (job, self._arms.given(job)) for job in plan.jobs()}
         ids = {name: given.id_for(self._model.model, job) for name, (job, given) in jobs.items()}
@@ -215,6 +215,8 @@ class Runner:
                 "answer": answered.text,
                 "unknown": answered.unknown,
                 "outcome": answered.outcome,
+                "calls": answered.calls,
+                "private": job.arm in LOOPS,
                 "steps": [list(astuple(step)[:3]) for step in answered.steps],
                 "list_price_usd": str(used.list_price_usd),
                 "billed_usd": str(used.billed_usd),

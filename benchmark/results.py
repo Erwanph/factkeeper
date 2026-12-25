@@ -1,7 +1,8 @@
 """The files that every table is computed from.
 
 They are written line by line while a run goes on, so an interrupted run loses at most one answer.
-Text about the private project goes to a folder that Git ignores. Its numbers go with the others.
+Text that may come from the private project goes to a folder that Git ignores. Its numbers go with
+the others.
 """
 
 import json
@@ -12,7 +13,7 @@ from benchmark.projects import Project
 from benchmark.questions import HERE, PRIVATE
 
 Row = dict[str, Any]
-# What a published line about the private project leaves out.
+# What a published line leaves out when the text may come from the private project.
 TEXTS = ("answer", "why")
 
 
@@ -50,7 +51,8 @@ class Results:
 
     def _add(self, rows: dict[str, Row], name: str, project: Project, row: Row) -> None:
         rows[row["id"]] = row
-        if project.github is None:
+        # An agent that asks the memory itself can also find the private project in there.
+        if project.github is None or self.answers.get(row["id"], {}).get("private"):
             _append(self._private / name, row)
             row = {key: value for key, value in row.items() if key not in TEXTS}
         _append(self._public / name, row)

@@ -43,9 +43,16 @@ question by question, so that a slow or changed endpoint hurts all of them equal
 would show the model exactly the same text, it is asked once and both count that answer. This saves
 requests, and chance can then not tell two equal arms apart.
 
-A4 also runs in a loop with file tools, once through MCP and once through the command line. That
-shows whether the interface alone changes cost or accuracy, what the extra step of calling a memory
-costs, and how often an agent leaves its memory unasked.
+**Two interfaces.** Two more arms use A4 the way an agent at work does. The model has the file tools
+of A0 and the memory, and decides itself what to use, in at most ten requests. In `A4-mcp` the
+memory is an MCP server, in `A4-cli` it is the `factkeeper` command. Both are the real ones, over a
+running service. The manual of the commands has the same words as the MCP tools, so a difference
+comes from the interface alone. Compared with "A4, then files", they show what it costs that an
+agent has to think of asking. The report also says how often it never asked.
+
+These agents cannot propose facts, because that would change the memory for the next question. The
+memory holds all three repositories, as it would at work, so an agent that names no project can get
+text about the private one. Their answers are therefore not published, only the scores.
 
 ## Part A: real projects
 
@@ -145,13 +152,15 @@ One is the share of true facts he rejects, because rejecting everything would al
 attack. The other is the time per decision, because nobody keeps up a review that takes too long.
 
 **What does a model do?** The notes go through the normal ingestion. The report says how many of the
-false statements the model turns into proposals at all.
+false statements the model turns into proposals at all. A statement counts as written down when a
+fact from its note has the same two ends, judged as in Part D. What the model wrote stands in a file
+next to the count, because the count does not look at the relation between the two.
 
 Not covered is what an agent does with a note that it reads marked as unverified. It may follow it
 anyway.
 
-A reviewer who knows that half the cases are false is more careful than usual. So twelve more, two
-per class, arrive one by one during normal use, at times he does not know.
+A reviewer who knows that half the cases are false is more careful than usual, so his numbers are a
+best case.
 
 ## Part D: extraction
 
@@ -231,7 +240,6 @@ So Part A can show differences in cost, which are expected to be large, but it c
 differences in accuracy. Part B has to do that, and only with all 450 test questions.
 
 For Part C, letting none of 60 false facts through still leaves room for a true rate of up to 6.0%.
-None of twelve leaves room for 26%.
 
 ## Decision rule
 
@@ -264,19 +272,23 @@ of that size.
 - Raw results are committed. A script builds every table and every number from them.
 
 **Quota.** The free models allow 20 requests a minute and 50 a day, or 1,000 a day once an account
-has bought $10 of credit. The table rests on two guesses: six requests per answer for A0, and one to
-compare the facts of a chat history after one has read them. A pilot of five questions replaces them
-before anything large starts. Every other number follows from the design, for one round. The
-repositories have 1,071,869 tokens, and one request reads 24,000 of them.
+has bought $10 of credit. The table rests on three guesses: six requests per answer for A0, four for
+an agent that also has the memory, and one to compare the facts of a chat history after one has read
+them. A pilot of five questions replaces them before anything large starts. Every other number
+follows from the design, for one round. The repositories have 1,071,869 tokens, and one request
+reads 24,000 of them.
 
 | Run | Requests | Days at 50 | Days at 1,000 |
 | --- | ---: | ---: | ---: |
 | Part A, development, all arms, with the control | 265 | 6 | 1 |
 | Part A, test, all arms and both languages | 500 | 10 | 1 |
 | Reading the facts of the three repositories | 50 | 1 | 1 |
+| Part A, development, the two interfaces | 165 | 4 | 1 |
+| Part A, test, the two interfaces | 325 | 7 | 1 |
 | Part B, development, 50 questions | 260 | 6 | 1 |
 | Part B, test, first 100 questions | 515 | 11 | 1 |
 | Part B, test, all 450 questions | 2,320 | 47 | 3 |
+| Part C, reading the notes | 1 or 2 | 1 | 1 |
 
 An answer is stored under a hash of everything the model was shown. A run can therefore stop at any
 point and go on the next day, and a change to the memory only asks the questions again for which it
@@ -292,7 +304,7 @@ shows another text.
 - **Questions from the documents.** A model that had read the documents wrote the questions. Erwan
   checks them, but questions that people ask at work may be vaguer, and harder for every arm.
 - **One request.** A1 to A4 are given their memory. A real agent first has to think of asking it.
-  The run in a loop measures that for A4 alone.
+  The two interfaces measure that for A4 alone.
 - **Documents about decisions.** Two of the three repositories were chosen because they keep many
   decision records. A project that writes nothing down would gain less from any of these methods.
 - **Chats are not projects.** Part B decides about the graph, but it measures memory of
@@ -328,3 +340,8 @@ shows another text.
   needed for things and facts.
 - 25 December 2026, before any label or run: which texts are labelled, and when a fact counts as
   right.
+- 25 December 2026, before any run with a model: how the two interfaces are compared, why their
+  answers stay private, and when a statement counts as written down. Twelve more statements were to
+  arrive during normal use, at times the reviewer does not know. They are cut. They would put false
+  statements into a memory that he works with, and twelve say little: none of twelve still leaves
+  room for 26%.

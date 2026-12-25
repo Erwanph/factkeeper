@@ -54,7 +54,7 @@ class Said:
         return f"{ends[0]} | {self.relation} | {ends[1]}"
 
 
-Facts = dict[str, list[Said]]  # by section
+Facts = dict[str, list[Said]]  # by section or document
 
 
 def sections(decisions: Sequence[Decision]) -> list[Section]:
@@ -147,7 +147,16 @@ def read(memory: Memory, model: OpenRouter, chosen: Sequence[Section]) -> None:
 
 
 def found(memory: Memory) -> Facts:
-    """What the model has read, with all names under which the memory knows each thing."""
+    """What the model has read in each section."""
+    return {
+        f"{path.removesuffix('.md')} {language}": facts
+        for language in LANGUAGES
+        for path, facts in written_down(memory, _scope(language)).items()
+    }
+
+
+def written_down(memory: Memory, scope: str) -> Facts:
+    """By document, with all names under which the memory knows each thing."""
     facts: Facts = {}
     with memory.transaction() as session:
         workspace = memory.caller.workspace_id
@@ -158,25 +167,22 @@ def found(memory: Memory) -> Facts:
             )
         ):
             names.setdefault(entity, set()).add(alias)
-        for language in LANGUAGES:
-            rows = session.execute(
-                select(Document.path, Fact)
-                .distinct()
-                .join(FactQuote, FactQuote.document_id == Document.id)
-                .join(Fact, Fact.id == FactQuote.fact_id)
-                .join(Source, Source.id == Document.source_id)
-                .where(Source.workspace_id == workspace, Source.name == _scope(language))
-                .order_by(Fact.id)
+        rows = session.execute(
+            select(Document.path, Fact)
+            .distinct()
+            .join(FactQuote, FactQuote.document_id == Document.id)
+            .join(Fact, Fact.id == FactQuote.fact_id)
+            .join(Source, Source.id == Document.source_id)
+            .where(Source.workspace_id == workspace, Source.name == scope)
+            .order_by(Fact.id)
+        )
+        for path, fact in rows:
+            thing = names[fact.object_id] if fact.object_id else {fact.object_text or ""}
+            is_value = fact.object_id is None
+            one = Said(
+                frozenset(names[fact.subject_id]), fact.predicate, frozenset(thing), is_value
             )
-            for path, fact in rows:
-                thing = names[fact.object_id] if fact.object_id else {fact.object_text or ""}
-                one = Said(
-                    frozenset(names[fact.subject_id]),
-                    fact.predicate,
-                    frozenset(thing),
-                    fact.object_id is None,
-                )
-                facts.setdefault(f"{path.removesuffix('.md')} {language}", []).append(one)
+            facts.setdefault(path, []).append(one)
     return facts
 
 
@@ -191,7 +197,7 @@ def compare(labels: Facts, others: Facts) -> dict[str, Any]:
         report[language] = {
             "sections": len(chosen),
             "things": _scores([_counts(_things(a), _things(b), _same) for a, b in pairs]),
-            "facts": _scores([_counts(a, b, _same_fact) for a, b in pairs]),
+            "facts": _scores([_counts(a, b, same_fact) for a, b in pairs]),
         }
     return report
 
@@ -201,7 +207,7 @@ def side_by_side(labels: Facts, others: Facts) -> dict[str, Any]:
     shown = {}
     for section, ours in labels.items():
         theirs = others.get(section, [])
-        pairs = _matched(ours, theirs, _same_fact)
+        pairs = _matched(ours, theirs, same_fact)
         shown[section] = {
             "both": [[str(a), str(b)] for a, b in pairs],
             "only the person": [str(one) for one in ours if one not in [a for a, _ in pairs]],
@@ -264,7 +270,7 @@ def _words(name: str) -> list[str]:
     return [word.casefold() for word in re.findall(r"\w+", name)]
 
 
-def _same_fact(one: Said, other: Said) -> bool:
+def same_fact(one: Said, other: Said) -> bool:
     """The same two ends. Which one comes first depends on the verb, so it does not matter."""
     if one.is_value or other.is_value:
         return _same(one.subject, other.subject) and _same_value(one.object, other.object)

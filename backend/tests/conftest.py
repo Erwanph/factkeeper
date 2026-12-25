@@ -5,21 +5,17 @@ laptop, a service container in CI. The database named in that URL is never touch
 """
 
 import os
-import socket
-import threading
-import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from uuid import uuid4
 
 import pytest
-import uvicorn
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, delete, insert, make_url, text
 from sqlalchemy.orm import Session
 
+from benchmark.interfaces import serve
 from factkeeper.api.app import create_app
 from factkeeper.config import Settings
 from factkeeper.db import migrate, rights
@@ -98,23 +94,6 @@ def session(engine: Engine) -> Iterator[Session]:
 @pytest.fixture
 def embedder() -> TopicEmbedder:
     return TopicEmbedder()
-
-
-@contextmanager
-def serve(app_at: Callable[[str], FastAPI]) -> Iterator[str]:
-    """Run an app on a free port. It hears its own address first, because it tells it to others."""
-    listener = socket.create_server(("127.0.0.1", 0))
-    url = f"http://127.0.0.1:{listener.getsockname()[1]}"
-    server = uvicorn.Server(uvicorn.Config(app_at(url), log_config=None))
-    thread = threading.Thread(target=server.run, args=([listener],))
-    thread.start()
-    while not server.started:
-        time.sleep(0.01)
-    try:
-        yield url
-    finally:
-        server.should_exit = True
-        thread.join()
 
 
 @pytest.fixture(scope="module")

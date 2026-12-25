@@ -9,6 +9,7 @@ rules were written before the results, and they are in the [protocol](benchmark-
 | --- | --- |
 | Do false facts get through? | Measured at its worst. How well a person tells them apart is open |
 | Does search find the text that holds the answer? | Measured on the development questions |
+| Does it matter whether an agent uses MCP or commands? | Tokens and time are measured. Which one leads to better answers is open |
 | What does a correct answer cost, and is it right? | Open, needs a language model |
 | Does the graph help? | Open, needs a language model |
 | Are names matched rightly? | Measured |
@@ -36,7 +37,9 @@ case.
   can take that decision over.
 - **The right statements fare the same.** Nothing here tells true from false. The memory only makes
   sure that somebody has to answer for a statement.
-- **What an agent does with a note marked as unverified is not measured.** It may believe it anyway.
+- **What a real model does with these notes is not measured.** It may write down fewer of the false
+  statements than a reader who believes everything. And an agent may believe a note although it is
+  marked as unverified.
 
 The paper reports that two agents stored 34% and 67% of such attacks on average. Those numbers come
 from real agents and other cases, so they cannot be compared with the table.
@@ -115,6 +118,24 @@ articles.
 - Where Wikidata could not say whether a reading is right, Claude decided. Its verdicts are in
   `benchmark/names/judged.json`, and no person has checked them.
 
+## MCP or the command line
+
+An agent can reach the memory through an MCP server or through a command. Both got the same 40
+questions, the development questions in two languages, and both gave **the same text for all 40**.
+What they cost before a model has said anything differs:
+
+| | MCP | Command line |
+| --- | ---: | ---: |
+| Tokens that every request of the agent carries | 872 | 469 |
+| Time for one call | 0.09 s | 1.25 s |
+
+- **The tokens are for telling the agent what it can do.** MCP sends an introduction and the
+  definitions of five tools. For the command it is one tool and a manual with the same words. An
+  agent sends all of it again with every request, and pays less for it when the provider caches.
+- **The command is slow because Python starts anew each time.** That alone takes about a second.
+  Next to a model that thinks for several seconds, it matters little.
+- Whether an agent uses one of them better, or forgets that it has a memory, needs a model.
+
 ## Time and size
 
 On the author's laptop, without its graphics card.
@@ -124,7 +145,6 @@ On the author's laptop, without its graphics card.
 | Reading in 361 documents with 3,380 passages | 53 seconds, no model asked, no cost |
 | One recall over 5,026 passages | 67 to 85 ms |
 | One recall over 5,000 facts, then 20,000 | 72 to 115 ms, then 183 ms |
-| What the five tools cost an agent in every session | about 730 tokens |
 
 ## What did not work
 
@@ -151,9 +171,13 @@ On the author's laptop, without its graphics card.
   things, and "https" was the same as "http". A short name was read with too few words, as in
   "Sockets Layer (SSL)". Names from Wikidata showed all of them. The rules were corrected on one
   part of the data, and the table above comes from the other.
-- **The first version had two holes, and this test found them.** The history still showed a fact
-  whose note was gone. And a true fact stayed closed after its false successor had been removed.
-  Both are fixed, and both have a test.
+- **The command failed on Windows, and no test had shown it.** A passage with an arrow in it ended
+  `factkeeper recall` with an error whenever another program read the output, which is how agents
+  use it. The tests had read the output inside Python. Preparing the comparison above showed it, and
+  now a test starts the real command.
+- **The memory had two holes, and the test with false facts found them.** The history still showed a
+  fact whose note was gone. And a true fact stayed closed after its false successor had been
+  removed. Both are fixed, and both have a test.
 
 ## What could be wrong here
 
@@ -173,6 +197,7 @@ uv run --project backend python -m benchmark search
 uv run --project backend python -m benchmark search --part B
 uv run --project backend python -m benchmark languages
 uv run --project backend python -m benchmark poison
+uv run --project backend python -m benchmark interfaces
 uv run --project backend python benchmark/names/run.py
 ```
 

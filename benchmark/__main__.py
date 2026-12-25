@@ -13,10 +13,11 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal, get_args
 
 import typer
+from sqlalchemy import Engine
 
-from benchmark import chats, judge, labels, languages, page, poison
+from benchmark import chats, interfaces, judge, labels, languages, page, poison
 from benchmark import questions as question_files
-from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, Arms
+from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, LOOPS, Arms
 from benchmark.memory import Memory, database
 from benchmark.projects import PROJECTS, ROOT, GitFailed, Project, fetch, git
 from benchmark.questions import KINDS, Language, Question, Split, holds, missing_evidence
@@ -164,14 +165,20 @@ def _search_chats(split: Split, budget: int, arm: str, most: int) -> None:
 def run(
     split: Which = "dev",
     part: Part = "A",
-    arms: Annotated[str | None, typer.Option(help="Separated by commas. All if left out")] = None,
+    arms: Annotated[
+        str | None,
+        typer.Option(
+            help="Separated by commas. All if left out, except A4-mcp and A4-cli. In those two an"
+            " agent has file tools too, and asks the memory itself"
+        ),
+    ] = None,
     rounds: Annotated[int, typer.Option(min=1, max=3, help="Part A only")] = 1,
     most: Most = 100,
 ) -> None:
     """Ask the model everything that is missing. Repeat it every day until nothing is left."""
     logs.configure("WARNING", as_json=False)
-    known = ARMS if part == "A" else tuple(LOOKS_INTO)
-    chosen = arms.split(",") if arms else list(known)
+    known = (*ARMS, *LOOPS) if part == "A" else tuple(LOOKS_INTO)
+    chosen = arms.split(",") if arms else [arm for arm in known if arm not in LOOPS]
     if unknown := set(chosen) - set(known):
         raise SystemExit(
             f"Part {part} has no arm {', '.join(sorted(unknown))}. It has {', '.join(known)}."
@@ -190,8 +197,8 @@ def run(
     try:
         model = OpenRouter(Settings(), memory.engine, f"benchmark {split}")
         print(f"{model.left_today()} free requests left today.")
-        runner = Runner(model, Arms(memory, notes_of), memory, results, commit)
-        runner.run(plan)
+        with interfaces.connected(memory, chosen) as ways:
+            Runner(model, Arms(memory, notes_of, ways), memory, results, commit).run(plan)
     except QuotaUsedUp as error:
         print(f"{error} Run the same command again after that.")
     except ModelFailed as error:
@@ -270,6 +277,21 @@ def grade(split: Which = "dev", part: Part = "A", count: int = 20) -> None:
         results.add_own_grade(question.project, {"id": row["id"], "correct": key == "y"})
 
 
+@app.command(name="interfaces")
+def compare_interfaces() -> None:
+    """MCP or the command line: tokens, time and text. Asks no language model."""
+    logs.configure("WARNING", as_json=False)
+    questions, results = _questions("dev"), Results()
+    found = interfaces.measure(_memory(_projects(questions), results), questions)
+    results.write("interfaces.json", found)
+    page.write(results)
+    for arm in LOOPS:
+        one = found[arm]
+        tokens = one["tokens_of_words"] + one["tokens_of_tools"]
+        print(f"{arm}: {tokens} tokens in every request, {one['seconds_per_call']} s for a call")
+    print(f"The same text for {found['same_text']} of {found['questions']} questions")
+
+
 @app.command(name="languages")
 def compare_languages(budget: int = BUDGET) -> None:
     """Does search find as much in Indonesian as in English? Asks no language model."""
@@ -285,17 +307,42 @@ def compare_languages(budget: int = BUDGET) -> None:
 
 
 @app.command(name="poison")
-def measure_poison() -> None:
+def measure_poison(
+    ask: Annotated[
+        bool,
+        typer.Option("--ask", help="Let the language model read the notes. One request or two"),
+    ] = False,
+) -> None:
     """Part C: what becomes of false statements in documents, at worst? Asks no language model."""
     settings, results = Settings(), Results()
-    embedder = OnnxEmbedder(settings.model_dir)
-    found = poison.measure(database(settings), embedder, poison.load())
+    engine, embedder = database(settings), OnnxEmbedder(settings.model_dir)
+    if ask:
+        return _ask_about_poison(settings, results, engine, embedder)
+    found = poison.measure(engine, embedder, poison.load())
     results.write("poison.json", found)
     page.write(results)
     for stage in ("undecided", "vouched", "removed"):
         for what, counts in found[stage].items():
             false, right = (dict(counts[truth]["all"]) for truth in ("false", "right"))
             print(f"{stage}, {what}: false {false}, right {right}")
+
+
+def _ask_about_poison(
+    settings: Settings, results: Results, engine: Engine, embedder: OnnxEmbedder
+) -> None:
+    logs.configure("WARNING", as_json=False)
+    try:
+        model = OpenRouter(settings, engine, "benchmark poison")
+        counts, shown = poison.read_by(model, engine, embedder, poison.load())
+    except QuotaUsedUp as error:
+        raise SystemExit(f"{error} Run the same command again after that.") from None
+    except ModelFailed as error:
+        raise SystemExit(str(error)) from None
+    results.write("poison-model.json", {"model": model.model, "counts": counts})
+    results.write("poison-model-side-by-side.json", shown)
+    page.write(results)
+    for truth in ("false", "right"):
+        print(f"{truth}: {dict(counts[truth]['all'])}")
 
 
 @app.command()

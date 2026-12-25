@@ -95,6 +95,7 @@
       ],
       "checks": [
         "When it searches, an agent finds 56 of the 60 false notes with the word unverified next to them, and 0 without it. Whether a model heeds that word is not measured here.",
+        "How many of them a real model would write down is not measured yet.",
         "How many a person lets through by mistake is not measured yet."
       ]
     },
@@ -305,6 +306,38 @@
         }
       ],
       "checks": []
+    },
+    {
+      "title": "MCP or the command line?",
+      "about": "An agent can ask the memory in two ways. The commands are explained to it in the same words as the MCP tools. No language model is needed to see what each way costs before the agent has said anything.",
+      "summary": "Both gave the same text for 40 of 40 questions.",
+      "bars": [],
+      "tables": [
+        {
+          "title": "What each way costs",
+          "about": "",
+          "head": [
+            "Cost",
+            "MCP",
+            "Command line"
+          ],
+          "rows": [
+            [
+              "Tokens that every request of the agent carries",
+              "872",
+              "469"
+            ],
+            [
+              "Seconds for one call",
+              "0.09",
+              "1.25"
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        "Which of the two leads to better answers needs a model, and is not measured yet."
+      ]
     }
   ]
 }

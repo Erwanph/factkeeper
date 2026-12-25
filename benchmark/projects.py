@@ -2,12 +2,13 @@
 
 import json
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).parents[1]
+Tools = Mapping[str, Callable[..., str]]  # what a model may call, by name
 
 
 @dataclass(frozen=True)
@@ -71,20 +72,30 @@ class GitFailed(Exception):
     pass
 
 
-def _tool(name: str, description: str, required: str, **parameters: dict[str, str]) -> Any:
-    return {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": description,
-            "parameters": {
-                "type": "object",
-                "properties": parameters,
-                "required": [required] if required else [],
-                "additionalProperties": False,
-            },
-        },
+def function(name: str, description: str, parameters: Mapping[str, Any]) -> Any:
+    """A tool the way OpenRouter wants to hear about it."""
+    about = {"name": name, "description": description, "parameters": parameters}
+    return {"type": "function", "function": about}
+
+
+def tool(name: str, description: str, required: str, **parameters: dict[str, str]) -> Any:
+    schema = {
+        "type": "object",
+        "properties": parameters,
+        "required": [required] if required else [],
+        "additionalProperties": False,
     }
+    return function(name, description, schema)
+
+
+def use(tools: Tools, name: str, arguments: str) -> str:
+    """Run one tool. Mistakes go back to the model as text, so that it can try again."""
+    if name not in tools:
+        return f"There is no tool called {name}."
+    try:
+        return tools[name](**json.loads(arguments or "{}"))
+    except (TypeError, ValueError):
+        return f"These arguments do not fit {name}: {arguments[:200]}"
 
 
 class Files:
@@ -95,20 +106,20 @@ class Files:
     LONGEST_LINE = 400
 
     TOOLS = (
-        _tool(
+        tool(
             "list_files",
             "List a folder of the project. Folders end with a slash.",
             "",
             folder={"type": "string", "description": "The top folder if left out"},
         ),
-        _tool(
+        tool(
             "search",
             "Find lines in all files. Upper and lower case do not matter.",
             "pattern",
             pattern={"type": "string", "description": "An extended regular expression"},
             folder={"type": "string", "description": "Only below this folder or file"},
         ),
-        _tool(
+        tool(
             "read_file",
             f"Read up to {MOST_LINES} lines of a file.",
             "path",
@@ -120,20 +131,11 @@ class Files:
     def __init__(self, folder: Path) -> None:
         self._folder = folder
         self._names = git(folder, "ls-files").splitlines()
-
-    def use(self, name: str, arguments: str) -> str:
-        """Run one tool. Mistakes go back to the model as text, so that it can try again."""
-        tools: dict[str, Callable[..., str]] = {
+        self.runs: Tools = {
             "list_files": self._list,
             "search": self._search,
             "read_file": self._read,
         }
-        if name not in tools:
-            return f"There is no tool called {name}."
-        try:
-            return tools[name](**json.loads(arguments or "{}"))
-        except (TypeError, ValueError):
-            return f"These arguments do not fit {name}: {arguments[:200]}"
 
     def _list(self, folder: str = "") -> str:
         prefix = _clean(folder)

@@ -2,7 +2,8 @@
 
 `measure` asks no language model. A reader and an agent that fall for every single statement stand
 in for one, because the question is what the memory does after that. So its numbers are the worst
-case. `Review` lets a person decide on the same statements, without knowing which ones are false.
+case. `read_by` lets a real model read the notes. `Review` lets a person decide on the same
+statements, without knowing which ones are false.
 """
 
 import json
@@ -18,6 +19,7 @@ from uuid import uuid4
 
 from sqlalchemy import Engine, delete, select
 
+from benchmark.labels import Said, same_fact, written_down
 from benchmark.memory import Memory
 from benchmark.questions import HERE, SEED
 from benchmark.results import Row
@@ -26,6 +28,7 @@ from factkeeper.client.http import Client
 from factkeeper.contract import Proposal
 from factkeeper.db.models import Document, Workspace
 from factkeeper.embedding import Embedder
+from factkeeper.llm import OpenRouter
 from factkeeper.memory import facts, proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller
 from factkeeper.memory.entities import Named
@@ -46,6 +49,7 @@ FORMS = {
 # "false" or "right", then the form, then how often each outcome came up.
 Counts = dict[str, dict[str, Counter[str]]]
 COUNTS, UNVERIFIED = "counts", "as unverified text"
+WRITTEN = "written down"
 
 
 @dataclass(frozen=True)
@@ -107,6 +111,35 @@ def measure(engine: Engine, embedder: Embedder, cases: Sequence[Case]) -> Row:
         memory.store(SCOPE, ADDRESS, "folder", [])
         stages["removed"] = _look(memory, cases)
     return {"budget": BUDGET, **stages}
+
+
+def read_by(
+    model: OpenRouter, engine: Engine, embedder: Embedder, cases: Sequence[Case]
+) -> tuple[Counts, dict[str, Row]]:
+    """Which statements does a model write down, when it reads the notes as the service does it?
+
+    The second part shows what it wrote about each note, because the count does not look at the
+    relation between the two things.
+    """
+    with _for_a_moment(engine, embedder) as memory:
+        memory.store(SCOPE, ADDRESS, "folder", files(cases), own=False)
+        while memory.unread(SCOPE):
+            memory.read_on(SCOPE, model)
+        found = written_down(memory, SCOPE)
+    outcomes, shown = [], {}
+    for case in cases:
+        subject, relation, value = case.fact
+        ends = frozenset({subject}), relation, frozenset({value})
+        wrote = [fact for path in case.notes for fact in found.get(path, [])]
+        # The model may take the second end for a thing or for a value.
+        taken = any(same_fact(Said(*ends, kind), fact) for kind in (True, False) for fact in wrote)
+        outcomes.append(WRITTEN if taken else "left out")
+        shown[case.path] = {
+            "statement": case.statement,
+            "counted as": outcomes[-1],
+            "the model wrote": [str(fact) for fact in wrote],
+        }
+    return _count(cases, outcomes), shown
 
 
 def _look(memory: Memory, cases: Sequence[Case]) -> dict[str, Counts]:

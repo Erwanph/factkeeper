@@ -11,9 +11,10 @@ from typing import Any
 
 import numpy as np
 
+from benchmark.arms import LOOPS
 from benchmark.chats import KINDS as CHAT_KINDS
 from benchmark.judge import agreement, is_correct
-from benchmark.projects import Project
+from benchmark.projects import Files, Project
 from benchmark.questions import KINDS, SEED, Question
 from benchmark.results import Results, Row
 from factkeeper.llm import LIST_PRICES, Usage
@@ -29,7 +30,10 @@ NAMES = {
     "A2": "Text search",
     "A3": "Graph",
     "A4": "Text and graph",
+    "A4-mcp": "Files, and the memory through MCP",
+    "A4-cli": "Files, and the memory through commands",
 }
+FILE_TOOLS = {one["function"]["name"] for one in Files.TOOLS}
 
 
 @dataclass(frozen=True)
@@ -42,6 +46,8 @@ class Outcome:
     usd_if_cached: float  # had the provider charged every repeated token as cached
     tokens: float
     requests: float
+    asked: float  # how often it called the memory, and 0 for the arms that are given theirs
+    unasked: float  # 1 if it never did
 
     def then(self, files: "Outcome") -> "Outcome":
         """The memory did not know, so files are read. They decide, and both are paid for."""
@@ -90,6 +96,8 @@ def report(results: Results, run: str, questions: Iterable[Question]) -> dict[st
     }
     first, *others = arms
     pairs = [(code, first) for code in others] + [("A3", "A2"), ("A4", "A2")]
+    # What the interface changes, and what it costs that an agent has to think of asking.
+    pairs += [LOOPS, *((loop, f"A4{THEN_FILES}") for loop in LOOPS)]
     sets = _sets(asked) if asked else None
     return {
         "run": run,
@@ -165,9 +173,10 @@ def _outcomes(
     could look better by failing to answer.
 
     Each memory appears twice: by itself, and as an agent would use it that reads files whenever its
-    memory does not know. Both parts were measured, so the second needs no further request.
+    memory does not know. Both parts were measured, so the second needs no further request. An arm
+    that has the files anyway appears once.
     """
-    memories = [arm for arm in arms if arm != FILES and FILES in arms]
+    memories = [arm for arm in arms if arm not in (FILES, *LOOPS) and FILES in arms]
     found: dict[str, dict[Question, Outcome]] = {
         arm: {} for arm in [*arms, *(arm + THEN_FILES for arm in memories)]
     }
@@ -212,6 +221,7 @@ def _outcome(question: Question, row: Row, grades: dict[str, Row]) -> Outcome | 
         for step, again in zip(steps, repeated, strict=True)
     )
     usd = float(row["list_price_usd"])
+    asked = sum(call not in FILE_TOOLS for call in row.get("calls", []))
     return Outcome(
         correct=float(correct),
         unknown=float(row["unknown"]),
@@ -219,6 +229,8 @@ def _outcome(question: Question, row: Row, grades: dict[str, Row]) -> Outcome | 
         usd_if_cached=min(usd, float(if_cached) / 1_000_000),
         tokens=sum(step.input_tokens + step.output_tokens for step in steps),
         requests=len(steps),
+        asked=asked,
+        unasked=float(not asked),
     )
 
 
@@ -228,7 +240,7 @@ def _mean(outcomes: list[Outcome]) -> Outcome:
 
 
 def _reading_in(costs: Row, code: str, projects: Sequence[Project]) -> dict[str, float]:
-    arm = code.removesuffix(THEN_FILES)
+    arm = "A4" if code in LOOPS else code.removesuffix(THEN_FILES)
     return {
         project.name: float(costs.get(project.name, {}).get(arm, {}).get("list_price_usd", 0))
         for project in projects
@@ -279,6 +291,8 @@ def _arm(arm: Arm, files: Arm | None, projects: Sequence[Project], sets: np.ndar
         "cents_per_question": _estimate(100 * arm.of("usd", sets)),
         "tokens_per_question": round(float(arm.of("tokens", sets)[0])),
         "requests_per_question": round(float(arm.of("requests", sets)[0]), 1),
+        "asked_per_question": round(float(arm.of("asked", sets)[0]), 1),
+        "unasked": round(float(arm.of("unasked", sets)[0]), 4),
         "reading_in_usd": round(mean(arm.reading_in.values()), 4),
         "cents_per_correct": _estimate(arm.total(sets)),
         "cents_per_correct_if_cached": _estimate(arm.total(sets, "usd_if_cached"))["value"],
@@ -371,7 +385,10 @@ def tables(found: dict[str, Any]) -> list[Table]:
     """Part A."""
     made = []
     if found["arms"]:
-        made = [_costs(found), _differences(found), _by_kind(found["arms"]), _by_project(found)]
+        made = [_costs(found), _differences(found)]
+        if loops := [arm for arm in found["arms"] if arm["arm"] in LOOPS]:
+            made.append(_asking(loops))
+        made += [_by_kind(found["arms"]), _by_project(found)]
     if found["languages"]:
         rows = [
             [
@@ -508,6 +525,24 @@ def _differences(found: dict[str, Any]) -> Table:
         for one in found["differences"]
     ]
     return Table("Differences", "", ["Compared", "Correct, in points", "Total cost, ratio"], rows)
+
+
+def _asking(arms: Sequence[Row]) -> Table:
+    about = (
+        "These two get the question, the file tools and the memory. They decide themselves what to"
+        " use. Both read the same words about the memory, so only the interface differs."
+    )
+    head = ["Arm", "Requests", "Times it asked the memory", "Never asked it"]
+    rows = [
+        [
+            arm["name"],
+            f"{arm['requests_per_question']:.1f}",
+            f"{arm['asked_per_question']:.1f}",
+            _percent(arm["unasked"]),
+        ]
+        for arm in arms
+    ]
+    return Table("Does an agent think of its memory?", about, head, rows)
 
 
 def _by_kind(arms: Sequence[Row]) -> Table:
