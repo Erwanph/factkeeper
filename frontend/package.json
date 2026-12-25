@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "e2e": "playwright test",
+    "film": "playwright test --config recording.config.ts",
     "types": "uv run --project ../backend python -m factkeeper.api.openapi openapi.json && openapi-typescript openapi.json -o src/lib/schema.ts --root-types --root-types-no-schema-prefix"
   },
   "dependencies": {

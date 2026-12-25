@@ -13,14 +13,18 @@ const PORTS = {
 export const WEB = `http://localhost:${PORTS.FACTKEEPER_WEB_PORT}`;
 export const API = `http://127.0.0.1:${PORTS.FACTKEEPER_API_PORT}`;
 
+/** Docker Compose for a stack of its own. */
+export const composeWith =
+  (env: Record<string, string>) =>
+  (...command: string[]) =>
+    execFileSync("docker", ["compose", ...command], {
+      cwd: "..",
+      stdio: "pipe",
+      env: { ...process.env, ...env },
+    });
+
 /** Start, break and repair the stack, the way a real outage would. */
-export function compose(...command: string[]) {
-  return execFileSync("docker", ["compose", ...command], {
-    cwd: "..",
-    stdio: "pipe",
-    env: { ...process.env, ...PORTS, COMPOSE_PROJECT_NAME: "factkeeper-e2e" },
-  });
-}
+export const compose = composeWith({ ...PORTS, COMPOSE_PROJECT_NAME: "factkeeper-e2e" });
 
 /** Store documents, the way the command line does it. */
 export async function remember(
