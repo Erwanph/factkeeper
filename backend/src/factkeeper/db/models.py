@@ -108,7 +108,7 @@ class Searchable:
     # Stemmed for English and for Indonesian. A passage adds its path and heading.
     search: Mapped[Any] = mapped_column(TSVECTOR, deferred=True)
     # Has no index on purpose. Reading every vector is exact, and fast enough up to the size
-    # measured in docs/adr/0005-search.md.
+    # measured in docs/adr/0005-search.md. Migration 0006 keeps the vector inside its row.
     embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_WIDTH), deferred=True)
 
 
@@ -424,6 +424,7 @@ class Fact(InWorkspace, Searchable, Base):
         ),
         Index(None, "workspace_id", "subject_id", "status"),
         Index(None, "workspace_id", "object_id", "status"),
+        Index(None, "search", postgresql_using="gin"),
     )
 
     # The scope it belongs to. Empty when an agent proposed it without naming one.

@@ -1,0 +1,135 @@
+{
+  "questions": 50,
+  "recall": {
+    "passages": {
+      "5000": {
+        "median_ms": 50,
+        "p95_ms": 93
+      },
+      "10000": {
+        "median_ms": 66,
+        "p95_ms": 126
+      },
+      "20000": {
+        "median_ms": 102,
+        "p95_ms": 203
+      },
+      "49000": {
+        "median_ms": 270,
+        "p95_ms": 534
+      }
+    },
+    "facts": {
+      "5000": {
+        "median_ms": 67,
+        "p95_ms": 91
+      },
+      "20000": {
+        "median_ms": 157,
+        "p95_ms": 186
+      }
+    }
+  },
+  "compiling": {
+    "not compiled": {
+      "passages": {
+        "5000": {
+          "median_ms": 51,
+          "p95_ms": 84
+        },
+        "20000": {
+          "median_ms": 107,
+          "p95_ms": 197
+        }
+      },
+      "facts": {
+        "5000": {
+          "median_ms": 74,
+          "p95_ms": 94
+        },
+        "20000": {
+          "median_ms": 156,
+          "p95_ms": 189
+        }
+      }
+    },
+    "compiled": {
+      "passages": {
+        "5000": {
+          "median_ms": 49,
+          "p95_ms": 82
+        },
+        "20000": {
+          "median_ms": 159,
+          "p95_ms": 242
+        }
+      },
+      "facts": {
+        "5000": {
+          "median_ms": 159,
+          "p95_ms": 177
+        },
+        "20000": {
+          "median_ms": 256,
+          "p95_ms": 301
+        }
+      }
+    },
+    "compiled and optimized": {
+      "passages": {
+        "5000": {
+          "median_ms": 50,
+          "p95_ms": 85
+        },
+        "20000": {
+          "median_ms": 731,
+          "p95_ms": 857
+        }
+      },
+      "facts": {
+        "5000": {
+          "median_ms": 1349,
+          "p95_ms": 1432
+        },
+        "20000": {
+          "median_ms": 1422,
+          "p95_ms": 1477
+        }
+      }
+    }
+  },
+  "index": {
+    "built_in_s": 16,
+    "size_mb": 88,
+    "nearest": [
+      {
+        "passages": 5000,
+        "index": "as it comes",
+        "right_of_20": 3.3,
+        "ms": 1.7,
+        "ms_without": 6.1
+      },
+      {
+        "passages": 5000,
+        "index": "until there are 20",
+        "right_of_20": 15.4,
+        "ms": 4.9,
+        "ms_without": 6.1
+      },
+      {
+        "passages": 49000,
+        "index": "as it comes",
+        "right_of_20": 16.9,
+        "ms": 1.3,
+        "ms_without": 34.2
+      },
+      {
+        "passages": 49000,
+        "index": "until there are 20",
+        "right_of_20": 16.9,
+        "ms": 1.3,
+        "ms_without": 34.2
+      }
+    ]
+  }
+}

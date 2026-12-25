@@ -45,6 +45,16 @@ def test_migrations_build_exactly_what_the_models_describe(
         assert migrated[kind] == modelled[kind], kind
 
 
+def test_vectors_stay_inside_their_rows(engine: Engine) -> None:
+    """The models cannot say this, and nothing but the speed of a search would show it."""
+    query = """
+        SELECT attrelid::regclass::text, attstorage FROM pg_attribute
+        WHERE atttypid = 'vector'::regtype AND attrelid::regclass::text IN ('passages', 'facts')"""
+    with engine.connect() as connection:
+        found = {tuple(row) for row in connection.execute(text(query))}
+    assert found == {("passages", "p"), ("facts", "p")}
+
+
 def test_every_migration_can_be_undone(empty_database: Settings) -> None:
     engine = make_engine(empty_database)
     migrate.upgrade(engine)

@@ -1,15 +1,20 @@
 """Storing documents and finding them again."""
 
+from collections.abc import Sequence
 from datetime import date
+from random import Random
+from zlib import crc32
 
+import numpy as np
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from factkeeper.db.models import Document, Passage, Recall
+from factkeeper.db.models import EMBEDDING_WIDTH, Document, Passage, Recall
 from factkeeper.errors import Conflict, NotFound, Refused
-from factkeeper.memory import reading, sync
-from helpers import Memory
+from factkeeper.memory import reading, search, sync
+from factkeeper.memory.visible import Where
+from helpers import Memory, TopicEmbedder
 
 
 @pytest.fixture
@@ -67,6 +72,38 @@ def test_recall_finds_by_meaning_and_by_words(memory: Memory) -> None:
     by_name = memory.ask("riskVeto")
     assert by_name.items[0].path == "names.md"
     assert by_name.items[0].words > 0.4
+
+
+class Scattered(TopicEmbedder):
+    """Texts point in all directions, so words cannot bring most of them to the front."""
+
+    def encode(self, texts: Sequence[str]) -> list[np.ndarray]:
+        vectors = []
+        for one in texts:
+            vector = np.zeros(EMBEDDING_WIDTH, np.float32)
+            vector[:3] = np.random.default_rng(crc32(one.encode())).normal(size=3)
+            vectors.append(vector / np.linalg.norm(vector))
+        return vectors
+
+
+def test_not_scoring_what_cannot_win_changes_nothing(memory: Memory) -> None:
+    memory.embedder = Scattered()
+    dice = Random(6)  # noqa: S311 (nothing secret)
+    names = ["postgres", "oven", "login", "deploy", "risk", "veto", "cluster"]
+    texts = [f"{dice.choice(names)} " * dice.randint(1, 9) + str(number) for number in range(150)]
+    memory.add({f"{number}.md": text for number, text in enumerate(texts)})
+    where, furthest = Where(memory.id), 0.0
+    for one in names:
+        vector = memory.embedder.encode([one])[0]
+        # With room for all of them, every passage is scored in full.
+        everything = search.passages(memory.session, where, one, vector, 1000)
+        assert len(everything) == 150
+        best = search.passages(memory.session, where, one, vector, 5)
+        assert best == everything[:5]
+        by_meaning = sorted((hit.similarity for hit in everything), reverse=True)
+        furthest = max(furthest, by_meaning[4] - min(hit.similarity for hit in best))
+    # Words brought one to the front from this far behind, so a shorter reach would have lost it.
+    assert furthest > search.WORDS_WEIGHT / 2
 
 
 def test_the_text_names_its_source_and_stays_in_the_budget(memory: Memory) -> None:

@@ -51,7 +51,11 @@ class Hit:
 
 # Labels A and B hold the body stemmed for English and for Indonesian, C and D the path and heading.
 # A word often has the same stem in both, so the larger count is the true one and not the sum.
-def _scored(table: str, visible_rows: str) -> str:
+# Going through the words is the slow part, so only the candidates have to do it.
+#
+# "IN (...) IS TRUE" looks each row up in a table of hashes. With a join Postgres could choose, and
+# because it expects far too few rows here, it sometimes compares each with each.
+def _scored(table: str, visible_rows: str, candidates: str, holding: str) -> str:
     return f"""
 visible AS MATERIALIZED (
     {visible_rows}
@@ -67,8 +71,11 @@ asked AS (
         UNION SELECT lexeme FROM unnest(to_tsvector('indonesian', word))
     ) AS stem
 ),
+candidates AS MATERIALIZED (
+    {candidates}
+),
 found AS (
-    SELECT visible.id, visible.tokens, asked.word, max(
+    SELECT stored.id, stored.tokens, asked.word, max(
         greatest(
             cardinality(array_positions(term.weights, 'A')),
             cardinality(array_positions(term.weights, 'B'))
@@ -78,18 +85,19 @@ found AS (
         )
     )::float AS times
     FROM {table} AS stored
-    JOIN visible ON visible.id = stored.id
     CROSS JOIN LATERAL unnest(stored.search) AS term(lexeme, positions, weights)
     JOIN asked ON asked.lexeme = term.lexeme
     WHERE stored.workspace_id = :workspace
         AND stored.search @@ (SELECT string_agg(quote_literal(lexeme), ' | ')::tsquery FROM asked)
-    GROUP BY visible.id, visible.tokens, asked.word
+        AND (stored.id IN (SELECT id FROM candidates)) IS TRUE
+    GROUP BY stored.id, stored.tokens, asked.word
 ),
-rarity AS (
-    SELECT word, ln(1 + (size - count(found.id) + 0.5) / (count(found.id) + 0.5)) AS weight
-    FROM (SELECT DISTINCT word FROM asked) AS every_word
-    LEFT JOIN found USING (word) CROSS JOIN corpus
-    GROUP BY word, size
+holding AS (
+    {holding}
+),
+rarity AS MATERIALIZED (
+    SELECT word, ln(1 + (size - texts + 0.5) / (texts + 0.5)) AS weight
+    FROM holding CROSS JOIN corpus
 ),
 worded AS (
     SELECT id, sum(weight * times / (times + {K1} * (1 - {B} + {B} * tokens / mean_length)))
@@ -109,20 +117,49 @@ _VISIBLE_PASSAGES = f"""
     FROM passages p JOIN documents d ON (d.workspace_id, d.id) = (p.workspace_id, p.document_id)
     WHERE {visible.DOCUMENTS}
 """  # noqa: S608
+# Words add at most WORDS_WEIGHT. So whatever is further than that behind the last of the best by
+# meaning cannot get in front of it, and leaving it out changes nothing.
+_WITHIN_REACH = f"""
+    SELECT id FROM visible WHERE similarity >= (
+        SELECT min(similarity) FROM (
+            SELECT similarity FROM visible ORDER BY similarity DESC LIMIT :most
+        ) AS best
+    ) - {WORDS_WEIGHT}
+"""  # noqa: S608
+# How many passages hold a word. This is about all of them, so the index has to say it.
+_HOLDING_PASSAGES = """
+    SELECT word, texts
+    FROM (
+        SELECT word, string_agg(quote_literal(lexeme), ' | ')::tsquery AS stems
+        FROM asked GROUP BY word
+    ) AS one
+    CROSS JOIN LATERAL (
+        SELECT count(*) AS texts FROM passages AS stored
+        WHERE stored.workspace_id = :workspace AND stored.search @@ one.stems
+            AND (stored.id IN (SELECT id FROM visible)) IS TRUE
+    ) AS counted
+"""
+
 _VISIBLE_FACTS = f"""
     SELECT f.id, f.tokens, 1 - (f.embedding <=> CAST(:vector AS vector)) AS similarity,
         f.subject_id, f.object_id
     FROM facts f WHERE {visible.FACTS}
 """  # noqa: S608
+# The graph can bring any fact to the front, so none of them is left out.
+_EVERY_FACT = "SELECT id FROM visible"
+_HOLDING_FACTS = """
+    SELECT word, count(found.id) AS texts
+    FROM (SELECT DISTINCT word FROM asked) AS one LEFT JOIN found USING (word) GROUP BY word
+"""
 
 _PASSAGES = text(f"""
-WITH {_scored("passages", _VISIBLE_PASSAGES)}
+WITH {_scored("passages", _VISIBLE_PASSAGES, _WITHIN_REACH, _HOLDING_PASSAGES)}
 SELECT id, similarity, words, score, 0 AS hops
 FROM scored ORDER BY score DESC, id LIMIT :most
 """)  # noqa: S608
 
 _FACTS = text(f"""
-WITH RECURSIVE {_scored("facts", _VISIBLE_FACTS)},
+WITH RECURSIVE {_scored("facts", _VISIBLE_FACTS, _EVERY_FACT, _HOLDING_FACTS)},
 ends AS MATERIALIZED (
     SELECT id, subject_id AS entity FROM visible
     UNION SELECT id, object_id FROM visible WHERE object_id IS NOT NULL
@@ -158,7 +195,7 @@ ORDER BY score DESC, scored.id LIMIT :most
 def passages(
     session: Session, where: Where, question: str, vector: np.ndarray, most: int
 ) -> Sequence[Hit]:
-    """The best passages first. All of them are scored, so the result is exact."""
+    """The best passages first. Whatever could be among them is scored, so the result is exact."""
     return _run(session, _PASSAGES, where, question, vector, most)
 
 

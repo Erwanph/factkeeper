@@ -25,8 +25,9 @@ def make_engine(settings: Settings) -> Engine:
             # A Neon database that went to sleep needs a moment to wake up.
             "connect_timeout": 10,
             "application_name": "factkeeper",
-            # Every day in the memory is a UTC day, however the database is set up.
-            "options": "-c timezone=UTC",
+            # Every day in the memory is a UTC day, however the database is set up. And compiling a
+            # search first (jit) can take ten times as long as the search itself.
+            "options": "-c timezone=UTC -c jit=off",
         },
     )
 
