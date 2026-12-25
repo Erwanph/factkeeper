@@ -79,6 +79,7 @@ def test_from_the_first_passkey_to_an_approved_fact(client: TestClient) -> None:
         "origin": "http://localhost:3100",
         "api": "http://localhost:8100",
         "open_scopes": ["propose", "recall", "sync"],
+        "issuer": None,
     }
     assert client.get("/v1/welcome").json() == welcome
     rina = Browser(client, "Rina")

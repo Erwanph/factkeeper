@@ -14,6 +14,7 @@ from sqlalchemy import Connection
 # What happened stays as it was written down.
 ADDS = ("audit_events", "signatures", "recalls", "model_calls")
 ADDS_AND_CHANGES = (
+    "access_requests",
     "api_tokens",
     "challenges",
     "documents",
@@ -29,8 +30,9 @@ ADDS_AND_CHANGES = (
     "sign_ins",
     "sources",
 )
-# A sign-in that ended, a challenge that was answered, and the second of two names for one thing.
-DELETES = ("sign_ins", "challenges", "entities")
+# A sign-in that ended, a challenge that was answered, an account that is in or gave up, and the
+# second of two names for one thing.
+DELETES = ("sign_ins", "challenges", "access_requests", "entities")
 
 
 def give(connection: Connection, role: str, password: str) -> None:

@@ -18,9 +18,10 @@ from sqlalchemy import Integer, cast, delete, func, select, true, update
 from sqlalchemy.orm import Session
 from webauthn.helpers import bytes_to_base64url
 
-from factkeeper import accounts, audit
+from factkeeper import accounts, audit, programs
 from factkeeper.accounts import Json, Person, Role, Site
 from factkeeper.db.models import (
+    AccessRequest,
     ApiToken,
     Document,
     Fact,
@@ -102,6 +103,15 @@ class CreateToken(BaseModel):
     days: Annotated[int, Field(ge=1, le=3650)] | None = None
 
 
+class LetIn(BaseModel):
+    """Let an account from the identity provider in. It has tried to connect before."""
+
+    decision: Literal["let_in"]
+    request: int
+    name: Short
+    scopes: Annotated[list[Literal["recall", "propose"]], Field(min_length=1)]
+
+
 class Revoke(BaseModel):
     """Nothing is deleted, because decisions and facts still name it."""
 
@@ -111,7 +121,7 @@ class Revoke(BaseModel):
 
 
 Decision = Annotated[
-    Approve | Reject | Correct | Vouch | Disown | Invite | AddDevice | CreateToken | Revoke,
+    Approve | Reject | Correct | Vouch | Disown | Invite | AddDevice | CreateToken | LetIn | Revoke,
     Field(discriminator="decision"),
 ]
 DECISIONS: TypeAdapter[list[Decision]] = TypeAdapter(list[Decision])
@@ -232,6 +242,11 @@ def _describe(session: Session, person: Person, one: Decision) -> Json:
             described["uri"] = source.uri
         case Invite() | CreateToken():
             person.needs("owner")
+        case LetIn():
+            person.needs("owner")
+            asked = _access_request(session, workspace, one.request)
+            code = programs.code_of(asked.issuer, asked.subject)
+            described |= {"account": code, "issuer": asked.issuer, "subject": asked.subject}
         case AddDevice():
             described["name"] = person.name
         case Revoke():
@@ -245,6 +260,13 @@ def _fact(session: Session, workspace: int, handle: str) -> Fact:
     if fact is None:
         raise NotFound(f"There is no fact {handle}.")
     return fact
+
+
+def _access_request(session: Session, workspace: int, number: int) -> AccessRequest:
+    found = session.get(AccessRequest, (workspace, number), with_for_update=True)
+    if found is None:
+        raise NotFound("This account does not wait any more.", "Let it try to connect again.")
+    return found
 
 
 def _as_seen(session: Session, fact: Fact) -> Json:
@@ -400,6 +422,22 @@ def _create_token(desk: Desk, one: CreateToken) -> Done:
     return Done(one.decision, one.name, secret)
 
 
+def _let_in(desk: Desk, one: LetIn) -> Done:
+    asked = _access_request(desk.session, desk.person.workspace_id, one.request)
+    desk.session.add(
+        ApiToken(
+            workspace_id=desk.person.workspace_id,
+            signature_id=desk.signature.id,
+            name=one.name,
+            issuer=asked.issuer,
+            subject=asked.subject,
+            scopes=sorted(set(one.scopes)),
+        )
+    )
+    desk.session.delete(asked)
+    return Done(one.decision, one.name, None)
+
+
 def _revoke(desk: Desk, one: Revoke) -> Done:
     session, row = desk.session, (desk.person.workspace_id, one.id)
     now = datetime.now(UTC)
@@ -431,6 +469,7 @@ _CARRY_OUT: dict[type[BaseModel], Callable[[Desk, Any], Done]] = {
     Invite: _invite,
     AddDevice: _add_device,
     CreateToken: _create_token,
+    LetIn: _let_in,
     Revoke: _revoke,
 }
 

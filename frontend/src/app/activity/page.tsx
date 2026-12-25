@@ -159,6 +159,9 @@ const DID: Record<string, string> = {
   invite: "invited",
   add_device: "allowed another device for",
   create_token: "created the token",
+  let_in: "let in",
+  sync: "read the folder",
+  record: "recorded facts from",
   revoke: "revoked",
   sign_in: "signed in with",
   "passkey.add": "added the passkey",
@@ -179,6 +182,10 @@ function What({ event: { kind, action, subject, detail } }: { event: Event }) {
     );
   }
   const signature = typeof detail.signature === "number" && detail.signature;
+  const counts = ["changed", "gone", "facts"]
+    .filter((what) => detail[what])
+    .map((what) => `${detail[what]} ${what}`)
+    .join(", ");
   return (
     <>
       {DID[action] ?? action}{" "}
@@ -189,6 +196,7 @@ function What({ event: { kind, action, subject, detail } }: { event: Event }) {
       ) : (
         subject
       )}
+      {counts && <span className="text-faded">, {counts}</span>}
       {signature && <span className="text-faded">, signature {signature}</span>}
     </>
   );

@@ -29,3 +29,13 @@ class NotSignedIn(Refused):
 
 class NotAllowed(Refused):
     status = 403
+
+
+class TooMany(Refused):
+    status = 429
+
+
+class Unavailable(Refused):
+    """Something that Factkeeper depends on does not answer. Trying again may help."""
+
+    status = 503

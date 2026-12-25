@@ -20,16 +20,21 @@ export function Setup({
   url,
   api,
   open,
+  issuer,
   role,
 }: {
   url: string;
   api: string;
   open: string[];
+  issuer: string | null;
   role?: string;
 }) {
   const [token, setToken] = useState<string | null>(null);
   const needed = open.length === 0;
-  const missing = needed && !token ? "PASTE_YOUR_TOKEN_HERE" : token;
+  // An agent that can sign in by itself opens a page in the browser, and no token passes through
+  // anybody's hands.
+  const signsIn = needed && issuer !== null && !token;
+  const missing = needed && !signsIn && !token ? "PASTE_YOUR_TOKEN_HERE" : token;
   const allowed = MAY.filter(([scope]) => open.includes(scope)).map(([, name]) => name);
   return (
     <>
@@ -38,8 +43,12 @@ export function Setup({
           Token
         </h2>
         <p className="mt-2 max-w-prose text-faded">
+          {issuer &&
+            `Agents can sign in at ${issuer}, and an owner lets each new account in on the Access page. That needs no token. `}
           {needed
-            ? "An agent needs a token to get in."
+            ? issuer
+              ? "A token is for the command line, and for agents that cannot open a browser."
+              : "An agent needs a token to get in."
             : `Without a token, a program that reaches this service may: ${inWords(allowed)}. With a token of its own you see which agent asked, and you can take its access away.`}
         </p>
         {token ? (
@@ -51,7 +60,7 @@ export function Setup({
             <Copyable text={token} />
           </div>
         ) : role === "owner" ? (
-          <details open={needed} className="mt-4">
+          <details open={needed && !issuer} className="mt-4">
             <summary className="cursor-pointer font-medium text-stamp">Create a token</summary>
             <NewToken onCreated={setToken} />
           </details>
@@ -81,17 +90,39 @@ export function Setup({
             .filter(Boolean)
             .join(" ")}
         />
+        {signsIn && (
+          <>
+            <p>Then sign in. Your browser opens for it.</p>
+            <Copyable text="claude mcp login factkeeper" />
+          </>
+        )}
       </Way>
 
       <Way name="Hermes Agent">
-        <p>
-          Run this, then <code className="font-mono text-sm">/reload mcp</code> in a chat that is
-          open already.
-          {missing
-            ? " Say yes when it asks whether the server needs authentication, and paste the token."
-            : " Say no when it asks whether the server needs authentication."}
-        </p>
-        <Copyable text={`hermes mcp add factkeeper --url ${url}`} />
+        {signsIn ? (
+          <>
+            <p>
+              Add this to its <code className="font-mono text-sm">config.yaml</code>. The browser
+              opens when it connects for the first time.
+            </p>
+            <Copyable
+              text={["mcp_servers:", "  factkeeper:", `    url: "${url}"`, "    auth: oauth"].join(
+                "\n",
+              )}
+            />
+          </>
+        ) : (
+          <>
+            <p>
+              Run this, then <code className="font-mono text-sm">/reload mcp</code> in a chat that
+              is open already.
+              {missing
+                ? " Say yes when it asks whether the server needs authentication, and paste the token."
+                : " Say no when it asks whether the server needs authentication."}
+            </p>
+            <Copyable text={`hermes mcp add factkeeper --url ${url}`} />
+          </>
+        )}
       </Way>
 
       <Way name="Another agent">

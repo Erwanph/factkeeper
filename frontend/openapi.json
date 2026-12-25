@@ -1746,6 +1746,13 @@
       "type": "array",
       "title": "Tokens"
      },
+     "requests": {
+      "items": {
+       "$ref": "#/components/schemas/Knock"
+      },
+      "type": "array",
+      "title": "Requests"
+     },
      "invitations": {
       "items": {
        "$ref": "#/components/schemas/Invited"
@@ -1758,6 +1765,7 @@
     "required": [
      "people",
      "tokens",
+     "requests",
      "invitations"
     ],
     "title": "Access",
@@ -2878,6 +2886,41 @@
     ],
     "title": "Key"
    },
+   "Knock": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "account": {
+      "type": "string",
+      "title": "Account"
+     },
+     "issuer": {
+      "type": "string",
+      "title": "Issuer"
+     },
+     "client": {
+      "type": "string",
+      "title": "Client"
+     },
+     "last_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "account",
+     "issuer",
+     "client",
+     "last_at"
+    ],
+    "title": "Knock",
+    "description": "An account at the identity provider that wants in. Whoever uses it sees the same code."
+   },
    "Known": {
     "properties": {
      "id": {
@@ -2909,6 +2952,46 @@
     ],
     "title": "Known",
     "description": "A member, with the passkeys they can sign with."
+   },
+   "LetIn": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "const": "let_in",
+      "title": "Decision"
+     },
+     "request": {
+      "type": "integer",
+      "title": "Request"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "scopes": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "recall",
+        "propose"
+       ]
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Scopes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "request",
+     "name",
+     "scopes"
+    ],
+    "title": "LetIn",
+    "description": "Let an account from the identity provider in. It has tried to connect before."
    },
    "Link": {
     "properties": {
@@ -3889,6 +3972,17 @@
        }
       ],
       "title": "Expires At"
+     },
+     "account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account"
      }
     },
     "type": "object",
@@ -3897,7 +3991,8 @@
      "name",
      "scopes",
      "created_at",
-     "expires_at"
+     "expires_at",
+     "account"
     ],
     "title": "Token"
    },
@@ -3991,6 +4086,9 @@
          "$ref": "#/components/schemas/CreateToken"
         },
         {
+         "$ref": "#/components/schemas/LetIn"
+        },
+        {
          "$ref": "#/components/schemas/Revoke"
         }
        ],
@@ -4003,6 +4101,7 @@
          "create_token": "#/components/schemas/CreateToken",
          "disown": "#/components/schemas/Disown",
          "invite": "#/components/schemas/Invite",
+         "let_in": "#/components/schemas/LetIn",
          "reject": "#/components/schemas/Reject",
          "revoke": "#/components/schemas/Revoke",
          "vouch": "#/components/schemas/Vouch"
@@ -4040,6 +4139,17 @@
       },
       "type": "array",
       "title": "Open Scopes"
+     },
+     "issuer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issuer"
      }
     },
     "type": "object",
@@ -4047,7 +4157,8 @@
      "has_owner",
      "origin",
      "api",
-     "open_scopes"
+     "open_scopes",
+     "issuer"
     ],
     "title": "Welcome",
     "description": "What somebody hears who is not signed in yet."

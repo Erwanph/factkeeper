@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     # only this machine can reach. A public one allows "recall" or nothing.
     open_scopes: str = "recall,propose,sync"
     open_workspace: str = "default"
+    # What everybody without a token may ask in a minute, all of them together. 0 means no limit,
+    # which suits a service that only this machine can reach.
+    open_per_minute: int = 0
+    # The identity provider where agents sign in, exactly as it names itself in its tokens. An agent
+    # can always use a token from the web app, so this is only for clients that want OAuth.
+    oauth_issuer: str | None = None
     # Reading facts out of documents needs a model. Everything else works without one.
     openrouter_api_key: SecretStr | None = None
     model: str = "z-ai/glm-5.3:free"

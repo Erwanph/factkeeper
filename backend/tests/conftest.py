@@ -4,14 +4,16 @@ The server is the one FACTKEEPER_DATABASE_URL points to: `docker compose up -d d
 laptop, a service container in CI. The database named in that URL is never touched.
 """
 
+import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from uuid import uuid4
 
 import pytest
 import uvicorn
+from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
@@ -92,6 +94,23 @@ def embedder() -> TopicEmbedder:
     return TopicEmbedder()
 
 
+@contextmanager
+def serve(app_at: Callable[[str], FastAPI]) -> Iterator[str]:
+    """Run an app on a free port. It hears its own address first, because it tells it to others."""
+    listener = socket.create_server(("127.0.0.1", 0))
+    url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+    server = uvicorn.Server(uvicorn.Config(app_at(url), log_config=None))
+    thread = threading.Thread(target=server.run, args=([listener],))
+    thread.start()
+    while not server.started:
+        time.sleep(0.01)
+    try:
+        yield url
+    finally:
+        server.should_exit = True
+        thread.join()
+
+
 @pytest.fixture(scope="module")
 def service() -> Iterator[Settings]:
     """A running service with an empty memory. The settings are the ones its clients need."""
@@ -107,19 +126,9 @@ def service() -> Iterator[Settings]:
 
         running = as_service(settings)
         calls = make_engine(running)
-        service = create_app(running, TopicEmbedder(), model_for)
-        server = uvicorn.Server(uvicorn.Config(service, port=0, log_config=None))
-        thread = threading.Thread(target=server.run)
-        thread.start()
-        while not server.started:
-            time.sleep(0.01)
-        port = server.servers[0].sockets[0].getsockname()[1]
-        try:
-            yield settings.model_copy(update={"url": f"http://127.0.0.1:{port}"})
-        finally:
-            server.should_exit = True
-            thread.join()
-            calls.dispose()
+        with serve(lambda _: create_app(running, TopicEmbedder(), model_for)) as url:
+            yield settings.model_copy(update={"url": url})
+        calls.dispose()
 
 
 @pytest.fixture

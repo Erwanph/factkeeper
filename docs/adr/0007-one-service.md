@@ -33,5 +33,6 @@ rules, and whoever has the password can write whatever they like (see
 - A recall on the command line takes about 1.7 seconds, nearly all of it for starting Python. Over
   MCP it takes under 0.1 seconds.
 - A new way in cannot forget a rule, because the rules are behind the contract.
-- An agent with access to Docker can still read the password from the container. Phase 5 has to make
-  an approval something the password alone cannot fake.
+- An agent with access to Docker can still read the password from the container. That password
+  belongs to a role that cannot change a signature or empty the log, and an approval needs a
+  signature that no password can fake. See [decision 9](0009-signed-decisions.md).

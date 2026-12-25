@@ -45,8 +45,8 @@ async function Ways() {
       </div>
     );
   }
-  const { api, open_scopes: open } = welcome.value;
-  return <Setup url={`${api}/mcp`} api={api} open={open} role={me?.role} />;
+  const { api, open_scopes: open, issuer } = welcome.value;
+  return <Setup url={`${api}/mcp`} api={api} open={open} issuer={issuer} role={me?.role} />;
 }
 
 async function Seen() {

@@ -10,15 +10,19 @@ Read `docs/HANDOFF.md` first. It has the state, the next step and what is still 
 | Database only | `docker compose up --wait db` |
 | Backend and benchmark checks, in `backend/` | `uv run ruff format . ../benchmark && uv run ruff check . ../benchmark && uv run mypy && uv run pytest` |
 | Frontend checks, in `frontend/` | `npm run lint && npm run typecheck` |
+| After a change in the REST contract, in `frontend/` | `npm run types` |
+| Identity provider for the OAuth test, once, in `backend/tests/identity/` | `npm ci` |
 | Browser tests, in `frontend/` | `npm run e2e` (starts a stack of its own on other ports) |
 | Benchmark | `uv run --project backend python -m benchmark --help`, see `benchmark/README.md` |
 
 ## What the code does not tell you
 
-- **No path may let a token approve a fact.** Not in the API, the command line or MCP. Approval
-  happens in the web app after sign-in. See `docs/adr/0002-database-enforces-trust.md`.
+- **No path may let a token approve a fact.** Not in the API, the command line or MCP. A person
+  signs it with a passkey in the web app. See `docs/adr/0002-database-enforces-trust.md` and
+  `docs/adr/0009-signed-decisions.md`.
 - **New tables** inherit `InWorkspace`. Point to other tables with `refers_to` (deleting the target
-  is refused) or `part_of` (the row goes with it).
+  is refused) or `part_of` (the row goes with it). Add a line to `db/rights.py`, or the service
+  cannot use them.
 - **Migrations.** Change `db/models.py`, run `uv run alembic revision --autogenerate -m "..."`, then
   read the result. Alembic does not notice a changed check constraint, and triggers are written by
   hand. `tests/test_migrations.py` compares the result with the models.

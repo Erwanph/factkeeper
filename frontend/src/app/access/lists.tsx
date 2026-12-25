@@ -14,6 +14,8 @@ const MAY = [
   ["propose", "propose facts"],
   ["sync", "add documents"],
 ] as const;
+/** Adding documents is for the command line, which has a token. */
+const AN_AGENT_MAY = MAY.slice(0, 2);
 
 const inWords = (scopes: string[]) =>
   new Intl.ListFormat("en").format(
@@ -34,7 +36,7 @@ export function Lists({ access, folders, me }: { access: Access; folders: Scope[
     if (done?.secret) setLink({ to: done.subject, url: `${location.origin}/join#${done.secret}` });
   });
   const owner = me.role === "owner";
-  const { people, tokens, invitations } = access;
+  const { people, tokens, requests, invitations } = access;
   return (
     <>
       {signing}
@@ -107,8 +109,32 @@ export function Lists({ access, folders, me }: { access: Access; folders: Scope[
         </Button>
       </div>
 
+      {requests.length > 0 && (
+        <List title="Accounts that want in">
+          {requests.map(({ id, account, client, issuer, last_at: last }) => (
+            <Row key={id}>
+              <p>
+                <span className="font-mono font-medium">{account}</span>, with {client}
+              </p>
+              <p className="text-faded">
+                Signed in at <span className="break-all">{issuer}</span>, last tried{" "}
+                <When at={last} />. Whoever it is sees the same code in their agent. Compare the two
+                before you let them in.
+              </p>
+              {owner && (
+                <LetIn
+                  onSubmit={(name, scopes) =>
+                    sign([{ decision: "let_in", request: id, name, scopes }])
+                  }
+                />
+              )}
+            </Row>
+          ))}
+        </List>
+      )}
+
       <List title="Programs">
-        {tokens.map(({ id, name, scopes, created_at: created, expires_at: until }) => (
+        {tokens.map(({ id, name, scopes, created_at: created, expires_at: until, account }) => (
           <Row
             key={id}
             action={
@@ -121,7 +147,8 @@ export function Lists({ access, folders, me }: { access: Access; folders: Scope[
           >
             <p className="font-medium">{name}</p>
             <p className="text-faded">
-              May {inWords(scopes)}. Created <When at={created} day />
+              May {inWords(scopes)}. {account ? `Account ${account}, let in` : "Token, created"}{" "}
+              <When at={created} day />
               {until ? (
                 <>
                   , works until <When at={until} day />.
@@ -132,7 +159,7 @@ export function Lists({ access, folders, me }: { access: Access; folders: Scope[
             </p>
           </Row>
         ))}
-        {tokens.length === 0 && <Row>No program has a token.</Row>}
+        {tokens.length === 0 && <Row>No program has a token or an account.</Row>}
       </List>
       <p className="mt-4">
         <Link href="/connect" className={LINK}>
@@ -202,6 +229,41 @@ const Button = ({
     {children}
   </button>
 );
+
+type AgentScope = (typeof MAY)[0 | 1][0];
+
+function LetIn({ onSubmit }: { onSubmit: (name: string, scopes: AgentScope[]) => void }) {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const given = new FormData(event.currentTarget);
+    const scopes = AN_AGENT_MAY.map(([scope]) => scope).filter((scope) => given.has(scope));
+    onSubmit(String(given.get("name")).trim(), scopes as AgentScope[]);
+  };
+  return (
+    <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
+      <label className="grid gap-1">
+        Name it, such as the person and the agent
+        <input name="name" required pattern=".*\S.*" maxLength={100} className={`${FIELD} w-64`} />
+      </label>
+      {AN_AGENT_MAY.map(([scope, name]) => (
+        <label key={scope} className="flex min-h-11 items-center gap-2">
+          {/* An agent that may not search has no use for the memory. */}
+          <input
+            type="checkbox"
+            name={scope}
+            defaultChecked
+            required={scope === "recall"}
+            className="size-5 accent-stamp"
+          />
+          It may {name}
+        </label>
+      ))}
+      <button type="submit" className={BUTTON.plain}>
+        Let it in
+      </button>
+    </form>
+  );
+}
 
 function Invite({ sign }: { sign: (decisions: Decision[]) => void }) {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {

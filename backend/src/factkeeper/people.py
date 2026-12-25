@@ -11,11 +11,18 @@ from datetime import datetime
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
-from factkeeper import accounts, decisions
+from factkeeper import accounts, decisions, programs
 from factkeeper.accounts import Json, Person, Site
 from factkeeper.activity import Activity, Kind, activity
 from factkeeper.db.engine import transaction
-from factkeeper.db.models import ApiToken, Invitation, Member, Passkey, Workspace
+from factkeeper.db.models import (
+    AccessRequest,
+    ApiToken,
+    Invitation,
+    Member,
+    Passkey,
+    Workspace,
+)
 from factkeeper.embedding import Embedder
 from factkeeper.errors import Refused
 from factkeeper.memory.inbox import Inbox, inbox, waiting
@@ -47,6 +54,18 @@ class Token:
     scopes: list[str]
     created_at: datetime
     expires_at: datetime | None
+    account: str | None  # the code of an account at the identity provider, or no account
+
+
+@dataclass(frozen=True)
+class Knock:
+    """An account at the identity provider that wants in. Whoever uses it sees the same code."""
+
+    id: int
+    account: str
+    issuer: str
+    client: str
+    last_at: datetime
 
 
 @dataclass(frozen=True)
@@ -62,6 +81,7 @@ class Access:
 
     people: list[Known]
     tokens: list[Token]
+    requests: list[Knock]
     invitations: list[Invited]
 
 
@@ -73,6 +93,7 @@ class Welcome:
     origin: str  # the only address where passkeys work
     api: str  # where programs connect
     open_scopes: list[str]  # what a program may do without a token
+    issuer: str | None  # the identity provider where an agent can sign in
 
 
 @dataclass(frozen=True)
@@ -92,6 +113,7 @@ class People:
         *,
         public_url: str,
         open_scopes: frozenset[str],
+        issuer: str | None = None,
     ) -> None:
         self._engine = engine
         self._embedder = embedder
@@ -99,11 +121,13 @@ class People:
         self._workspace = workspace
         self._public_url = public_url.rstrip("/")
         self._open_scopes = open_scopes
+        self._issuer = issuer
 
     def welcome(self) -> Welcome:
         with transaction(self._engine) as session:
             has_owner = accounts.has_people(session, self._default(session))
-        return Welcome(has_owner, self._site.origin, self._public_url, sorted(self._open_scopes))
+        scopes = sorted(self._open_scopes)
+        return Welcome(has_owner, self._site.origin, self._public_url, scopes, self._issuer)
 
     def ask_to_join(self, name: str, code: str | None) -> Json:
         with transaction(self._engine) as session:
@@ -172,6 +196,14 @@ class People:
                 .where(ApiToken.workspace_id == here, ApiToken.revoked_at.is_(None))
                 .order_by(ApiToken.id)
             )
+            requests = session.scalars(
+                select(AccessRequest)
+                .where(
+                    AccessRequest.workspace_id == here,
+                    AccessRequest.last_at > func.now() - programs.WAITS_FOR,
+                )
+                .order_by(AccessRequest.last_at.desc())
+            )
             invitations = session.scalars(
                 select(Invitation)
                 .where(
@@ -188,7 +220,13 @@ class People:
                     )
                     for m in people
                 ],
-                [Token(t.id, t.name, t.scopes, t.created_at, t.expires_at) for t in tokens],
+                [_token(t) for t in tokens],
+                [
+                    Knock(
+                        r.id, programs.code_of(r.issuer, r.subject), r.issuer, r.client, r.last_at
+                    )
+                    for r in requests
+                ],
                 [Invited(i.name, i.role, i.expires_at) for i in invitations],
             )
 
@@ -197,6 +235,12 @@ class People:
         if found is None:
             raise Refused("The memory is not set up yet.", "Run `factkeeper init`.")
         return found
+
+
+def _token(token: ApiToken) -> Token:
+    issuer, subject = token.issuer, token.subject
+    account = programs.code_of(issuer, subject) if issuer and subject else None
+    return Token(token.id, token.name, token.scopes, token.created_at, token.expires_at, account)
 
 
 def _key(key: Passkey) -> Key:

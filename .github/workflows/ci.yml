@@ -32,6 +32,14 @@ jobs:
       - run: uv run ruff format --check . ../benchmark
       - run: uv run ruff check . ../benchmark
       - run: uv run mypy
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/tests/identity/package-lock.json
+      - name: Install the identity provider that agents sign in at during the tests
+        run: npm ci
+        working-directory: backend/tests/identity
       - name: Start the same Postgres that a laptop uses
         run: docker compose up --wait db
       - run: uv run pytest

@@ -4,19 +4,19 @@ REST and MCP are two thin layers over this class, so neither can do something th
 the check of what a caller may do has one place. What only a person can do is in people.py.
 """
 
-import hashlib
 from collections.abc import Callable, Sequence
 from datetime import date
 
-from sqlalchemy import Engine, func, or_, select
+from sqlalchemy import Engine, select
 
-from factkeeper import audit, decisions
+from factkeeper import audit, decisions, programs
 from factkeeper.contract import Proposal
 from factkeeper.db.engine import transaction
-from factkeeper.db.models import ApiToken, Workspace
+from factkeeper.db.models import Workspace
 from factkeeper.embedding import Embedder
-from factkeeper.errors import NotSignedIn, Refused
+from factkeeper.errors import NotAllowed, NotSignedIn, Refused
 from factkeeper.extraction import Extractor, Step
+from factkeeper.identity import IdentityProvider
 from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
 from factkeeper.memory import graph, proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller, interface_of
@@ -31,9 +31,11 @@ class Service:
         open_workspace: str,
         open_scopes: frozenset[str],
         model_for: Callable[[int, str], OpenRouter],
+        provider: IdentityProvider | None = None,
     ) -> None:
         self.engine = engine
         self.embedder = embedder
+        self.provider = provider
         self._model_for = model_for
         self._open_workspace = open_workspace
         self._open_scopes = open_scopes
@@ -50,18 +52,36 @@ class Service:
                     raise NotSignedIn("This service needs a token.", "Set FACTKEEPER_TOKEN.")
                 return Caller(workspace_id, self._open_scopes, interface, client)
             kind, _, secret = authorization.partition(" ")
-            token = session.scalar(
-                select(ApiToken).where(
-                    ApiToken.token_sha256 == hashlib.sha256(secret.strip().encode()).digest(),
-                    ApiToken.revoked_at.is_(None),
-                    or_(ApiToken.expires_at.is_(None), ApiToken.expires_at > func.now()),
-                )
-            )
+            token = programs.with_token(session, secret.strip())
             if kind.lower() != "bearer" or token is None:
                 raise NotSignedIn(
                     "This token is not valid.", "It may be mistyped, expired or revoked."
                 )
             return Caller(token.workspace_id, frozenset(token.scopes), interface, client, token.id)
+
+    def agent(self, authorization: str | None, user_agent: str | None) -> Caller:
+        """Who is calling over MCP. Tokens from the identity provider are made out to that address,
+        so they are good there and nowhere else."""
+        secret = (authorization or "").partition(" ")[2].strip()
+        # Their tokens have three parts with a dot in between, and ours have no dot.
+        if self.provider is None or secret.count(".") != 2:
+            return self.caller(authorization, user_agent)
+        account = self.provider.check(secret)
+        interface, client = interface_of(user_agent)
+        with transaction(self.engine) as session:
+            workspace = session.scalars(
+                select(Workspace.id).where(Workspace.slug == self._open_workspace)
+            ).one()
+            known = programs.with_account(session, workspace, account)
+            if known:
+                # What the owner allows, and of that only what the person at the provider agreed to.
+                scopes = account.scopes & set(known.scopes)
+                return Caller(workspace, scopes, interface, client, known.id)
+            code = programs.knock(session, workspace, account)
+        raise NotAllowed(
+            f"Nobody has let this account in yet. It shows as {code} on the Access page.",
+            "An owner of this memory can let it in there.",
+        )
 
     def recall(
         self,

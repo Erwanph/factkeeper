@@ -215,7 +215,9 @@ class Signature(InWorkspace, Base):
 
 
 class ApiToken(InWorkspace, Base):
-    """What an agent or a script signs in with. There is no scope for approving facts."""
+    """What an agent or a script signs in with: a secret from this service, or an account at the
+    identity provider. There is no scope for approving facts.
+    """
 
     __tablename__ = "api_tokens"
     __table_args__ = (
@@ -224,15 +226,41 @@ class ApiToken(InWorkspace, Base):
             "cardinality(scopes) > 0 AND scopes <@ ARRAY['recall', 'propose', 'sync']",
             name="scopes",
         ),
+        CheckConstraint(
+            "num_nonnulls(token_sha256, subject) = 1 AND (issuer IS NULL) = (subject IS NULL)",
+            name="secret_or_account",
+        ),
+        Index(
+            "uq_api_tokens_account",
+            "workspace_id",
+            "issuer",
+            "subject",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
     )
 
     signature_id: Mapped[int]
     name: Mapped[str]
-    token_sha256: Mapped[bytes] = mapped_column(unique=True)
+    token_sha256: Mapped[bytes | None] = mapped_column(unique=True)
+    issuer: Mapped[str | None]
+    subject: Mapped[str | None]
     scopes: Mapped[list[str]]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
+
+
+class AccessRequest(InWorkspace, Base):
+    """An account from the identity provider that came to the door. An owner can let it in."""
+
+    __tablename__ = "access_requests"
+    __table_args__ = (UniqueConstraint("workspace_id", "issuer", "subject"),)
+
+    issuer: Mapped[str]
+    subject: Mapped[str]
+    client: Mapped[str]
+    last_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class Source(InWorkspace, Base):

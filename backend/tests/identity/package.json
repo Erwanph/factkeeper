@@ -1,0 +1,8 @@
+{
+  "name": "test-identity-provider",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "oidc-provider": "9.16.3"
+  }
+}

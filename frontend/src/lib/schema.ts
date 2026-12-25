@@ -483,6 +483,8 @@ export interface components {
             people: components["schemas"]["Known"][];
             /** Tokens */
             tokens: components["schemas"]["Token"][];
+            /** Requests */
+            requests: components["schemas"]["Knock"][];
             /** Invitations */
             invitations: components["schemas"]["Invited"][];
         };
@@ -874,6 +876,25 @@ export interface components {
             last_used_at: string | null;
         };
         /**
+         * Knock
+         * @description An account at the identity provider that wants in. Whoever uses it sees the same code.
+         */
+        Knock: {
+            /** Id */
+            id: number;
+            /** Account */
+            account: string;
+            /** Issuer */
+            issuer: string;
+            /** Client */
+            client: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+        };
+        /**
          * Known
          * @description A member, with the passkeys they can sign with.
          */
@@ -886,6 +907,23 @@ export interface components {
             role: string;
             /** Passkeys */
             passkeys: components["schemas"]["Key"][];
+        };
+        /**
+         * LetIn
+         * @description Let an account from the identity provider in. It has tried to connect before.
+         */
+        LetIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            decision: "let_in";
+            /** Request */
+            request: number;
+            /** Name */
+            name: string;
+            /** Scopes */
+            scopes: ("recall" | "propose")[];
         };
         /** Link */
         Link: {
@@ -1273,6 +1311,8 @@ export interface components {
             created_at: string;
             /** Expires At */
             expires_at: string | null;
+            /** Account */
+            account: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1303,7 +1343,7 @@ export interface components {
         /** Wanted */
         Wanted: {
             /** Decisions */
-            decisions: (components["schemas"]["Approve"] | components["schemas"]["Reject"] | components["schemas"]["Correct"] | components["schemas"]["Vouch"] | components["schemas"]["Disown"] | components["schemas"]["Invite"] | components["schemas"]["AddDevice"] | components["schemas"]["CreateToken"] | components["schemas"]["Revoke"])[];
+            decisions: (components["schemas"]["Approve"] | components["schemas"]["Reject"] | components["schemas"]["Correct"] | components["schemas"]["Vouch"] | components["schemas"]["Disown"] | components["schemas"]["Invite"] | components["schemas"]["AddDevice"] | components["schemas"]["CreateToken"] | components["schemas"]["LetIn"] | components["schemas"]["Revoke"])[];
         };
         /**
          * Welcome
@@ -1318,6 +1358,8 @@ export interface components {
             api: string;
             /** Open Scopes */
             open_scopes: string[];
+            /** Issuer */
+            issuer: string | null;
         };
     };
     responses: never;
@@ -1353,7 +1395,9 @@ export type Invited = components['schemas']['Invited'];
 export type Item = components['schemas']['Item'];
 export type JoinRequest = components['schemas']['JoinRequest'];
 export type Key = components['schemas']['Key'];
+export type Knock = components['schemas']['Knock'];
 export type Known = components['schemas']['Known'];
+export type LetIn = components['schemas']['LetIn'];
 export type Link = components['schemas']['Link'];
 export type ListedFile = components['schemas']['ListedFile'];
 export type Me = components['schemas']['Me'];

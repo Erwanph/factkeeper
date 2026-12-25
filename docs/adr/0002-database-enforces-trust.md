@@ -34,8 +34,8 @@ approve them, because an agent with a shell can run any command its user can.
   `backend/tests/test_trust.py` tries each forbidden combination and names the constraint that
   stopped it.
 - The constraints check the shape of a decision and not its truth. Whoever has the database
-  password can still write a row that claims a person approved it. On a laptop that includes an
-  agent with a shell. Phase 5 has to close this, with a database role for the API and a check that
-  every approval has a matching audit event.
+  password could still write a row that claims a person approved it. On a laptop that includes an
+  agent with a shell. [Decision 9](0009-signed-decisions.md) closes this: a person signs what they
+  decide, and the service has a role that cannot change a signature.
 - One rule spans two rows, so no check constraint can hold it: an unreviewed fact must not replace
-  a fact that a person approved. It is written down here and gets built in phase 3.
+  a fact that a person approved. A trigger does.

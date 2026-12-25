@@ -99,6 +99,8 @@ type Described = {
   name?: string;
   role?: string;
   scopes?: string[];
+  account?: string;
+  issuer?: string;
   days?: number;
   what?: string;
   fingerprint?: string;
@@ -169,6 +171,11 @@ function summary(one: Described): [string, string] {
       return [
         `Create the token ${one.name},`,
         `which may ${one.scopes?.join(", ")} ${one.days ? `for ${one.days} days` : "until you revoke it"}.`,
+      ];
+    case "let_in":
+      return [
+        `Let ${one.name} in,`,
+        `which may ${one.scopes?.join(", ")} until you revoke it. Account ${one.account} at ${one.issuer}`,
       ];
     case "revoke":
       return [`Revoke the ${one.what} ${one.name}.`, one.fingerprint ?? ""];
