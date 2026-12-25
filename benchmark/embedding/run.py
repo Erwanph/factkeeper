@@ -17,10 +17,13 @@ Results go to results.json. The questions were written by Claude and not checked
 """
 
 import json
+import os
 import random
 import sys
 import time
 from pathlib import Path
+
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"  # has to be set before the import
 
 import numpy as np
 import onnxruntime as ort

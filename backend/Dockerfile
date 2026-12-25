@@ -18,7 +18,8 @@ RUN uv sync --locked --no-editable
 FROM base
 COPY --from=model /model /model
 COPY --from=build /app/.venv /app/.venv
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 \
+# With more arenas every thread keeps memory that it no longer needs. See decision 11.
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 MALLOC_ARENA_MAX=2 \
     FACTKEEPER_HOST=0.0.0.0 FACTKEEPER_MODEL_DIR=/model
 # The files belong to root, so the running process cannot change its own code.
 USER 10001
