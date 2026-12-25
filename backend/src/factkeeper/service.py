@@ -17,7 +17,7 @@ from factkeeper.embedding import Embedder
 from factkeeper.errors import NotAllowed, NotSignedIn, Refused
 from factkeeper.extraction import Extractor, Step
 from factkeeper.identity import IdentityProvider
-from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
+from factkeeper.llm import ModelFailed, OpenRouter, ProviderBusy, QuotaUsedUp
 from factkeeper.memory import graph, inbox, proposing, reading, recall, sync
 from factkeeper.memory.caller import Caller, interface_of
 from factkeeper.memory.views import FactView
@@ -158,6 +158,8 @@ class Service:
             return Extractor(self.engine, self.embedder, model, caller.workspace_id).step(source)
         except QuotaUsedUp as error:
             raise Refused(str(error), "Run the same command again after that.") from error
+        except ProviderBusy as error:
+            raise Refused(str(error), "Run the same command again later.") from error
         except ModelFailed as error:
             raise Refused(str(error)) from error
 

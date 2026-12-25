@@ -11,7 +11,15 @@ from sqlalchemy.orm import Session
 
 from factkeeper.config import Settings
 from factkeeper.db.models import ModelCall
-from factkeeper.llm import ATTEMPTS, ModelFailed, OpenRouter, QuotaUsedUp, Usage
+from factkeeper.llm import (
+    WAITS,
+    WAITS_WHEN_BUSY,
+    ModelFailed,
+    OpenRouter,
+    ProviderBusy,
+    QuotaUsedUp,
+    Usage,
+)
 from helpers import Endpoint, answer
 
 ASKED = [{"role": "user", "content": "Hello"}]
@@ -65,7 +73,7 @@ def test_a_failing_endpoint_is_asked_again(connect: Connect, engine: Engine) -> 
 
 
 def test_it_gives_up_and_says_why(connect: Connect) -> None:
-    endpoint = Endpoint(*[httpx.Response(500) for _ in range(ATTEMPTS)])
+    endpoint = Endpoint(*[httpx.Response(500) for _ in range(len(WAITS) + 1)])
     with pytest.raises(ModelFailed, match=r"for test: 500"):
         connect(endpoint).ask("test", ASKED)
     refused = Endpoint(httpx.Response(400, json={"error": {"message": "bad request"}}))
@@ -77,8 +85,43 @@ def test_it_gives_up_and_says_why(connect: Connect) -> None:
 def test_the_end_of_the_daily_quota_is_not_an_error_of_the_model(connect: Connect) -> None:
     with pytest.raises(QuotaUsedUp, match="UTC"):
         connect(Endpoint(httpx.Response(429), left=0)).ask("test", ASKED)
-    busy = Endpoint(httpx.Response(429), answer(), left=12)
-    assert connect(busy).ask("test", ASKED).text == "Hi"
+    # The count can run behind, so the words of the refusal count as well.
+    late = httpx.Response(429, json={"error": {"message": "limit: free-models-per-day"}})
+    with pytest.raises(QuotaUsedUp):
+        connect(Endpoint(late, left=2)).ask("test", ASKED)
+
+
+def test_a_busy_provider_gets_time_because_failed_requests_count(connect: Connect) -> None:
+    def refused(**headers: str) -> httpx.Response:
+        return httpx.Response(429, headers=headers, json={"error": {"message": "busy"}})
+
+    endpoint = Endpoint(refused(), refused(**{"retry-after": "900"}), answer())
+    assert connect(endpoint).ask("test", ASKED).text == "Hi"
+    assert [round(s) for s in endpoint.slept if s > 4] == [WAITS_WHEN_BUSY[0], 900]
+    # Some endpoints begin an answer and fail inside of it.
+    late = httpx.Response(200, json={"error": {"code": 429, "message": "busy"}})
+    endpoint = Endpoint(*[late] * (len(WAITS) + 1))
+    with pytest.raises(ProviderBusy, match="busy"):
+        connect(endpoint).ask("test", ASKED)
+    assert [round(s) for s in endpoint.slept if s > 4] == list(WAITS_WHEN_BUSY)
+
+
+def test_an_answer_without_content_is_a_failure_and_no_crash(connect: Connect) -> None:
+    for nothing in ("{}", '{"choices": []}', '{"choices": [{"finish_reason": "x"}]}', "<html>"):
+        endpoint = Endpoint(httpx.Response(200, text=nothing), answer())
+        assert connect(endpoint).ask("test", ASKED).text == "Hi"
+
+
+def test_a_lost_connection_while_asking_for_the_quota_is_explained(connect: Connect) -> None:
+    endpoint = Endpoint()
+    model = connect(endpoint)
+
+    def unreachable(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("no network", request=request)
+
+    model._http = httpx.Client(base_url="http://x", transport=httpx.MockTransport(unreachable))
+    with pytest.raises(ModelFailed, match="ConnectTimeout"):
+        model.left_today()
 
 
 def test_an_answer_in_the_wrong_form_is_asked_for_again(connect: Connect) -> None:

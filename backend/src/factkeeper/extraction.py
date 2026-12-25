@@ -38,6 +38,7 @@ PAIRS_PER_REQUEST = 400
 # A paragraph on one long line is cut into sentences, so that a quote can be short.
 LONG_LINE = 240
 MOST_QUOTED_LINES = 8
+WRONG_FORM = "the answer is not in the agreed form"
 
 _READ = """{task}
 
@@ -179,10 +180,9 @@ class Extractor:
                 {"role": "user", "content": asked},
             ],
             most_tokens=MOST_ANSWER_TOKENS,
+            wrong=lambda text: "" if "NONE" in text or any(parse(text, batch)) else WRONG_FORM,
         )
         claims, dropped = parse(reply.text, batch)
-        if not claims and not dropped and "NONE" not in reply.text:
-            raise ModelFailed("The model did not answer in the agreed form.")
         done = [passage for passage, _ in batch.passages]
         if reply.truncated:
             # The model writes in the order of the text, so what comes before its last fact is done.
@@ -247,12 +247,13 @@ class Extractor:
         reply = self._model.ask(
             "compare",
             [{"role": "system", "content": COMPARE}, {"role": "user", "content": "\n".join(lines)}],
+            wrong=lambda text: "" if text.endswith("DONE") or parse_verdicts(text) else WRONG_FORM,
         )
         verdicts = parse_verdicts(reply.text)
         # What a complete answer leaves out is fine. One that was cut off counts up to its end.
         last = len(keys) if reply.text.endswith("DONE") else max(verdicts, default=0)
         if not last:
-            raise ModelFailed("The model did not answer in the agreed form.")
+            raise ModelFailed("The comparison was cut off before the first verdict.")
         with Session(self._engine) as session, session.begin():
             for number, pair_key in enumerate(keys[:last], 1):
                 if pair := session.get(FactPair, pair_key):

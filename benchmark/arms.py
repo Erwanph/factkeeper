@@ -2,7 +2,6 @@
 
 import json
 import re
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from hashlib import sha256
@@ -77,7 +76,7 @@ class Answered:
     text: str
     outcome: str  # "ok", or "cut off" when it reached the token limit
     steps: list[Usage] = field(default_factory=list)
-    seconds: float = 0.0
+    seconds: float = 0.0  # what the model took. Waiting for the endpoint is not in it
     calls: list[str] = field(default_factory=list)  # the tools it used, in this order
 
     @property
@@ -130,7 +129,7 @@ class Arms:
         return Given([system, {"role": "user", "content": f"{shown}\n\nQuestion: {question}"}])
 
     def answer(self, model: OpenRouter, job: Job, given: Given) -> Answered:
-        messages, steps, started = list(given.messages), [], time.perf_counter()
+        messages, steps, seconds = list(given.messages), list[Usage](), 0.0
         tools = self._tools_of(job) if given.tools else {}
         calls: list[str] = []
         for more in reversed(range(given.most_requests)):
@@ -138,6 +137,7 @@ class Arms:
                 messages.append({"role": "user", "content": LAST_REQUEST})
             reply = model.ask("answer", messages, tools=given.tools, may_use_tools=more > 0)
             steps.append(reply.usage)
+            seconds += reply.seconds
             if reply.truncated or not reply.tool_calls:
                 break
             messages.append(reply.message)
@@ -146,8 +146,8 @@ class Arms:
                     calls.append(call.name)
                 result = use(tools, call.name, call.arguments)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
-        seconds = round(time.perf_counter() - started, 1)
-        return Answered(reply.text, "cut off" if reply.truncated else "ok", steps, seconds, calls)
+        outcome = "cut off" if reply.truncated else "ok"
+        return Answered(reply.text, outcome, steps, round(seconds, 1), calls)
 
     def _tools_of(self, job: Job) -> Tools:
         interface = self._interfaces.get(job.arm)

@@ -19,13 +19,14 @@ from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
 from benchmark import __main__ as commands
-from benchmark import chats, judge, labels, languages, poison
+from benchmark import chats, judge, labels, languages, page, poison
 from benchmark import questions as question_files
 from benchmark.arms import LOOPS, Arms, Given, Job
 from benchmark.interfaces import COMMANDS, OverCommands, OverMcp, connected
 from benchmark.memory import WORKSPACE, Memory
 from benchmark.projects import PROJECTS, Files, Project, use
 from benchmark.questions import DEVELOPMENT, KINDS, Question
+from benchmark.replies import Remembering
 from benchmark.report import chat_markdown, chat_report, markdown, report
 from benchmark.results import Results
 from benchmark.runner import Plan, Runner
@@ -33,7 +34,7 @@ from factkeeper.cli import app as command_line
 from factkeeper.client.http import Client
 from factkeeper.config import Settings
 from factkeeper.db.models import Fact, ModelCall, Workspace
-from factkeeper.llm import OpenRouter, QuotaUsedUp
+from factkeeper.llm import QuotaUsedUp
 from factkeeper.memory import proposing
 from helpers import Endpoint as Script
 from helpers import TopicEmbedder
@@ -109,6 +110,8 @@ class Endpoint:
         if request.url.path.endswith("/key"):
             requests = {"remaining": self.left}
             return httpx.Response(200, json={"data": {"free_model_daily_requests": requests}})
+        if self.left <= 0:
+            return httpx.Response(429)
         body = json.loads(request.content)
         self.bodies.append(body)
         self.left -= 1
@@ -177,13 +180,14 @@ class Bench:
         ]
         self.memory = Memory(engine, TopicEmbedder())
         self.memory.fill(shop)
-        self._model = OpenRouter(
+        self._model = Remembering(
             settings.model_copy(update={"openrouter_api_key": SecretStr("sk-test")}),
             engine,
             "test",
             transport=httpx.MockTransport(self.endpoint),
             sleep=lambda _: None,
         )
+        self._model.folder = folder / "replies"
 
     def results(self) -> Results:
         return Results(self.folder / "public", self.folder / "private")
@@ -331,9 +335,9 @@ def test_a_model_can_run_only_the_commands_of_the_manual(command: str) -> None:
     assert "do not fit" in use(runs, "run_command", '{"command": "factkeeper recall \'x"}')
 
 
-def test_a_run_stops_before_a_conversation_it_cannot_finish(bench: Bench) -> None:
-    # Three requests without tools, one conversation of two, and then fewer than ten are left.
-    bench.endpoint.left = 14
+def test_a_run_goes_on_in_the_middle_of_a_conversation(bench: Bench) -> None:
+    # Three requests without tools, one conversation of two, and the first half of the next one.
+    bench.endpoint.left = 6
     with pytest.raises(QuotaUsedUp):
         bench.run("A0")
     done = {i: row for i, row in bench.results().answers.items() if row["steps"]}
@@ -341,7 +345,10 @@ def test_a_run_stops_before_a_conversation_it_cannot_finish(bench: Bench) -> Non
     bench.endpoint.left = 50
     results = bench.run("A0")
     assert done.items() <= results.answers.items()
-    assert len([row for row in results.answers.values() if row["steps"]]) == 3
+    assert [len(row["steps"]) for row in results.answers.values() if row["steps"]] == [2, 2, 2]
+    # Three times the same request without tools is on purpose. Nothing else was sent twice.
+    sent = Counter(json.dumps(body, sort_keys=True) for body in bench.endpoint.bodies)
+    assert sorted(sent.values()) == [1] * 7 + [3]
 
 
 def test_the_same_text_is_asked_once_for_two_arms_and_again_for_a_new_round(shop: Project) -> None:
@@ -363,6 +370,27 @@ def test_text_about_a_private_project_is_not_in_the_public_files(tmp_path: Path)
     again = Results(tmp_path / "public", tmp_path / "private")
     assert again.answers["1"]["answer"] == "Because of X"
     assert Results(tmp_path / "public", tmp_path / "x").answers["1"]["question"] == "se-why-1"
+
+
+def test_a_run_that_has_just_begun_is_not_shown(bench: Bench, tmp_path: Path) -> None:
+    def shown() -> str | None:
+        page.write(bench.results(), tmp_path / "page.json")
+        first = json.loads((tmp_path / "page.json").read_text("utf-8"))["parts"][0]
+        return first["summary"]  # type: ignore[no-any-return]
+
+    def write_report() -> None:
+        results = bench.results()
+        results.write("report-dev.json", report(results, "dev", bench.questions))
+
+    bench.endpoint.left = 1
+    with pytest.raises(QuotaUsedUp):
+        bench.run("A2")
+    write_report()
+    assert shown() is None
+    bench.endpoint.left = 50
+    bench.run("A2")
+    write_report()
+    assert "3 questions" in (shown() or "")
 
 
 def test_the_tables_add_up(shop: Project, tmp_path: Path) -> None:

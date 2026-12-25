@@ -24,7 +24,11 @@ from factkeeper.db.models import ModelCall
 log = structlog.get_logger(__name__)
 
 URL = "https://openrouter.ai/api/v1"
-ATTEMPTS = 5
+# How many seconds to wait before each further attempt.
+WAITS = (5, 10, 20, 40)
+# OpenRouter counts failed requests too. So when a provider says that it is busy, the same few
+# attempts are spread over a quarter of an hour and do not use up the day.
+WAITS_WHEN_BUSY = (30, 120, 300, 600)
 # The free models allow twenty requests a minute.
 SECONDS_BETWEEN_CALLS = 3.1
 # A reasoning model may think for minutes before the first word.
@@ -44,6 +48,10 @@ class QuotaUsedUp(Exception):
 
 class ModelFailed(Exception):
     """The model gave nothing usable, even after several attempts."""
+
+
+class ProviderBusy(ModelFailed):
+    """The free endpoint is shared by everybody. The next question would fail as well."""
 
 
 @dataclass(frozen=True)
@@ -92,6 +100,7 @@ class Reply:
     usage: Usage
     truncated: bool = False  # it reached the limit, so it is not complete
     tool_calls: list[ToolCall] = field(default_factory=list)
+    seconds: float = 0.0  # what the model took, without waiting for a turn
 
 
 class OpenRouter:
@@ -125,17 +134,22 @@ class OpenRouter:
             base_url=URL,
             headers={"Authorization": f"Bearer {settings.openrouter_api_key.get_secret_value()}"},
             timeout=httpx.Timeout(TIMEOUT_S, connect=10),
-            transport=transport,
+            # Whatever could not connect was not counted, so it may be tried again at once.
+            transport=transport or httpx.HTTPTransport(retries=3),
         )
         self._turn = threading.Lock()
         self._next_call = 0.0
 
     def left_today(self) -> int:
         """Ask OpenRouter how many free requests remain. This question itself is free."""
-        response = self._http.get("/key")
-        if response.status_code == httpx.codes.UNAUTHORIZED:
-            raise ModelFailed("OpenRouter does not accept the key. Create a new one.")
-        response.raise_for_status()
+        try:
+            response = self._http.get("/key")
+            if response.status_code == httpx.codes.UNAUTHORIZED:
+                raise ModelFailed("OpenRouter does not accept the key. Create a new one.")
+            response.raise_for_status()
+        except httpx.HTTPError as error:
+            name = type(error).__name__
+            raise ModelFailed(f"OpenRouter does not say how much is left today: {name}") from error
         left: int = response.json()["data"]["free_model_daily_requests"]["remaining"]
         return left
 
@@ -149,8 +163,12 @@ class OpenRouter:
         may_use_tools: bool = True,
         effort: Literal["low", "high", "max"] = "low",
         most_tokens: int = 16_000,
+        wrong: Callable[[str], str] | None = None,
     ) -> Reply:
         """Send one conversation. role names the purpose of the call, for the log.
+
+        wrong looks at the text and says what is wrong with it, or nothing. Such an answer is asked
+        for again, like one that does not fit the schema.
 
         To make a conversation with tools end in an answer, pass the same tools again and
         may_use_tools=False. Leaving them out would not fit the tool calls it already contains.
@@ -176,10 +194,11 @@ class OpenRouter:
                     "schema": schema.model_json_schema(),
                 },
             }
-        problem = ""
-        for attempt in range(ATTEMPTS):
+        problem, wait = "", 0.0
+        for attempt in range(len(WAITS) + 1):
             if attempt:
-                self._sleep(5 * 2 ** (attempt - 1))
+                self._sleep(max(wait, WAITS[attempt - 1]))
+            wait = 0.0
             self._wait_for_turn()
             started = time.perf_counter()
             try:
@@ -189,21 +208,31 @@ class OpenRouter:
                 self._write_down(role, started, None, "error")
                 continue
             answer = _json(response)
-            failed = answer.get("error") or answer.get("choices", [{}])[0].get("error")
-            if response.is_success and not failed:
-                reply = self._read(answer)
+            choice = (answer.get("choices") or [{}])[0]
+            failed = answer.get("error") or choice.get("error") or {}
+            if response.is_success and not failed and "message" in choice:
+                reply = self._read(answer, time.perf_counter() - started)
                 problem = "" if reply.truncated else _wrong_shape(reply, schema)
+                if wrong and not problem and not reply.truncated:
+                    problem = wrong(reply.text)
                 outcome = "truncated" if reply.truncated else "error" if problem else "ok"
                 self._write_down(role, started, answer, outcome, reply.usage)
                 # Asking again for an answer that was cut off would cut it off again.
                 if not problem:
                     return reply
                 continue
-            problem = f"{response.status_code} {(failed or {}).get('message', '')}".strip()
+            # An endpoint that fails late does so inside of an answer that began well.
+            status = failed.get("code", 0) if response.is_success else response.status_code
+            problem = f"{status or 'no answer'} {failed.get('message', '')}".strip()
             self._write_down(role, started, answer, "error")
-            if response.status_code == httpx.codes.TOO_MANY_REQUESTS and self.left_today() <= 0:
-                raise QuotaUsedUp
-            if response.is_client_error and response.status_code not in _WORTH_RETRYING:
+            if status == httpx.codes.TOO_MANY_REQUESTS:
+                # The count that left_today reads runs up to a minute behind.
+                if "per-day" in problem or self.left_today() <= 0:
+                    raise QuotaUsedUp
+                if attempt == len(WAITS):
+                    raise ProviderBusy(f"The provider of {self.model} is busy.")
+                wait = max(_retry_after(response), WAITS_WHEN_BUSY[attempt])
+            elif response.is_client_error and status not in _WORTH_RETRYING:
                 break
         raise ModelFailed(f"{self.model} gave nothing usable for {role}: {problem}")
 
@@ -214,7 +243,7 @@ class OpenRouter:
                 self._sleep(wait)
             self._next_call = time.monotonic() + SECONDS_BETWEEN_CALLS
 
-    def _read(self, answer: dict[str, Any]) -> Reply:
+    def _read(self, answer: dict[str, Any], seconds: float) -> Reply:
         choice, used = answer["choices"][0], answer.get("usage", {})
         cached = (used.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
         tokens_in, tokens_out = used.get("prompt_tokens", 0), used.get("completion_tokens", 0)
@@ -235,6 +264,7 @@ class OpenRouter:
                 ToolCall(call["id"], call["function"]["name"], call["function"]["arguments"])
                 for call in message.get("tool_calls", [])
             ],
+            seconds=round(seconds, 1),
         )
 
     def _write_down(
@@ -265,11 +295,15 @@ class OpenRouter:
         log.info("model call", role=role, outcome=outcome, output_tokens=usage.output_tokens)
 
 
-_WORTH_RETRYING = {
-    httpx.codes.REQUEST_TIMEOUT,
-    httpx.codes.CONFLICT,
-    httpx.codes.TOO_MANY_REQUESTS,
-}
+_WORTH_RETRYING = {httpx.codes.REQUEST_TIMEOUT, httpx.codes.CONFLICT}
+
+
+def _retry_after(response: httpx.Response) -> float:
+    """What the endpoint asks for, in seconds. It may also name a date, which none has done yet."""
+    try:
+        return float(response.headers.get("retry-after", 0))
+    except ValueError:
+        return 0.0
 
 
 def _json(response: httpx.Response) -> dict[str, Any]:

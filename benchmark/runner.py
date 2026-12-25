@@ -22,7 +22,7 @@ from benchmark.results import Results, Row
 from factkeeper import extraction
 from factkeeper.client import folder
 from factkeeper.embedding import Embedder
-from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp, Usage
+from factkeeper.llm import ModelFailed, OpenRouter, ProviderBusy, Usage
 
 NOTES_TOKENS = 2000
 NOTES = (
@@ -97,7 +97,10 @@ class Runner:
         self._say = say
 
     def run(self, plan: Plan) -> None:
-        """Raises QuotaUsedUp when the requests of today are gone. Call it again tomorrow."""
+        """Raises QuotaUsedUp when the requests of today are gone, or ProviderBusy.
+
+        Call it again later. With a model that remembers its replies nothing is lost.
+        """
         projects = {question.project.name: question.project for question in plan.questions}
         for project in projects.values():
             if "A1" in plan.arms:
@@ -129,18 +132,18 @@ class Runner:
             },
         )
         known = (*plan.control, *plan.questions)
-        self._grade(plan.name, known)  # what was answered on an earlier day
+        self._grade(plan.name, known, only_full=True)  # what was answered on an earlier day
         for asked, attempt in batches:
             self._ask_without_tools(asked, attempt)
         failed = 0
         for number, (name, (job, given)) in enumerate(jobs.items(), 1):
             if ids[name] in self._results.answers:
                 continue
-            if given.most_requests > 1 and self._model.left_today() < given.most_requests:
-                raise QuotaUsedUp  # half a conversation would be wasted
             self._model.run_id = ids[name]
             try:
                 answered = self._arms.answer(self._model, job, given)
+            except ProviderBusy:
+                raise
             except ModelFailed as error:
                 self._say(f"{name}: no answer. {error}")
                 failed += 1
@@ -309,7 +312,8 @@ class Runner:
             self._save(ids[question.key], Job("closed", question, "en", attempt), answered)
         self._say(f"Asked {len(asked)} questions about {project.name} without tools.")
 
-    def _grade(self, name: str, questions: Sequence[Question]) -> None:
+    def _grade(self, name: str, questions: Sequence[Question], only_full: bool = False) -> None:
+        """A request can grade many answers. only_full leaves the rest until there are enough."""
         known = {question.key: question for question in questions}
         written = self._results.read(f"run-{name}.json")
         ids = dict.fromkeys([*written["jobs"].values(), *written["closed_book"].values()])
@@ -319,6 +323,8 @@ class Runner:
             if (row := self._results.answers.get(answer_id))
             and judge.is_correct(known[row["question"]], row, self._results.grades) is None
         ]
+        if only_full:
+            open_ones = open_ones[: len(open_ones) // judge.AT_ONCE * judge.AT_ONCE]
         self._model.run_id = f"judge {name}"
         for question, grade in judge.grade(self._model, open_ones):
             self._results.add_grade(question.project, grade)

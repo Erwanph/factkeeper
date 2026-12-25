@@ -29,7 +29,9 @@ You need the database (`docker compose up --wait db`) and the embedding model
 
 The three that ask a model read `FACTKEEPER_OPENROUTER_API_KEY` from the environment. To take it
 from `.env`, add `--env-file .env` after `uv run`. The free models answer 50 requests a day. When
-those are used up it stops, and the same command goes on the next day. Nothing is asked twice.
+those are used up, or when the provider is busy for more than 17 minutes, it stops. The same command
+goes on where it was, and nothing is asked twice. `run --most 5` is a pilot with the first five
+questions.
 
 `run` leaves out two arms unless you name them. In `A4-mcp` and `A4-cli` an agent has the file tools
 and the memory, and decides itself what to ask. For all of them, use
@@ -70,6 +72,7 @@ own on port 3180, so nothing gets into the memory you work with.
 | `arms.py` | What each arm shows the model |
 | `interfaces.py` | The memory as MCP tools and as commands, over a running service |
 | `runner.py` | Asks what is missing, and stops when the quota is used up |
+| `replies.py` | Keeps every reply in `.cache/replies`, so that nothing is asked twice |
 | `judge.py` | Compares answers with the correct ones |
 | `languages.py` | Asks for 191 decisions in two languages, over documents in two languages |
 | `labels.py` | Draws the texts to label, and compares two lists of facts |

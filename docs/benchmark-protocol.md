@@ -269,6 +269,9 @@ of that size.
 - A request that fails because of the endpoint is tried up to five times. If it still fails, that
   question is left out for every arm, and the report counts such cases. An answer that was cut off
   is wrong. In A0 the last request allows no more tools, so it always ends in an answer.
+- When the provider is busy, the five attempts are spread over 17 minutes. After that the run stops
+  and goes on later, so a busy hour leaves no question out. The time of an answer is what the model
+  took, without this waiting.
 - Raw results are committed. A script builds every table and every number from them.
 
 **Quota.** The free models allow 20 requests a minute and 50 a day, or 1,000 a day once an account
@@ -290,9 +293,12 @@ reads 24,000 of them.
 | Part B, test, all 450 questions | 2,320 | 47 | 3 |
 | Part C, reading the notes | 1 or 2 | 1 | 1 |
 
-An answer is stored under a hash of everything the model was shown. A run can therefore stop at any
-point and go on the next day, and a change to the memory only asks the questions again for which it
-shows another text.
+Requests that the provider turns away count as well. On 25 December 2026 ten of them used up ten of
+the 50.
+
+An answer is stored under a hash of everything the model was shown, and so is every single reply of
+the model. A run can therefore stop at any point, also in the middle of a conversation, and go on
+the next day. A change to the memory only asks the questions again for which it shows another text.
 
 ## What could make this wrong
 
@@ -345,3 +351,5 @@ shows another text.
   arrive during normal use, at times the reviewer does not know. They are cut. They would put false
   statements into a memory that he works with, and twelve say little: none of twelve still leaves
   room for 26%.
+- 25 December 2026, before the first answer of a model: a busy provider stops the run instead of
+  leaving questions out, and every reply is kept. The first ten requests were all turned away.

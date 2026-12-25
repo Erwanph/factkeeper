@@ -44,7 +44,11 @@ def _part(title: str, about: str, **measured: Any) -> Row:
 
 def _latest(results: Results, name: str) -> Row:
     """The test questions count. Those for development only stand in until there are any."""
-    return results.read(f"{name}-test.json") or results.read(f"{name}-dev.json")
+    for split in ("test", "dev"):
+        found = results.read(f"{name}-{split}.json")
+        if found and found.get("questions") != 0:  # a run that has just begun has nothing to show
+            return found
+    return {}
 
 
 def _projects(results: Results) -> Row:

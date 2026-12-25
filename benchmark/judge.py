@@ -73,6 +73,7 @@ def grade(
             "judge",
             [{"role": "system", "content": RULES}, {"role": "user", "content": asked}],
             schema=Grades,
+            wrong=lambda text: "" if Grades.model_validate_json(text).grades else "no grades",
         )
         if reply.truncated:
             continue  # these stay without a grade, and the next run asks again

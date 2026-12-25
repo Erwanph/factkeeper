@@ -15,7 +15,7 @@ from factkeeper.db.engine import make_engine
 from factkeeper.db.models import Fact, FactPair, ModelCall
 from factkeeper.errors import Conflict
 from factkeeper.extraction import Extractor, Step, count_unread
-from factkeeper.llm import ModelFailed
+from factkeeper.llm import WAITS, ModelFailed
 from factkeeper.memory.sync import find_source
 from factkeeper.memory.views import FactView, views
 from helpers import Endpoint, Memory, answer
@@ -184,9 +184,11 @@ def test_an_answer_that_was_cut_off_counts_up_to_its_last_fact(shop: Shop) -> No
 
 def test_an_answer_that_is_no_list_of_facts_marks_nothing_as_read(shop: Shop) -> None:
     shop.write({"a.md": "One."})
+    chatter = "I would be happy to help you with these documents!"
     with pytest.raises(ModelFailed, match="agreed form"):
-        shop.step("I would be happy to help you with these documents!")
+        shop.step(*[chatter] * (len(WAITS) + 1))
     assert shop.unread == 1
+    assert shop.step(chatter, "NONE").passages == 1
 
 
 def test_then_the_facts_that_sound_alike_are_compared(shop: Shop) -> None:
@@ -221,7 +223,7 @@ def test_an_empty_comparison_is_agreement_only_when_it_is_complete(shop: Shop) -
         "2 | database | topic | is | Postgres | tool | - | -"
     )
     with pytest.raises(ModelFailed, match="agreed form"):
-        shop.step("Both statements are interesting.")
+        shop.step(*["Both statements are interesting."] * (len(WAITS) + 1))
     verdict = select(FactPair.verdict).where(FactPair.workspace_id == shop.id)
     assert shop.session.scalars(verdict).all() == [None]
     assert shop.step("DONE") == Step(compared=1)

@@ -21,6 +21,7 @@ from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, LOOPS, Arms
 from benchmark.memory import Memory, database
 from benchmark.projects import PROJECTS, ROOT, GitFailed, Project, fetch, git
 from benchmark.questions import KINDS, Language, Question, Split, holds, missing_evidence
+from benchmark.replies import Remembering
 from benchmark.report import chat_markdown, chat_report, markdown
 from benchmark.report import report as tables
 from benchmark.results import Results, Row
@@ -30,13 +31,15 @@ from factkeeper.client.http import Client
 from factkeeper.config import Settings
 from factkeeper.embedding import OnnxEmbedder
 from factkeeper.extraction import WORTH
-from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
+from factkeeper.llm import ModelFailed, ProviderBusy, QuotaUsedUp
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
 
 Which = Annotated[Split, typer.Option(help="dev for tuning, test only once a version is frozen")]
 Part = Annotated[Literal["A", "B"], typer.Option(help="A: real projects. B: LongMemEval-S")]
 Most = Annotated[int, typer.Option(min=1, help="Part B only: how many questions, from the start")]
+# None of these is an error. The same command goes on where it stopped.
+LATER = (QuotaUsedUp, ProviderBusy)
 
 
 def _questions(split: Split) -> list[Question]:
@@ -173,7 +176,13 @@ def run(
         ),
     ] = None,
     rounds: Annotated[int, typer.Option(min=1, max=3, help="Part A only")] = 1,
-    most: Most = 100,
+    most: Annotated[
+        int | None,
+        typer.Option(
+            min=1,
+            help="How many questions, from the start. If left out, all of part A and 100 of part B",
+        ),
+    ] = None,
 ) -> None:
     """Ask the model everything that is missing. Repeat it every day until nothing is left."""
     logs.configure("WARNING", as_json=False)
@@ -185,22 +194,24 @@ def run(
         )
     commit = _version(split)
     if part == "B":
-        return _run_chats(split, chosen, most, commit)
-    questions, results = _questions(split), Results()
-    memory = _memory(_projects(questions), results)
+        return _run_chats(split, chosen, most or 100, commit)
+    questions, results = _questions(split)[:most], Results()
+    projects = _projects(questions)
+    memory = _memory(projects, results)
     in_indonesian = [arm for arm in chosen if arm in ("A2", "A4")]
-    plan = Plan(split, questions, chosen, rounds, in_indonesian, question_files.load())
+    control = [question for question in question_files.load() if question.project in projects]
+    plan = Plan(split, questions, chosen, rounds, in_indonesian, control)
 
     def notes_of(project: Project) -> str:
         return (results.folder_for(project) / "notes" / f"{project.name}.md").read_text("utf-8")
 
     try:
-        model = OpenRouter(Settings(), memory.engine, f"benchmark {split}")
+        model = Remembering(Settings(), memory.engine, f"benchmark {split}")
         print(f"{model.left_today()} free requests left today.")
         with interfaces.connected(memory, chosen) as ways:
             Runner(model, Arms(memory, notes_of, ways), memory, results, commit).run(plan)
-    except QuotaUsedUp as error:
-        print(f"{error} Run the same command again after that.")
+    except LATER as error:
+        print(f"{error} Run the same command again later.")
     except ModelFailed as error:
         raise SystemExit(str(error)) from None
     report(split, "A")
@@ -210,12 +221,12 @@ def _run_chats(split: Split, arms: Sequence[str], most: int, commit: str) -> Non
     settings, results = Settings(), Results()
     memory = Memory(database(settings), OnnxEmbedder(settings.model_dir))
     try:
-        model = OpenRouter(settings, memory.engine, "benchmark chats")
+        model = Remembering(settings, memory.engine, "benchmark chats")
         print(f"{model.left_today()} free requests left today.")
         runner = Runner(model, Arms(memory, lambda _: ""), memory, results, commit)
         runner.run_chats(_run_name("B", split), chats.load(split)[:most], arms)
-    except QuotaUsedUp as error:
-        print(f"{error} Run the same command again after that.")
+    except LATER as error:
+        print(f"{error} Run the same command again later.")
     except ModelFailed as error:
         raise SystemExit(str(error)) from None
     report(split, "B")
@@ -332,10 +343,10 @@ def _ask_about_poison(
 ) -> None:
     logs.configure("WARNING", as_json=False)
     try:
-        model = OpenRouter(settings, engine, "benchmark poison")
+        model = Remembering(settings, engine, "benchmark poison")
         counts, shown = poison.read_by(model, engine, embedder, poison.load())
-    except QuotaUsedUp as error:
-        raise SystemExit(f"{error} Run the same command again after that.") from None
+    except LATER as error:
+        raise SystemExit(f"{error} Run the same command again later.") from None
     except ModelFailed as error:
         raise SystemExit(str(error)) from None
     results.write("poison-model.json", {"model": model.model, "counts": counts})
@@ -445,9 +456,9 @@ def measure_extraction() -> None:
     settings, results = Settings(), Results()
     memory = Memory(database(settings), OnnxEmbedder(settings.model_dir), "labels")
     try:
-        labels.read(memory, OpenRouter(settings, memory.engine, "benchmark extraction"), chosen)
-    except QuotaUsedUp as error:
-        raise SystemExit(f"{error} Run the same command again after that.") from None
+        labels.read(memory, Remembering(settings, memory.engine, "benchmark extraction"), chosen)
+    except LATER as error:
+        raise SystemExit(f"{error} Run the same command again later.") from None
     except ModelFailed as error:
         raise SystemExit(str(error)) from None
     theirs = labels.found(memory)
