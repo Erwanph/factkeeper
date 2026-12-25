@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.scripts]
-factkeeper = "factkeeper.cli:app"
+factkeeper = "factkeeper.cli:run"
 
 [dependency-groups]
 dev = [

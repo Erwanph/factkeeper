@@ -4,7 +4,9 @@ It is written for agents as much as for people. Every command takes --json, neve
 question, keeps stdout for its result, and ends with one of the exit codes below.
 """
 
+import io
 import json
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -348,5 +350,15 @@ def _print_json(value: dict[str, Any]) -> None:
     typer.echo(json.dumps(value))
 
 
-if __name__ == "__main__":
+def run() -> None:
+    """Where the command starts. Windows gives a pipe an old code page, and an arrow in a document
+    would then end the command with an error. Agents read pipes, so what goes out is always UTF-8.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     app()
+
+
+if __name__ == "__main__":
+    run()

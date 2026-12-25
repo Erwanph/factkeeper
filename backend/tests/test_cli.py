@@ -1,6 +1,9 @@
 """The command line keeps its promises to agents: clean JSON, stable exit codes, no prompts."""
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -101,6 +104,21 @@ def test_a_folder_goes_in_and_a_cited_answer_comes_out(
     assert synced["scopes"][0]["stored"] == 1
     assert "moved" in runner.invoke(app, ["recall", "database"]).stdout
     assert "shop" in runner.invoke(app, ["scopes"]).stdout
+
+
+def test_a_pipe_gets_utf8_whatever_the_system_uses(use_service: Settings, tmp_path: Path) -> None:
+    """An agent reads a pipe. On Windows that has an old code page, which has no arrow in it."""
+    root = tmp_path / "bakery"
+    root.mkdir()
+    (root / "oven.md").write_text("The oven goes from 20 → 230 °C.\n", "utf-8")
+    runner.invoke(app, ["add", str(root)])
+    done = subprocess.run(
+        [sys.executable, "-m", "factkeeper.cli", "recall", "oven", "--scope", "bakery"],
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+        capture_output=True,
+    )
+    assert done.returncode == ExitCode.OK, done.stderr.decode()
+    assert "20 → 230 °C" in done.stdout.decode("utf-8")
 
 
 def test_facts_go_from_a_document_to_an_answer(use_service: Settings, tmp_path: Path) -> None:
