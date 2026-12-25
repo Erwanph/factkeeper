@@ -7,7 +7,12 @@ export function Readers({ readers }: { readers: Reader[] }) {
     return <p className="mt-4 bg-bar px-4 py-3">Nothing has asked in the last 30 days.</p>;
   }
   return (
-    <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Who asked">
+    <div
+      className="mt-4 overflow-x-auto"
+      tabIndex={0}
+      role="region"
+      aria-label="Programs that asked"
+    >
       <table className="w-full min-w-[36rem] text-left">
         <thead className="border-b border-rule text-faded">
           <tr>

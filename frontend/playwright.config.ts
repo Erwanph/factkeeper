@@ -5,7 +5,7 @@ import { WEB } from "./e2e/stack";
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/start-stack.ts",
-  // One at a time, because some tests stop containers that the others need.
+  // One at a time, because they share a memory and a passkey, and some stop containers.
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
@@ -16,4 +16,8 @@ export default defineConfig({
     baseURL: WEB,
     trace: "retain-on-failure",
   },
+  projects: [
+    { name: "first visit", testMatch: "first.setup.ts" },
+    { name: "every day", dependencies: ["first visit"] },
+  ],
 });

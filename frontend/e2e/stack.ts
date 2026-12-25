@@ -4,13 +4,18 @@ import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { type AxeResults, source as axeSource } from "axe-core";
 
 /** These tests get their own stack, so they never touch the memory you work with. */
-const PORTS = { FACTKEEPER_WEB_PORT: "3190", FACTKEEPER_API_PORT: "8190", FACTKEEPER_DB_PORT: "5590" };
-export const WEB = `http://127.0.0.1:${PORTS.FACTKEEPER_WEB_PORT}`;
-const API = `http://127.0.0.1:${PORTS.FACTKEEPER_API_PORT}`;
+const PORTS = {
+  FACTKEEPER_WEB_PORT: "3190",
+  FACTKEEPER_API_PORT: "8190",
+  FACTKEEPER_DB_PORT: "5590",
+};
+/** A passkey belongs to a name and not to a number, so this one cannot be 127.0.0.1. */
+export const WEB = `http://localhost:${PORTS.FACTKEEPER_WEB_PORT}`;
+export const API = `http://127.0.0.1:${PORTS.FACTKEEPER_API_PORT}`;
 
 /** Start, break and repair the stack, the way a real outage would. */
 export function compose(...command: string[]) {
-  execFileSync("docker", ["compose", ...command], {
+  return execFileSync("docker", ["compose", ...command], {
     cwd: "..",
     stdio: "pipe",
     env: { ...process.env, ...PORTS, COMPOSE_PROJECT_NAME: "factkeeper-e2e" },
@@ -33,6 +38,17 @@ export async function remember(
     const data = { scope, path, body: documents[path], written_on: "2026-03-04" };
     expect((await request.put(`${API}/v1/documents`, { data })).ok()).toBe(true);
   }
+}
+
+type Proposal = Record<"subject" | "relation" | "object" | "evidence", string> &
+  Partial<Record<"scope" | "since" | "replaces", string>>;
+
+/** Propose a fact, the way an agent does it. Gives back what to cite it by, such as F12. */
+export async function propose(request: APIRequestContext, data: Proposal): Promise<string> {
+  const headers = { "User-Agent": "factkeeper-mcp/0.1.0 (Claude Code)" };
+  const answer = await request.post(`${API}/v1/facts`, { data, headers });
+  expect(answer.ok(), await answer.text()).toBe(true);
+  return (await answer.json()).fact.handle;
 }
 
 export async function expectAccessible(page: Page) {

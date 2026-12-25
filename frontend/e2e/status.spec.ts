@@ -31,8 +31,10 @@ test("can be used from the keyboard", async ({ page }) => {
   await page.goto("/status");
   await expect(verdict(page)).toHaveText("Factkeeper is running");
 
-  // The name of the product, two pages, and then the button.
-  for (let presses = 0; presses < 4; presses++) await page.keyboard.press("Tab");
+  const focused = () => button(page).evaluate((one) => one === document.activeElement);
+  for (let presses = 0; presses < 20 && !(await focused()); presses++) {
+    await page.keyboard.press("Tab");
+  }
   await expect(button(page)).toBeFocused();
   const answer = page.waitForResponse((response) => response.ok());
   await page.keyboard.press("Enter");
