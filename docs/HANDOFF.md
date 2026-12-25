@@ -28,7 +28,7 @@ ones, are in the [report](benchmark-report.md).
 | What | How |
 | --- | --- |
 | The backend | 354 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
-| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers on 25 December: 334 backend tests on Python 3.12 and on 3.14, the checks of the frontend, and the search for secrets. The other two tests need the documents of the demo |
+| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers. On 26 December: 352 backend tests on Python 3.12 and on 3.14, and the checks of the frontend. The day before: the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
 | MCP | The official client over HTTP and stdio. With sign-in, the whole way with a certified provider and the official client |
@@ -133,6 +133,8 @@ ones, are in the [report](benchmark-report.md).
   `extraction.py` makes of an answer, the benchmark has to read almost all documents again, about 38
   requests. It only notices a change of the prompt by itself. For any other, take `A3` and `A4` out
   of `results/ingestion.json`. A change in how facts are compared costs no reading.
+- Postgres in its container asks for no password on a connection from inside that container. Tests
+  that run there have to use its address in the network, or one of them fails.
 - Docker on this laptop has less than 2 GB of memory for everything. Run the browser tests, the
   film, the demo and the tests of the infrastructure one after the other.
 - The browser tests use the ports 3190, 8190 and 5590, the film 3160, 8160 and 5560, the blind
