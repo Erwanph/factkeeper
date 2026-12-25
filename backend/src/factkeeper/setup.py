@@ -9,7 +9,7 @@ from sqlalchemy.exc import OperationalError
 
 from factkeeper import accounts, audit, health, logs
 from factkeeper.config import Settings
-from factkeeper.db import migrate
+from factkeeper.db import migrate, rights
 from factkeeper.db.engine import make_engine, transaction
 from factkeeper.db.models import Workspace
 
@@ -17,7 +17,8 @@ from factkeeper.db.models import Workspace
 def init() -> tuple[str | None, str | None, dict[str, Any] | None]:
     """The revisions before and after, and a report when the database cannot be reached."""
     logs.configure("WARNING", as_json=False)
-    engine = make_engine(Settings())
+    settings = Settings()
+    engine = make_engine(settings)
     try:
         before = migrate.current_revision(engine)
         migrate.upgrade(engine)
@@ -27,6 +28,9 @@ def init() -> tuple[str | None, str | None, dict[str, Any] | None]:
                 .values(slug="default", name="Default")
                 .on_conflict_do_nothing(index_elements=["slug"])
             )
+            if settings.service_password and settings.service_password.get_secret_value():
+                password = settings.service_password.get_secret_value()
+                rights.give(connection, settings.service_role, password)
         return before, migrate.current_revision(engine), None
     except OperationalError:
         # Explain it the way doctor does, instead of printing a driver traceback.

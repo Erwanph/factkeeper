@@ -50,6 +50,12 @@ def no_answer(seconds: float) -> Report:
     return _report([Check("database", "failed", detail, START_DATABASE)])
 
 
+def for_strangers(report: Report) -> Report:
+    """Whether it works, without what an attacker would look up: versions, names and reasons."""
+    checks = [Check(check.name, check.state, "") for check in report.checks]
+    return Report(report.ready, "", checks)
+
+
 def ask_service(url: str) -> Report | None:
     """The report of a running service, or nothing when none answers."""
     try:
@@ -59,7 +65,8 @@ def ask_service(url: str) -> Report | None:
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
         log.info("the service does not answer", error=str(error))
         return None
-    service = Check("service", "ok", f"{url}, version {found['version']}")
+    version = f", version {found['version']}" if found["version"] else ""
+    service = Check("service", "ok", f"{url}{version}")
     return Report(found["ready"], found["version"], [service, *checks])
 
 
@@ -79,12 +86,14 @@ def _report(done: list[Check]) -> Report:
 def _database(engine: Engine) -> Check:
     try:
         with engine.connect() as connection:
-            version = connection.scalar(text("SHOW server_version"))
+            version, role = connection.execute(
+                text("SELECT current_setting('server_version'), current_user")
+            ).one()
     except OperationalError as error:
         # The driver's message names the host and the user, so it goes to the log only.
         log.warning("cannot connect to the database", error=str(error.orig))
         return Check("database", "failed", "cannot connect", START_DATABASE)
-    return Check("database", "ok", f"PostgreSQL {str(version).split()[0]}")
+    return Check("database", "ok", f"PostgreSQL {version.split()[0]}, as {role}")
 
 
 def _vector(engine: Engine) -> Check:

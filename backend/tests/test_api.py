@@ -37,6 +37,15 @@ def test_not_ready_before_migration(empty_database: Settings) -> None:
     assert response.json()["checks"][1]["fix"] == "Run `factkeeper init`."
 
 
+def test_strangers_hear_that_it_works_and_nothing_else(database: Settings) -> None:
+    public = database.model_copy(update={"web_origin": "https://memory.example.org"})
+    with connect(create_app(public)) as client:
+        report = client.get("/health/ready").json()
+    states = {check["name"]: check["state"] for check in report["checks"]}
+    assert states == {"database": "ok", "vector": "ok", "schema": "ok"}
+    assert {report["version"], *(check["detail"] for check in report["checks"])} == {""}
+
+
 def test_a_database_outage_does_not_look_like_a_dead_process() -> None:
     with connect(create_app(UNREACHABLE)) as client:
         assert client.get("/health/live").status_code == 200

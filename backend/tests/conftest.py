@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from factkeeper.api.app import create_app
 from factkeeper.config import Settings
-from factkeeper.db import migrate
+from factkeeper.db import migrate, rights
 from factkeeper.db.engine import make_engine
 from factkeeper.llm import OpenRouter
 from helpers import SimpleModel, TopicEmbedder
@@ -37,7 +37,21 @@ def temporary_database() -> Iterator[Settings]:
     finally:
         with admin.connect() as connection:
             connection.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
+            connection.execute(text(f"DROP ROLE IF EXISTS {name}_service"))
         admin.dispose()
+
+
+def as_service(owner: Settings) -> Settings:
+    """The settings of the running service: the same database, with the role that owns nothing."""
+    url = make_url(owner.database_url.get_secret_value())
+    role = f"{url.database}_service"
+    password = f"{uuid4().hex}'%s"  # with characters that would break a careless statement
+    engine = make_engine(owner)
+    with engine.begin() as connection:
+        rights.give(connection, role, password)
+    engine.dispose()
+    theirs = url.set(username=role, password=password).render_as_string(hide_password=False)
+    return owner.model_copy(update={"database_url": SecretStr(theirs)})
 
 
 @pytest.fixture
@@ -91,8 +105,9 @@ def service() -> Iterator[Settings]:
         def model_for(workspace: int, run: str) -> OpenRouter:
             return SimpleModel().connect(calls, run, workspace)
 
-        calls = make_engine(settings)
-        service = create_app(settings, TopicEmbedder(), model_for)
+        running = as_service(settings)
+        calls = make_engine(running)
+        service = create_app(running, TopicEmbedder(), model_for)
         server = uvicorn.Server(uvicorn.Config(service, port=0, log_config=None))
         thread = threading.Thread(target=server.run)
         thread.start()

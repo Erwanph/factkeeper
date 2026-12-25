@@ -62,6 +62,7 @@ class _Passage:
     passage: Passage
     document: Document
     scope: str
+    origin: str
     since: tuple[Mention, ...]  # what has replaced something that it still says
 
 
@@ -148,7 +149,7 @@ def _load_passages(
     ids = [hit.id for hit in hits]
     since = replaced_since(session, where, ids) if with_facts else {}
     rows = session.execute(
-        select(Passage, Document, Source.name)
+        select(Passage, Document, Source.name, Source.origin)
         .join(Document, Passage.document_id == Document.id)
         .join(Source, Document.source_id == Source.id)
         .where(
@@ -158,7 +159,9 @@ def _load_passages(
             Passage.id.in_(ids),
         )
     )
-    found = {passage.id: (passage, document, name) for passage, document, name in rows}
+    found = {
+        passage.id: (passage, document, name, origin) for passage, document, name, origin in rows
+    }
     return [_Passage(hit, *found[hit.id], tuple(since.get(hit.id, ()))) for hit in hits]
 
 
@@ -275,13 +278,22 @@ def _write(chosen: _Choice) -> str:
         documents.setdefault(one.document.id, []).append(one)
     for group in documents.values():
         first = group[0]
-        day = f" ({first.document.written_on})" if first.document.written_on else ""
-        block = f"{first.scope}: {first.document.path}{day}"
+        about = in_brackets(first.document.written_on, first.origin)
+        block = f"{first.scope}: {first.document.path}{about}"
         for one in sorted(group, key=lambda each: each.passage.position):
             block += f"\n[P{one.passage.id}]{_place(one.passage)}\n{one.passage.body}"
             block += also("now", [other for other in one.since if other.handle not in said])
         blocks.append(block)
     return "\n\n".join(blocks)
+
+
+def in_brackets(written_on: date | None, origin: str) -> str:
+    """The day of a document. When no owner has said that a folder is theirs, an agent has to know
+    that, because anybody may have written what it reads there."""
+    notes = [str(written_on)] if written_on else []
+    if origin == "imported":
+        notes.append("unverified")
+    return f" ({', '.join(notes)})" if notes else ""
 
 
 def line_of(fact: FactView) -> str:

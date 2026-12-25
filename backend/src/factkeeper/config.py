@@ -26,6 +26,10 @@ class Settings(BaseSettings):
 
     # The rest is for the service itself.
     database_url: SecretStr = SecretStr(LOCAL_DATABASE_URL)
+    # With a password here, `factkeeper init` makes a database role that owns nothing. Let the
+    # service sign in with that one, and keep the owner's password away from it.
+    service_role: str = "factkeeper_service"
+    service_password: SecretStr | None = None
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # The container listens on every interface. Outside one, only this machine can connect.
     host: str = "127.0.0.1"

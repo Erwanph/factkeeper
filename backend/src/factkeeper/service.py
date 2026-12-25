@@ -10,7 +10,7 @@ from datetime import date
 
 from sqlalchemy import Engine, func, or_, select
 
-from factkeeper import decisions
+from factkeeper import audit, decisions
 from factkeeper.contract import Proposal
 from factkeeper.db.engine import transaction
 from factkeeper.db.models import ApiToken, Workspace
@@ -129,7 +129,7 @@ class Service:
         with transaction(self.engine) as session:
             source = sync.find_source(session, caller.workspace_id, scope).id
         try:
-            model = self._model_for(caller.workspace_id, f"read {scope}")
+            model = self._model_for(caller.workspace_id, scope)
             return Extractor(self.engine, self.embedder, model, caller.workspace_id).step(source)
         except QuotaUsedUp as error:
             raise Refused(str(error), "Run the same command again after that.") from error
@@ -146,7 +146,11 @@ class Service:
     ) -> sync.Plan:
         caller.needs("sync")
         with transaction(self.engine) as session:
-            return sync.plan(session, caller.workspace_id, name, uri, kind, files)
+            plan = sync.plan(session, caller.workspace_id, name, uri, kind, files)
+            if plan.wanted or plan.retired:
+                counts = {"changed": len(plan.wanted), "gone": len(plan.retired)}
+                audit.note_caller(session, caller, "sync", name, **counts)
+            return plan
 
     def store_document(
         self, caller: Caller, scope: str, path: str, body: str, written_on: date | None

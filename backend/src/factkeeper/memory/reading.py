@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from factkeeper.db.models import Document, Entity, EntityAlias, Fact, Passage, Source
 from factkeeper.embedding import Embedder
 from factkeeper.errors import NotFound, Refused
-from factkeeper.memory.recall import also, line_of, replaced_since
+from factkeeper.memory.recall import also, in_brackets, line_of, replaced_since
 from factkeeper.memory.views import FactView, views
 from factkeeper.memory.visible import Where
 from factkeeper.text.names import key
@@ -73,7 +73,7 @@ def open_passage(
 ) -> Opened:
     """The passage with as much of the text around it as the budget allows."""
     row = session.execute(
-        select(Passage, Document, Source.name)
+        select(Passage, Document, Source.name, Source.origin)
         .join(Document, Passage.document_id == Document.id)
         .join(Source, Document.source_id == Source.id)
         .where(
@@ -85,7 +85,7 @@ def open_passage(
     ).one_or_none()
     if row is None:
         raise NotFound(f"There is no passage P{passage_id}.", "Recall again to get a current one.")
-    wanted, document, scope = row
+    wanted, document, scope, origin = row
     around = session.execute(
         select(Passage.id, Passage.start_char, Passage.end_char)
         .where(Passage.workspace_id == workspace_id, Passage.document_id == document.id)
@@ -99,12 +99,12 @@ def open_passage(
 
     def write(first: int, last: int) -> str:
         from_line, to_line = lines(first, last)
-        day = f" ({document.written_on})" if document.written_on else ""
+        about = in_brackets(document.written_on, origin)
         old = "" if document.retired_at is None else "\nThis is an older version of the document."
         body = document.body[around[first].start_char : around[last].end_char]
         now = {new.handle: new for one in around[first : last + 1] for new in since.get(one.id, ())}
         notes = also("now", now.values())
-        return f"{scope}: {document.path}:{from_line}-{to_line}{day}{old}\n{body}{notes}"
+        return f"{scope}: {document.path}:{from_line}-{to_line}{about}{old}\n{body}{notes}"
 
     # Grow in both directions, one passage at a time, until neither side fits any more.
     first = last = wanted.position
@@ -140,10 +140,10 @@ def open_fact(
     fact = found[0]
     blocks = [f"{line_of(fact)}\n{_trust_in_words(fact)}"]
     for quote in fact.quotes:
-        day = f" ({quote.written_on})" if quote.written_on else ""
+        about = in_brackets(quote.written_on, quote.origin)
         old = "" if quote.current else ", an older version"
         lines = f"{quote.first_line}-{quote.last_line}"
-        block = f"{quote.scope}: {quote.path}:{lines}{day}{old}\n{quote.text}"
+        block = f"{quote.scope}: {quote.path}:{lines}{about}{old}\n{quote.text}"
         if embedder.count("\n\n".join([*blocks, block])) <= budget:
             blocks.append(block)
     text = "\n\n".join(blocks)

@@ -112,11 +112,11 @@ async def test_an_agent_recalls_and_opens_a_source(service: Settings, agent: Cli
     async with agent as client:
         assert client.instructions == mcp_tools.INSTRUCTIONS
         answer = await client.call_tool("recall", {"query": "Which database?"})
-        assert said(answer).startswith("shop: db.md\n[P")
+        assert said(answer).startswith("shop: db.md (unverified)\n[P")
         assert answer.structured_content is None
         handle = said(answer).split("[")[1].split("]")[0]
         opened = await client.call_tool("open_source", {"handle": handle})
-        assert said(opened) == "shop: db.md:1-1\nWe picked Postgres."
+        assert said(opened) == "shop: db.md:1-1 (unverified)\nWe picked Postgres."
         wrong = await client.call_tool("open_source", {"handle": "P999999"})
         assert wrong.is_error
         assert "There is no passage P999999" in said(wrong)

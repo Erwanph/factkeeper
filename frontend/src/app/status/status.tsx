@@ -46,7 +46,7 @@ export async function Status() {
           {
             name: "API",
             state: "ok",
-            detail: `Factkeeper ${report.version}, answered in ${ms} ms`,
+            detail: `Factkeeper ${report.version}, answered in ${ms} ms`.replace(" ,", ","),
             fix: null,
           },
           ...report.checks,

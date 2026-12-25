@@ -76,8 +76,20 @@ def test_the_text_names_its_source_and_stays_in_the_budget(memory: Memory) -> No
     assert answer.found
     assert answer.tokens <= 300
     assert answer.left_out > 0
-    assert answer.text.startswith("notes: db.md (2026-03-04)\n[P")
+    assert answer.text.startswith("notes: db.md (2026-03-04, unverified)\n[P")
     assert answer.text.count("notes: db.md") == 1
+
+
+def test_an_agent_hears_which_text_nobody_has_vouched_for(memory: Memory) -> None:
+    memory.add({"a.md": "Backups go to Postgres."}, date(2026, 3, 1))
+    before = memory.ask("Which database?")
+    assert before.text.startswith("notes: a.md (2026-03-01, unverified)\n")
+    opened = reading.open_passage(
+        memory.session, memory.embedder, memory.id, int(before.items[0].handle[1:]), 500
+    )
+    assert opened.text.startswith("notes: a.md:1-1 (2026-03-01, unverified)\n")
+    memory.vouch()
+    assert memory.ask("Which database?").text.startswith("notes: a.md (2026-03-01)\n")
 
 
 def test_it_says_when_it_knows_nothing(memory: Memory) -> None:
@@ -136,7 +148,7 @@ def test_opening_a_citation_shows_what_is_around_it(memory: Memory) -> None:
 
     narrow, wide = opened(250), opened(5000)
     assert (narrow.first_line, narrow.last_line) == (9, 11)
-    assert narrow.text.startswith("notes: long.md:9-11\n# Part 2")
+    assert narrow.text.startswith("notes: long.md:9-11 (unverified)\n# Part 2")
     assert (wide.first_line, wide.last_line) == (1, 19)
     memory.add({"long.md": "short now"})
     assert "older version" in opened(250).text

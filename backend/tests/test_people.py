@@ -11,6 +11,7 @@ from sqlalchemy import Engine, delete, insert, select
 from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
+from conftest import as_service
 from factkeeper.api.app import create_app
 from factkeeper.cli import app as cli
 from factkeeper.config import Settings
@@ -67,7 +68,7 @@ def settings(database: Settings, engine: Engine) -> Iterator[Settings]:
 
 @pytest.fixture
 def client(settings: Settings) -> Iterator[TestClient]:
-    app = create_app(settings, TopicEmbedder())
+    app = create_app(as_service(settings), TopicEmbedder())
     with TestClient(app, base_url="http://localhost") as client:
         yield client
 
@@ -146,10 +147,15 @@ def test_who_did_what(client: TestClient) -> None:
     agent = {"User-Agent": "claude-code/2.1", "Authorization": f"Bearer {token}"}
     client.post("/v1/facts", json=PROPOSAL, headers=agent)
     client.post("/v1/recall", json={"query": "What does billing run on?"}, headers=agent)
+    folder = {"name": "shop", "uri": "shop", "files": [{"path": "a.md", "sha256": "0" * 64}]}
+    client.post("/v1/sync", json=folder)
+    client.post("/v1/sync", json=folder | {"files": []})  # changes nothing, a.md never arrived
 
     seen = rina.get("/v1/activity")
     actions = [(event["kind"], event["action"]) for event in seen["events"]]
+    assert seen["events"][0]["detail"] == {"changed": 1, "gone": 0}
     assert actions == [
+        ("change", "sync"),
         ("recall", "recall"),
         ("change", "propose"),
         ("change", "create_token"),
@@ -163,9 +169,9 @@ def test_who_did_what(client: TestClient) -> None:
     assert seen["models"]["calls"] == 0
 
     changes = rina.get("/v1/activity", kind="change", most=2)["events"]
-    assert [event["action"] for event in changes] == ["propose", "create_token"]
+    assert [event["action"] for event in changes] == ["sync", "propose"]
     earlier = rina.get("/v1/activity", kind="change", before=changes[-1]["at"])["events"]
-    assert [event["action"] for event in earlier] == ["passkey.add"]
+    assert [event["action"] for event in earlier] == ["create_token", "passkey.add"]
 
 
 def test_who_gets_in(client: TestClient) -> None:

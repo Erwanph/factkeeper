@@ -69,10 +69,11 @@ def create_app(
 
     app = FastAPI(title="Factkeeper", version=__version__, lifespan=lifespan)
     app.state.service = service
+    site = Site(settings.web_origin)
     app.state.people = People(
         engine,
         embedder,
-        Site(settings.web_origin),
+        site,
         settings.open_workspace,
         public_url=settings.public_url,
         open_scopes=open_scopes,
@@ -102,7 +103,7 @@ def create_app(
             report = health.no_answer(READY_WITHIN_S)
         if not report.ready:
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return report
+        return health.for_strangers(report) if site.is_public else report
 
     return app
 

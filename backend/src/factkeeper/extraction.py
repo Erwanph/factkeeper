@@ -18,6 +18,7 @@ from datetime import date
 from sqlalchemy import ColumnElement, Engine, func, select, text, update
 from sqlalchemy.orm import Session, aliased
 
+from factkeeper import audit
 from factkeeper.db.models import ENTITY_KINDS, Document, Fact, FactPair, Passage, Source
 from factkeeper.embedding import Embedder
 from factkeeper.errors import Conflict
@@ -201,6 +202,11 @@ class Extractor:
             session.flush()
             left = count_unread(session, self._workspace, source_id)
             found = len({fact.id for fact in recorded})
+            if found:
+                audit.note(
+                    session, self._workspace, "system", self._model.model, "record", source.name,
+                    facts=found, trusted=source.origin == "owner",
+                )  # fmt: skip
         return Step(len(done), found, dict(dropped), left=left)
 
     def _compare(self) -> Step:

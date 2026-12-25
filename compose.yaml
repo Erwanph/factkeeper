@@ -23,20 +23,27 @@ services:
       retries: 30
     restart: unless-stopped
 
-  # Runs once per start: creates or upgrades the schema, then exits.
+  # Runs once per start, as the owner of the database: creates or upgrades the tables and the role
+  # that the service signs in with, then exits.
   init:
     build: ./backend
     image: factkeeper-api
     command: ["factkeeper", "init"]
-    environment: &backend-env
+    environment:
       FACTKEEPER_DATABASE_URL: postgresql+psycopg://factkeeper:${FACTKEEPER_DB_PASSWORD:-factkeeper}@db:5432/factkeeper
+      FACTKEEPER_SERVICE_PASSWORD: ${FACTKEEPER_SERVICE_PASSWORD:-factkeeper-service}
     depends_on:
       db:
         condition: service_healthy
 
+  # Signs in with the other role, which cannot change a signature or empty the activity log.
   api:
     image: factkeeper-api
-    environment: *backend-env
+    environment:
+      FACTKEEPER_DATABASE_URL: postgresql+psycopg://factkeeper_service:${FACTKEEPER_SERVICE_PASSWORD:-factkeeper-service}@db:5432/factkeeper
+      FACTKEEPER_WEB_ORIGIN: http://localhost:${FACTKEEPER_WEB_PORT:-3100}
+      FACTKEEPER_PUBLIC_URL: http://localhost:${FACTKEEPER_API_PORT:-8100}
+      FACTKEEPER_OPENROUTER_API_KEY: ${FACTKEEPER_OPENROUTER_API_KEY:-}
     ports:
       - "127.0.0.1:${FACTKEEPER_API_PORT:-8100}:8100"
     depends_on:

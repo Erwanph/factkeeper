@@ -71,6 +71,11 @@ class Site:
     def host(self) -> str:
         return urlsplit(self.origin).hostname or ""
 
+    @property
+    def is_public(self) -> bool:
+        """Others can reach it, and not only the person at this computer."""
+        return self.host != "localhost"
+
 
 @dataclass(frozen=True)
 class Person:
@@ -152,7 +157,7 @@ def ask_to_join(session: Session, site: Site, workspace: int, name: str, code: s
             "This workspace has an owner, so joining it needs an invitation.",
             "Ask the owner for one, or run `factkeeper invite` where the database is.",
         )
-    elif site.host != "localhost":
+    elif site.is_public:
         raise NotAllowed(
             "Others can reach this service, so its first owner needs an invitation too.",
             "Run `factkeeper invite` where the database is.",
