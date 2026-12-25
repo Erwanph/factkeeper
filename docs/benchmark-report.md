@@ -73,6 +73,26 @@ documents are in English.
 | What changed | 6 | 2 | 1 |
 | **All** | **18** | **11** | **7** |
 
+**Two languages.** 18 questions are too few to compare languages.
+[ahliweb/awcms](https://github.com/ahliweb/awcms) keeps 199 decisions in English and in Indonesian.
+The title of a decision is the question, and what stands below the title is the document. For 191 of
+them the two titles differ. The table counts how often the right decision is in what the agent gets,
+with at most 800 tokens.
+
+| | Asked in English | Asked in Indonesian |
+| --- | ---: | ---: |
+| English documents | 177 (93%) | 171 (90%) |
+| Indonesian documents | 166 (87%) | 179 (94%) |
+
+- **Indonesian works as well as English**, as long as question and documents share a language.
+- **Asking in the other language costs 3 to 7 questions in a hundred.** For the Indonesian documents
+  that is more than chance: 15 questions work only in Indonesian and 2 only in English. For the
+  English ones it is 11 and 5, which could be chance.
+- **A miss often points the right way.** In 53 of 71 misses, the text names the right decision,
+  so an agent could ask for it.
+- These questions are easier than those of a person, because a title is written for its text. So the
+  table compares languages. It does not say how good search is.
+
 ## Names
 
 A fact is only found if the memory knows which thing a name means. Two names become one thing when
@@ -124,8 +144,8 @@ On the author's laptop, without its graphics card.
   help is the open question of part B.
 - **"Where is it set" is the wrong question for this memory.** The answer stands in code, and the
   memory holds documents.
-- **Indonesian is weaker.** Asked in Indonesian about English documents, search finds everything for
-  7 of 18 questions instead of 11.
+- **Asking across languages finds less.** Asked in Indonesian about English documents, search finds
+  everything for 7 of 18 questions instead of 11. The larger comparison above shows a smaller loss.
 - **It does not always stay silent.** For 3 of 16 questions without an answer it still shows text.
 - **The rules for names had mistakes that no test had shown.** "Java EE" and "JavaEE" were two
   things, and "https" was the same as "http". A short name was read with too few words, as in
@@ -151,6 +171,7 @@ None of this needs a key or an account. From the top folder, with the database r
 ```
 uv run --project backend python -m benchmark search
 uv run --project backend python -m benchmark search --part B
+uv run --project backend python -m benchmark languages
 uv run --project backend python -m benchmark poison
 uv run --project backend python benchmark/names/run.py
 ```

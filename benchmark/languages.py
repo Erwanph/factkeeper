@@ -61,7 +61,7 @@ def measure(memory: Memory, decisions: Sequence[Decision], budget: int) -> dict[
     rows = []
     for documents in LANGUAGES:
         for questions in LANGUAGES:
-            first, nothing, tokens = 0, 0, 0
+            first, named, nothing, tokens = 0, 0, 0, 0
             shown = found.setdefault((documents, questions), set())
             for one in asked:
                 answer = memory.recall(_scope(documents), one.titles[questions], budget, "text")
@@ -71,12 +71,15 @@ def measure(memory: Memory, decisions: Sequence[Decision], budget: int) -> dict[
                 tokens += answer.tokens
                 if one.number in numbers:
                     shown.add(one.number)
+                else:
+                    named += any(f"ADR-{one.number}" in item.text for item in answer.items)
             rows.append(
                 {
                     "documents": documents,
                     "questions": questions,
                     "first": first,
                     "shown": len(shown),
+                    "only_named": named,  # by the text of another decision
                     "nothing": nothing,
                     "tokens": round(tokens / len(asked)),
                 }

@@ -21,6 +21,7 @@ KINDS = {
     "changed": "What changed",
     "all": "All",
 }
+LANGUAGES = {"en": "English", "id": "Indonesian"}
 
 
 def write(results: Results, file: Path = FILE) -> None:
@@ -172,11 +173,20 @@ def _search(results: Results) -> Row:
         head = ["Question", "Asked", "All turns", "Some", "Tokens on average"]
         title = f"LongMemEval-S, at most {budget} tokens for each question"
         made.append(Table(title, "", head, rows))
+    if found := results.read("languages.json"):
+        shown = {(row["documents"], row["questions"]): str(row["shown"]) for row in found["rows"]}
+        rows = [[name, shown[code, "en"], shown[code, "id"]] for code, name in LANGUAGES.items()]
+        about = (
+            f"One public project keeps {found['questions']} decisions with a title in each"
+            " language. The title is the question. This is how often the right decision is shown."
+        )
+        head = ["Documents", "Asked in English", "Asked in Indonesian"]
+        made.append(Table("The same decisions in two languages", about, head, rows))
     return _part(
         "Does search find the answer?",
         "No language model is needed to measure this. The lines that hold the answer are known, and"
-        " a question counts when they are in what the agent gets. These are the questions for"
-        " development, which were also used to choose the settings.",
+        " a question counts when they are in what the agent gets. The questions about projects and"
+        " chats are those for development, which were also used to choose the settings.",
         summary="Text search alone, without facts." if made else None,
         tables=[asdict(table) for table in made],
     )

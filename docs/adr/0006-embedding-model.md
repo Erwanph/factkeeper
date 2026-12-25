@@ -27,6 +27,11 @@ passage comes first, "five" the share where it is among the first five, by meani
 
 With 24 and 60 questions, differences of this size are mostly chance. So the fastest one wins.
 
+The chosen model finds Indonesian documents as well as English ones. A larger comparison came later,
+with 191 decisions that exist in both languages, and with text and meaning together. The right one
+was shown for 179 when question and documents were Indonesian, and for 177 when both were English.
+Across languages it was 166 and 171. The [report](../benchmark-report.md) has the table.
+
 Eight passages at a time, each on one thread, take 6.9 ms per passage. One at a time on eight
 threads takes 11.1 ms. Batches were slower still, because short texts are padded to the longest.
 

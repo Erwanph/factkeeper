@@ -108,7 +108,7 @@
     },
     {
       "title": "Does search find the answer?",
-      "about": "No language model is needed to measure this. The lines that hold the answer are known, and a question counts when they are in what the agent gets. These are the questions for development, which were also used to choose the settings.",
+      "about": "No language model is needed to measure this. The lines that hold the answer are known, and a question counts when they are in what the agent gets. The questions about projects and chats are those for development, which were also used to choose the settings.",
       "summary": "Text search alone, without facts.",
       "bars": [],
       "tables": [
@@ -279,6 +279,27 @@
               "25",
               "40",
               "693"
+            ]
+          ]
+        },
+        {
+          "title": "The same decisions in two languages",
+          "about": "One public project keeps 191 decisions with a title in each language. The title is the question. This is how often the right decision is shown.",
+          "head": [
+            "Documents",
+            "Asked in English",
+            "Asked in Indonesian"
+          ],
+          "rows": [
+            [
+              "English",
+              "177",
+              "171"
+            ],
+            [
+              "Indonesian",
+              "166",
+              "179"
             ]
           ]
         }

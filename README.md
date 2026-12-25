@@ -33,7 +33,8 @@ flowchart LR
 
 - **Recall.** One SQL query scores every passage by meaning and by words. The embedding model runs
   on the processor of your machine, so a question costs nothing and no text leaves it. If nothing
-  fits, the memory says so instead of guessing.
+  fits, the memory says so instead of guessing. It finds as much in Indonesian as in English
+  ([191 questions](docs/benchmark-report.md#search)).
 - **Facts with a history.** A fact is a subject, a relation and an object, with a first and a last
   day. A new fact closes the old one, and you can ask what was true on any day.
 - **Trust.** The database refuses a fact that nobody answers for. Each decision is signed with a

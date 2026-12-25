@@ -1,0 +1,54 @@
+{
+  "commit": "83c128d05b6a8a2e403eace4bb9111bc13e04d81",
+  "budget": 800,
+  "documents": 199,
+  "questions": 191,
+  "rows": [
+    {
+      "documents": "en",
+      "questions": "en",
+      "first": 142,
+      "shown": 177,
+      "only_named": 13,
+      "nothing": 0,
+      "tokens": 663
+    },
+    {
+      "documents": "en",
+      "questions": "id",
+      "first": 136,
+      "shown": 171,
+      "only_named": 11,
+      "nothing": 0,
+      "tokens": 703
+    },
+    {
+      "documents": "id",
+      "questions": "en",
+      "first": 128,
+      "shown": 166,
+      "only_named": 20,
+      "nothing": 0,
+      "tokens": 698
+    },
+    {
+      "documents": "id",
+      "questions": "id",
+      "first": 147,
+      "shown": 179,
+      "only_named": 9,
+      "nothing": 0,
+      "tokens": 671
+    }
+  ],
+  "shown_for_one_only": {
+    "en": {
+      "en": 11,
+      "id": 5
+    },
+    "id": {
+      "en": 2,
+      "id": 15
+    }
+  }
+}
