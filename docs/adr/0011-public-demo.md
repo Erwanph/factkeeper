@@ -11,7 +11,8 @@ a stranger must not be able to change anything in it.
 ## Decision
 
 - **The API runs on Google Cloud Run** and stops when nobody asks. At most one instance runs.
-- **The database is at Neon**, which sleeps after five quiet minutes and wakes up by itself.
+- **The database is at Neon**, which sleeps after five quiet minutes and wakes up by itself. If it
+  gives no answer, every way in says so with status 503 and the advice to try it again.
 - **The web app is at Vercel.** All three are in Singapore.
 - **Strangers may search, and nothing else.** They get the scope `recall`, all of them together 120
   requests a minute, and no language model, because the service has no key for one. The embedding

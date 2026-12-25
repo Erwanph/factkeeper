@@ -8,7 +8,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import text
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import DBAPIError
 
 from factkeeper import logs
 from factkeeper.api import openapi
@@ -70,6 +71,22 @@ def test_a_database_outage_does_not_look_like_a_dead_process() -> None:
     assert response.status_code == 503
     # The driver's error names the user and host. It must stay in the log.
     assert "127.0.0.1" not in response.text
+
+
+def test_during_an_outage_everybody_hears_that_trying_again_may_help() -> None:
+    with connect(create_app(UNREACHABLE)) as client:
+        for_programs = client.post("/v1/recall", json={"query": "Why Postgres?"})
+        for_agents = client.post("/mcp", json={}, headers={"Authorization": "Bearer fk_x"})
+    assert (for_programs.status_code, for_agents.status_code) == (503, 503)
+    assert for_programs.json()["hint"] == "Try it again in a moment."
+    assert "Try it again in a moment." in for_agents.json()["error"]["message"]
+    assert "127.0.0.1" not in for_programs.text + for_agents.text
+
+
+def test_an_error_of_the_database_does_not_repeat_what_somebody_wrote(engine: Engine) -> None:
+    with engine.connect() as connection, pytest.raises(DBAPIError) as raised:
+        connection.execute(text("SELECT * FROM missing WHERE x = :x"), {"x": "a private question"})
+    assert "private" not in str(raised.value)
 
 
 def test_a_database_that_hangs_does_not_make_the_check_hang(
