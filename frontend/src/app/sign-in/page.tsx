@@ -33,7 +33,9 @@ async function Door({ searchParams }: Pick<PageProps<"/sign-in">, "searchParams"
   if (await getMe()) redirect("/access");
   return (
     <div className="max-w-prose">
-      <h1 className="text-2xl font-semibold">{has_owner ? "Sign in" : "Nobody owns this memory yet"}</h1>
+      <h1 className="text-2xl font-semibold">
+        {has_owner ? "Sign in" : "Nobody owns this memory yet"}
+      </h1>
       <p className="mt-3">
         {has_owner
           ? "Your passkey shows who you are, and later it signs what you approve. There is no password."

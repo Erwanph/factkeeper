@@ -1,0 +1,11 @@
+# Written by a program, which would undo the format.
+next-env.d.ts
+openapi.json
+src/app/benchmark/results.json
+src/lib/schema.ts
+tsconfig.json
+
+# Left behind by a build or a test.
+.next
+playwright-report
+test-results

@@ -75,7 +75,13 @@ export function Edit({
 
 type Field = { label: string; value: string; onChange: (value: string) => void };
 
-function Text({ label, value, onChange, max, autoFocus }: Field & { max: number; autoFocus?: boolean }) {
+function Text({
+  label,
+  value,
+  onChange,
+  max,
+  autoFocus,
+}: Field & { max: number; autoFocus?: boolean }) {
   return (
     <label className="grid gap-1">
       <span className="text-faded">{label}</span>

@@ -9,7 +9,7 @@ Read `docs/HANDOFF.md` first. It has the state, the next step and what is still 
 | Start everything | `docker compose up --build --wait` |
 | Database only | `docker compose up --wait db` |
 | Checks for all Python, in `backend/` | `uv run ruff format .. && uv run ruff check .. && uv run mypy && uv run pytest` |
-| Frontend checks, in `frontend/` | `npm run lint && npm run typecheck` |
+| Frontend checks, in `frontend/` | `npm run format && npm run lint && npm run typecheck` |
 | After a change in the REST contract, in `frontend/` | `npm run types` |
 | Identity provider for the OAuth test, once, in `backend/tests/identity/` | `npm ci` |
 | Browser tests, in `frontend/` | `npm run e2e` (starts a stack of its own on other ports) |

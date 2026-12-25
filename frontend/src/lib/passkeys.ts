@@ -38,7 +38,10 @@ async function answer(ask: () => Promise<Credential | null>): Promise<Answer> {
   } catch (error) {
     const name = error instanceof DOMException ? error.name : "";
     if (name === "NotAllowedError") {
-      return failed("No passkey answered.", "You closed the window, or it took too long. Try again.");
+      return failed(
+        "No passkey answered.",
+        "You closed the window, or it took too long. Try again.",
+      );
     }
     if (name === "InvalidStateError") {
       return failed("This device has a passkey here already.", "Sign in with it.");

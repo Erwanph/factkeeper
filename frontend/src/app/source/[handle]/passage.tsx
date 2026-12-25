@@ -1,7 +1,15 @@
 import type { Opened } from "@/lib/schema";
 
 /** A part of a document with its line numbers. The lines that a fact rests on stand out. */
-export function Passage({ opened, first = 0, last = 0 }: { opened: Opened; first?: number; last?: number }) {
+export function Passage({
+  opened,
+  first = 0,
+  last = 0,
+}: {
+  opened: Opened;
+  first?: number;
+  last?: number;
+}) {
   // What the text begins with stands in the heading of this page already.
   const lines = opened.text.split("\n").slice(opened.current ? 1 : 2);
   return (
