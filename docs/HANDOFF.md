@@ -26,7 +26,7 @@ ones, are in the [report](benchmark-report.md).
 | What | How |
 | --- | --- |
 | The backend | 336 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
-| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers: 324 backend tests on Python 3.12 and on 3.14, the checks of the frontend, and the search for secrets. The other two tests need the documents of the demo |
+| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers: 334 backend tests on Python 3.12 and on 3.14, the checks of the frontend, and the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
 | MCP | The official client over HTTP and stdio. With sign-in, the whole way with a certified provider and the official client |
