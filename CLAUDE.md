@@ -26,6 +26,7 @@ Read `docs/HANDOFF.md` first. It has the state, the next step and what is still 
 - **Migrations.** Change `db/models.py`, run `uv run alembic revision --autogenerate -m "..."`, then
   read the result. Alembic does not notice a changed check constraint, and triggers are written by
   hand. `tests/test_migrations.py` compares the result with the models.
+- **`docker compose config`** prints the passwords from `.env`. Only run it with `--quiet`.
 - **Logs go to stderr.** Stdout belongs to `--json` and to MCP over stdio.
 - **Next.js** changes faster than you remember. Read `frontend/node_modules/next/dist/docs/` first.
 - **Numbers** in the docs and the interface come from a measurement or are marked as an estimate.

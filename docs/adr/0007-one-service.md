@@ -19,6 +19,8 @@ rules, and whoever has the password can write whatever they like (see
 - On one machine nobody has to sign in to read or to propose. The service listens on 127.0.0.1,
   answers only to host names it knows, and refuses requests that a browser sends for another site.
   A wrong token is refused even where none is needed.
+- A service that others can reach sets `FACTKEEPER_OPEN_SCOPES` to `recall`, or to nothing. Then
+  nobody adds documents or proposes facts without a token.
 
 ## Rejected
 

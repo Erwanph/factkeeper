@@ -220,7 +220,7 @@ def _describe(session: Session, person: Person, one: Decision) -> Json:
             described |= _as_seen(session, fact)
             if fact.status in ("superseded", "rejected"):
                 raise Refused(f"{one.fact} does not count at the moment anyway.")
-            if again := facts.replaced_by(session, fact):
+            if again := facts.comes_back(session, fact):
                 described["counts"] = [_counts(f.statement, f.valid_from, None) for f in again]
         case Correct():
             person.needs("owner", "reviewer")

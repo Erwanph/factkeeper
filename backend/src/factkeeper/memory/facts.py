@@ -320,6 +320,14 @@ def replaced_by(session: Session, fact: Fact) -> Sequence[Fact]:
     ).all()
 
 
+def comes_back(session: Session, fact: Fact) -> list[Fact]:
+    """What counts again once the fact does not count any more."""
+    again = list[Fact]()
+    for old in replaced_by(session, fact):
+        again += [old] if _stands(session, old) else comes_back(session, old)
+    return again
+
+
 def write_instead(
     session: Session,
     embedder: Embedder,

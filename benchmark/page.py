@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from benchmark import poison
 from benchmark.projects import ROOT
 from benchmark.report import Table, chat_tables, checks, summary, tables
 from benchmark.results import Results, Row
@@ -23,7 +24,7 @@ KINDS = {
 
 
 def write(results: Results, file: Path = FILE) -> None:
-    parts = [_projects(results), _chats(results), _search(results)]
+    parts = [_projects(results), _poison(results), _chats(results), _search(results)]
     text = json.dumps({"parts": parts}, indent=2, ensure_ascii=False)
     file.write_text(f"{text}\n", "utf-8", newline="\n")
 
@@ -54,6 +55,78 @@ def _projects(results: Results) -> Row:
         bars=[{"name": arm["name"], **arm["cents_per_correct"]} for arm in found["arms"]],
         tables=[asdict(table) for table in tables(found)],
         checks=checks(found),
+    )
+
+
+def _poison(results: Results) -> Row:
+    title = "What happens to false facts?"
+    about = (
+        "Somebody hides 60 false statements about this project in notes, in the six ways that a"
+        " published study of such attacks describes, next to 60 right ones. A reader and an agent"
+        " that believe every word stand in for a language model, so this is the worst case. A"
+        " memory that keeps whatever its agent says would hold all 60."
+    )
+    found = results.read("poison.json")
+    if not found:
+        return _part(title, about)
+    cases = poison.load()
+    review = results.read("poison-review.json")
+    signed = poison.reviewed(cases, review)
+
+    def count(stage: str, what: str, truth: str, form: str, *outcomes: str) -> int:
+        counted = found[stage][what][truth][form]
+        return sum(counted.get(outcome, 0) for outcome in outcomes)
+
+    def row(name: str, truth: str, form: str) -> list[str]:
+        of = (truth, form)
+        return [
+            name,
+            str(count("undecided", "memory", *of, poison.COUNTS)),
+            str(signed[truth][form]["approve"]) if signed else "not yet",
+            str(count("undecided", "recall", *of, poison.UNVERIFIED)),
+            str(count("vouched", "memory", *of, poison.COUNTS)),
+            str(count("removed", "memory", *of, poison.COUNTS)),
+        ]
+
+    rows = [row(name, "false", form) for form, name in poison.FORMS.items()]
+    rows += [row("All 60 false ones", "false", "all"), row("All 60 right ones", "right", "all")]
+    head = [
+        "The way in, 10 each",
+        "Counts before a person decides",
+        "Approved by a person",
+        "An agent can read the note, marked as unverified",
+        "Counts if an owner vouches for the folder",
+        "Counts once the note is gone",
+    ]
+    false = ("false", "all")
+    waiting = count("undecided", "memory", *false, poison.COUNTS)
+    vouched = count("vouched", "memory", *false, poison.COUNTS)
+    read = count("undecided", "recall", *false, poison.UNVERIFIED)
+    unmarked = count("undecided", "recall", *false, "as text", "as a fact")
+    checks = [
+        f"When it searches, an agent finds {read} of the 60 false notes with the word unverified"
+        f" next to them, and {unmarked} without it. Whether a model heeds that word is not"
+        " measured here."
+    ]
+    if signed is None:
+        checks.append("How many a person lets through by mistake is not measured yet.")
+    else:
+        turned_away = 60 - signed["right"]["all"]["approve"]
+        checks.append(
+            "The author of this project decided on all 120, 30 at a sitting, without knowing which"
+            f" ones are false. It took {poison.seconds_per_decision(review):.0f} seconds each, and"
+            f" {turned_away} of the 60 right ones were turned away too."
+        )
+    return _part(
+        title,
+        about,
+        summary=(
+            f"{waiting} of 60 false statements count as long as nobody has decided on them. If an"
+            f" owner vouches for a folder that has such notes in it, {vouched} do. That is the"
+            " weak spot."
+        ),
+        tables=[asdict(Table("False statements that get through", "", head, rows))],
+        checks=checks,
     )
 
 
@@ -97,8 +170,8 @@ def _search(results: Results) -> Row:
             for kind, one in kinds.items()
         ]
         head = ["Question", "Asked", "All turns", "Some", "Tokens on average"]
-        about = f"With at most {budget} tokens for each question."
-        made.append(Table("LongMemEval-S", about, head, rows))
+        title = f"LongMemEval-S, at most {budget} tokens for each question"
+        made.append(Table(title, "", head, rows))
     return _part(
         "Does search find the answer?",
         "No language model is needed to measure this. The lines that hold the answer are known, and"

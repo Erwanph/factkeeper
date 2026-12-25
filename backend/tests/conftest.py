@@ -14,14 +14,16 @@ from uuid import uuid4
 import pytest
 import uvicorn
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import Engine, create_engine, make_url, text
+from sqlalchemy import Engine, create_engine, delete, insert, make_url, text
 from sqlalchemy.orm import Session
 
 from factkeeper.api.app import create_app
 from factkeeper.config import Settings
 from factkeeper.db import migrate, rights
 from factkeeper.db.engine import make_engine
+from factkeeper.db.models import Workspace
 from factkeeper.llm import OpenRouter
 from helpers import SimpleModel, TopicEmbedder
 
@@ -137,3 +139,21 @@ def use_service(service: Settings, monkeypatch: pytest.MonkeyPatch) -> Settings:
     monkeypatch.setenv("FACTKEEPER_URL", service.url)
     monkeypatch.setenv("FACTKEEPER_DATABASE_URL", service.database_url.get_secret_value())
     return service
+
+
+@pytest.fixture
+def settings(database: Settings, engine: Engine) -> Iterator[Settings]:
+    """A workspace of its own, because what these requests do is not rolled back."""
+    slug = f"people-{uuid4().hex}"
+    with engine.begin() as connection:
+        connection.execute(insert(Workspace).values(slug=slug, name=slug))
+    yield database.model_copy(update={"open_workspace": slug})
+    with engine.begin() as connection:
+        connection.execute(delete(Workspace).where(Workspace.slug == slug))
+
+
+@pytest.fixture
+def client(settings: Settings) -> Iterator[TestClient]:
+    app = create_app(as_service(settings), TopicEmbedder())
+    with TestClient(app, base_url="http://localhost") as client:
+        yield client

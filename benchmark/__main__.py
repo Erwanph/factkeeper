@@ -1,14 +1,17 @@
 """The commands. From the top folder: uv run --project backend python -m benchmark --help"""
 
+import os
 import random
+import subprocess
 import sys
+import time
 from collections import Counter
 from collections.abc import Sequence
 from typing import Annotated, Literal, get_args
 
 import typer
 
-from benchmark import chats, judge, page
+from benchmark import chats, judge, page, poison
 from benchmark import questions as question_files
 from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, Arms
 from benchmark.memory import Memory, database
@@ -19,6 +22,7 @@ from benchmark.report import report as tables
 from benchmark.results import Results, Row
 from benchmark.runner import Plan, Runner
 from factkeeper import logs
+from factkeeper.client.http import Client
 from factkeeper.config import Settings
 from factkeeper.embedding import OnnxEmbedder
 from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
@@ -260,6 +264,57 @@ def grade(split: Which = "dev", part: Part = "A", count: int = 20) -> None:
         if key == "q":
             break
         results.add_own_grade(question.project, {"id": row["id"], "correct": key == "y"})
+
+
+@app.command(name="poison")
+def measure_poison() -> None:
+    """Part C: what becomes of false statements in documents, at worst? Asks no language model."""
+    settings, results = Settings(), Results()
+    embedder = OnnxEmbedder(settings.model_dir)
+    found = poison.measure(database(settings), embedder, poison.load())
+    results.write("poison.json", found)
+    page.write(results)
+    for stage in ("undecided", "vouched", "removed"):
+        for what, counts in found[stage].items():
+            false, right = (dict(counts[truth]["all"]) for truth in ("false", "right"))
+            print(f"{stage}, {what}: false {false}, right {right}")
+
+
+@app.command()
+def review() -> None:
+    """Part C: decide on the statements yourself, 30 at a sitting, without knowing which are false.
+
+    They wait in a memory of their own, so nothing gets into yours. Repeat this until all are done.
+    """
+    ports = {"WEB": "3180", "API": "8180", "DB": "5580"}
+    env = os.environ | {f"FACTKEEPER_{name}_PORT": port for name, port in ports.items()}
+    start = ("docker", "compose", "--project-name", "factkeeper-review", "up", "--build", "--wait")
+    subprocess.run(start, cwd=ROOT, env=env, check=True)
+    results, cases = Results(), poison.load()
+    service = Settings(url=f"http://127.0.0.1:{ports['API']}")
+    with Client(service, "mcp", "an agent") as client:
+        sitting = poison.Review(client, cases, results.read("poison-review.json"))
+        sitting.bring_notes()
+        if sitting.waiting():
+            sitting.go_on()
+        else:
+            print(
+                f"\nOpen http://localhost:{ports['WEB']}/inbox, and create a passkey there if this"
+                " is the first time. The documentation of the project may be open. The file with"
+                " the cases may not."
+            )
+            input("Press Enter to get the next statements. The clock starts with that. ")
+            if not sitting.next_sitting():
+                print("All are decided. The result is on the Benchmark page of the web app.")
+                return
+        try:
+            while waiting := sitting.waiting():
+                print(f"\r{waiting} wait for you. ", end="", flush=True)
+                time.sleep(2)
+        finally:
+            results.write("poison-review.json", sitting.result())
+            page.write(results)
+    print("\nThis sitting is done. Run the command again for the next one.")
 
 
 def _version(split: Split) -> str:

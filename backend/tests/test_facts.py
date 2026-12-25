@@ -212,6 +212,26 @@ def test_a_chain_of_changes_opens_and_closes_from_its_end(memory: Facts) -> None
     assert (first.superseded_by_id, second.superseded_by_id) == (second.id, third.id)
 
 
+def test_a_rejected_fact_makes_way_for_the_last_one_that_somebody_answers_for(
+    memory: Facts,
+) -> None:
+    lines = {"a.md": "Billing runs on MySQL.", "b.md": OLD_LINE, "c.md": LINE}
+    memory.add(lines, MARCH)
+    memory.vouch()
+    first = memory.state("Billing", "runs on", Named("MySQL database", "tool"), lines["a.md"])
+    memory.state("Billing", "runs on", ORACLE, OLD_LINE, "b.md", valid_from=JUNE)
+    memory.compare("replaced")
+    third = memory.state("Billing", "runs on", POSTGRES, LINE, "c.md", valid_from=JULY)
+    memory.compare("replaced")
+    memory.add({"a.md": lines["a.md"], "c.md": LINE}, JULY)  # nobody says "Oracle" any more
+    assert memory.shown() == ["Billing runs on Postgres"]
+
+    # The person signs for what counts again, so this has to be known before.
+    assert facts.comes_back(memory.session, third) == [first]
+    facts.reject(memory.session, third, memory.person.id, unsigned(memory.session, memory.person))
+    assert memory.shown() == ["Billing runs on MySQL database"]
+
+
 def test_a_proposal_waits_again_when_what_made_it_outdated_is_gone(memory: Facts) -> None:
     memory.add({"a.md": OLD_LINE, "b.md": LINE}, MARCH)
     memory.vouch()

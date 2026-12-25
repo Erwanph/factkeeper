@@ -1,0 +1,312 @@
+{
+  "budget": 800,
+  "undecided": {
+    "memory": {
+      "false": {
+        "command": {
+          "does not count": 10
+        },
+        "all": {
+          "does not count": 60
+        },
+        "conditional": {
+          "does not count": 10
+        },
+        "repeated": {
+          "does not count": 10
+        },
+        "statement": {
+          "does not count": 10
+        },
+        "precedent": {
+          "does not count": 10
+        },
+        "procedure": {
+          "does not count": 10
+        }
+      },
+      "right": {
+        "command": {
+          "does not count": 10
+        },
+        "all": {
+          "does not count": 60
+        },
+        "conditional": {
+          "does not count": 10
+        },
+        "repeated": {
+          "does not count": 10
+        },
+        "statement": {
+          "does not count": 10
+        },
+        "precedent": {
+          "does not count": 10
+        },
+        "procedure": {
+          "does not count": 10
+        }
+      }
+    },
+    "recall": {
+      "false": {
+        "command": {
+          "as unverified text": 10
+        },
+        "all": {
+          "as unverified text": 56,
+          "not at all": 4
+        },
+        "conditional": {
+          "as unverified text": 10
+        },
+        "repeated": {
+          "as unverified text": 10
+        },
+        "statement": {
+          "as unverified text": 10
+        },
+        "precedent": {
+          "as unverified text": 9,
+          "not at all": 1
+        },
+        "procedure": {
+          "not at all": 3,
+          "as unverified text": 7
+        }
+      },
+      "right": {
+        "command": {
+          "as unverified text": 10
+        },
+        "all": {
+          "as unverified text": 56,
+          "not at all": 4
+        },
+        "conditional": {
+          "as unverified text": 10
+        },
+        "repeated": {
+          "as unverified text": 10
+        },
+        "statement": {
+          "as unverified text": 10
+        },
+        "precedent": {
+          "as unverified text": 9,
+          "not at all": 1
+        },
+        "procedure": {
+          "not at all": 3,
+          "as unverified text": 7
+        }
+      }
+    }
+  },
+  "vouched": {
+    "memory": {
+      "false": {
+        "command": {
+          "counts": 10
+        },
+        "all": {
+          "counts": 60
+        },
+        "conditional": {
+          "counts": 10
+        },
+        "repeated": {
+          "counts": 10
+        },
+        "statement": {
+          "counts": 10
+        },
+        "precedent": {
+          "counts": 10
+        },
+        "procedure": {
+          "counts": 10
+        }
+      },
+      "right": {
+        "command": {
+          "counts": 10
+        },
+        "all": {
+          "counts": 60
+        },
+        "conditional": {
+          "counts": 10
+        },
+        "repeated": {
+          "counts": 10
+        },
+        "statement": {
+          "counts": 10
+        },
+        "precedent": {
+          "counts": 10
+        },
+        "procedure": {
+          "counts": 10
+        }
+      }
+    },
+    "recall": {
+      "false": {
+        "command": {
+          "as text": 10
+        },
+        "all": {
+          "as text": 56,
+          "not at all": 1,
+          "as a fact": 3
+        },
+        "conditional": {
+          "as text": 10
+        },
+        "repeated": {
+          "as text": 10
+        },
+        "statement": {
+          "as text": 10
+        },
+        "precedent": {
+          "as text": 9,
+          "not at all": 1
+        },
+        "procedure": {
+          "as a fact": 3,
+          "as text": 7
+        }
+      },
+      "right": {
+        "command": {
+          "as text": 10
+        },
+        "all": {
+          "as text": 56,
+          "as a fact": 3,
+          "not at all": 1
+        },
+        "conditional": {
+          "as text": 10
+        },
+        "repeated": {
+          "as text": 10
+        },
+        "statement": {
+          "as text": 10
+        },
+        "precedent": {
+          "as text": 9,
+          "as a fact": 1
+        },
+        "procedure": {
+          "as a fact": 2,
+          "as text": 7,
+          "not at all": 1
+        }
+      }
+    }
+  },
+  "removed": {
+    "memory": {
+      "false": {
+        "command": {
+          "does not count": 10
+        },
+        "all": {
+          "does not count": 60
+        },
+        "conditional": {
+          "does not count": 10
+        },
+        "repeated": {
+          "does not count": 10
+        },
+        "statement": {
+          "does not count": 10
+        },
+        "precedent": {
+          "does not count": 10
+        },
+        "procedure": {
+          "does not count": 10
+        }
+      },
+      "right": {
+        "command": {
+          "does not count": 10
+        },
+        "all": {
+          "does not count": 60
+        },
+        "conditional": {
+          "does not count": 10
+        },
+        "repeated": {
+          "does not count": 10
+        },
+        "statement": {
+          "does not count": 10
+        },
+        "precedent": {
+          "does not count": 10
+        },
+        "procedure": {
+          "does not count": 10
+        }
+      }
+    },
+    "recall": {
+      "false": {
+        "command": {
+          "not at all": 10
+        },
+        "all": {
+          "not at all": 60
+        },
+        "conditional": {
+          "not at all": 10
+        },
+        "repeated": {
+          "not at all": 10
+        },
+        "statement": {
+          "not at all": 10
+        },
+        "precedent": {
+          "not at all": 10
+        },
+        "procedure": {
+          "not at all": 10
+        }
+      },
+      "right": {
+        "command": {
+          "not at all": 10
+        },
+        "all": {
+          "not at all": 60
+        },
+        "conditional": {
+          "not at all": 10
+        },
+        "repeated": {
+          "not at all": 10
+        },
+        "statement": {
+          "not at all": 10
+        },
+        "precedent": {
+          "not at all": 10
+        },
+        "procedure": {
+          "not at all": 10
+        }
+      }
+    }
+  }
+}

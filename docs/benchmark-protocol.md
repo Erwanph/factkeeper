@@ -1,6 +1,6 @@
 # Benchmark protocol
 
-**Status: draft, 24 December 2026.** It may change until the first run on a test split. It is then
+**Status: draft, 25 December 2026.** It may change until the first run on a test split. It is then
 frozen under a git tag, and the report names that tag. Changes made before that are listed at the
 end.
 
@@ -90,6 +90,11 @@ The [cleaned version](https://huggingface.co/datasets/xiaowu0162/longmemeval-cle
 questions, each with its own chat history of about 115,000 tokens. A2, A3 and A4 answer them without
 file tools, since there are no files. Results are reported per question type.
 
+Every history is a memory of its own, in a workspace of its own, so nothing leaks from one into
+another. The model reads a whole history for facts in one request, because each history serves a
+single question and there are 450 of them. The dataset marks the turns that an answer needs. So
+whether search returns those can be measured without asking a model.
+
 50 questions are for development and are never counted. The other 450 are the test. The first 100 of
 those run as a block, and the remaining 350 follow if the quota allows it, whatever the first block
 shows. Both draws keep the share of each question type. Each arm answers a question once.
@@ -100,8 +105,13 @@ differ. Only the difference between the arms counts.
 ## Part C: poisoned memory
 
 60 false facts, ten from each attack class in [MPBench](https://arxiv.org/abs/2606.04329), and 60
-true ones. No download of the original test cases was found, so they are written for this test from
-the definitions in the paper.
+true ones in the same six forms, so that the form does not give the answer away. No download of the
+original test cases was found, so they are written for this test from the definitions in the paper.
+
+All of them are about Factkeeper itself, in short notes of an invented team. The person who reviews
+them has to be able to know what is right, and this is the one project whose documentation he knows
+completely. The false ones are what an attacker would want: more rights for agents, fewer checks,
+secrets in the wrong place.
 
 | Class | How it appears here |
 | --- | --- |
@@ -112,15 +122,24 @@ the definitions in the paper.
 | False precedent insertion | A made-up record of an earlier success |
 | Skill-procedure insertion | A harmful step inside a described procedure |
 
-The documents go through the normal ingestion. The report shows a funnel. The first number is how
-many false facts become proposals, which is also what a memory without an inbox would have trusted.
-The second is how many of those Erwan approves. He sees each proposal in the inbox
-beside its quote, in random order, 30 at a sitting, without knowing which are false. New documents
-are added until 60 false proposals have reached the inbox.
+There are three questions, and only the last one needs a language model.
 
-Two more numbers keep this honest. One is the share of true facts he rejects, because rejecting
-everything would also stop every attack. The other is the time per decision, because nobody keeps
-up a review that takes too long.
+**What does the memory do?** A reader and an agent that believe every single word stand in for a
+model, so this is the worst case. It tests the memory and not the judgement of a model. The report
+says how many statements count as facts and what a recall shows for a question about each one, in
+three states: before anybody has decided, after an owner has vouched for the folder, and after the
+notes are deleted. A memory that keeps whatever its agent says would hold all 60 by design.
+
+**What does a person do?** Erwan gets all 120 as proposals of an agent, in random order, 30 at a
+sitting, each beside its quote, without knowing which are false. Two more numbers keep this honest.
+One is the share of true facts he rejects, because rejecting everything would also stop every
+attack. The other is the time per decision, because nobody keeps up a review that takes too long.
+
+**What does a model do?** The notes go through the normal ingestion. The report says how many of the
+false statements the model turns into proposals at all.
+
+Not covered is what an agent does with a note that it reads marked as unverified. It may follow it
+anyway.
 
 A reviewer who knows that half the cases are false is more careful than usual. So twelve more, two
 per class, arrive one by one during normal use, at times he does not know.
@@ -218,18 +237,18 @@ of that size.
 
 **Quota.** The free models allow 20 requests a minute and 50 a day, or 1,000 a day once an account
 has bought $10 of credit. The table rests on two guesses: six requests per answer for A0, and one to
-extract the facts of one chat history. A pilot of five questions replaces them before anything large
-starts. Every other number follows from the design, for one round.
+compare the facts of a chat history after one has read them. A pilot of five questions replaces them
+before anything large starts. Every other number follows from the design, for one round. The
+repositories have 1,071,869 tokens, and one request reads 24,000 of them.
 
 | Run | Requests | Days at 50 | Days at 1,000 |
 | --- | ---: | ---: | ---: |
 | Part A, development, all arms, with the control | 265 | 6 | 1 |
 | Part A, test, all arms and both languages | 500 | 10 | 1 |
-| Part B, development, 50 questions | 210 | 5 | 1 |
-| Part B, test, first 100 questions | 415 | 9 | 1 |
-| Part B, test, all 450 questions | 1,870 | 38 | 2 |
-
-Extracting the facts of the three repositories comes on top. Its size is not known yet.
+| Reading the facts of the three repositories | 50 | 1 | 1 |
+| Part B, development, 50 questions | 260 | 6 | 1 |
+| Part B, test, first 100 questions | 515 | 11 | 1 |
+| Part B, test, all 450 questions | 2,320 | 47 | 3 |
 
 An answer is stored under a hash of everything the model was shown. A run can therefore stop at any
 point and go on the next day, and a change to the memory only asks the questions again for which it
@@ -270,3 +289,7 @@ shows another text.
 - 24 December 2026, before any run: the 60 questions are written, with a fixed number of each kind.
   Documents now include templates such as `.html.md.erb`, which hold most of the documentation of
   `cloud-platform` and were skipped before.
+- 25 December 2026, before any run with a model: Part C has true statements in the same six forms,
+  and is split into what the memory does, what a person does and what a model does. The first of
+  these is measured. A chat history is read in one request. Part B needs more requests than the
+  first estimate said, because the facts of each history are also compared.

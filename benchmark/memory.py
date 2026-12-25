@@ -55,7 +55,7 @@ class Memory:
             self.caller = Caller(workspace.id, frozenset({"recall", "sync"}), "cli", "benchmark")
 
     @contextmanager
-    def _transaction(self) -> Iterator[Session]:
+    def transaction(self) -> Iterator[Session]:
         with Session(self.engine, expire_on_commit=False) as session, session.begin():
             yield session
 
@@ -65,21 +65,26 @@ class Memory:
         filled = self.store(project.name, project.folder.as_uri(), "folder", found.files)
         return filled and replace(filled, refused=found.refused | filled.refused)
 
-    def store(self, scope: str, uri: str, kind: str, files: Sequence[folder.File]) -> Filled | None:
-        """Store what is new, one document after the other so that every run gives the same IDs."""
+    def store(
+        self, scope: str, uri: str, kind: str, files: Sequence[folder.File], own: bool = True
+    ) -> Filled | None:
+        """Store what is new, one document after the other so that every run gives the same IDs.
+
+        The texts count as the owner's own, so the facts in them need no review.
+        """
         started = time.perf_counter()
         by_path = {file.path: file for file in files}
         workspace = self.caller.workspace_id
-        with self._transaction() as session:
+        with self.transaction() as session:
             listed = [sync.Listed(file.path, file.sha256) for file in files]
             plan = sync.plan(session, workspace, scope, uri, kind, listed)
-            # The texts count as the owner's own, so the facts in them need no review.
-            facts.vouch(session, sync.find_source(session, workspace, scope), self._signature)
+            if own:
+                facts.vouch(session, sync.find_source(session, workspace, scope), self._signature)
         passages, refused = 0, dict[str, str]()
         for path in plan.wanted:
             file = by_path[path]
             try:
-                with self._transaction() as session:
+                with self.transaction() as session:
                     stored = sync.store(
                         session, self.embedder, workspace, scope, path, file.body, file.written_on
                     )
@@ -98,7 +103,7 @@ class Memory:
     ) -> extraction.Step | None:
         """Let the model read the next part of a scope for facts. None when all of it is done."""
         workspace = self.caller.workspace_id
-        with self._transaction() as session:
+        with self.transaction() as session:
             source = sync.find_source(session, workspace, scope).id
         reader = extraction.Extractor(self.engine, self.embedder, model, workspace, batch_tokens)
         step = reader.step(source)
@@ -106,7 +111,7 @@ class Memory:
 
     def forget_facts(self, scope: str) -> None:
         """Another prompt or model has to read everything again."""
-        with self._transaction() as session:
+        with self.transaction() as session:
             source = sync.find_source(session, self.caller.workspace_id, scope)
             mine = {"workspace": source.workspace_id, "source": source.id}
             session.execute(
@@ -132,7 +137,7 @@ class Memory:
 
     def graph(self, scope: str) -> dict[str, int]:
         """How many facts the scope has, and how many things they are about."""
-        with self._transaction() as session:
+        with self.transaction() as session:
             source = sync.find_source(session, self.caller.workspace_id, scope)
             row = session.execute(
                 text(
@@ -146,7 +151,7 @@ class Memory:
 
     def spent(self, run_id: str) -> Usage:
         """What all calls of one run cost together, those that failed included."""
-        with self._transaction() as session:
+        with self.transaction() as session:
             calls = session.scalars(select(ModelCall).where(ModelCall.run_id == run_id)).all()
         return sum(
             (
@@ -163,7 +168,7 @@ class Memory:
         )
 
     def recall(self, scope: str, question: str, budget: int, using: recall.Using) -> recall.Answer:
-        with self._transaction() as session:
+        with self.transaction() as session:
             return recall.recall(
                 session, self.embedder, self.caller, question, budget, scope, using=using
             )

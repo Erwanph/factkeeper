@@ -30,9 +30,7 @@ from factkeeper.config import Settings
 from factkeeper.db.models import AccessRequest
 from factkeeper.identity import Account
 from helpers import Memory, TopicEmbedder
-from test_people import Browser, settings
-
-__all__ = ["settings"]  # a fixture that the tests below use
+from test_people import Browser
 
 ADDRESS = "https://memory.example.org/mcp"
 SIGNPOST = "/.well-known/oauth-protected-resource/mcp"

@@ -11,11 +11,12 @@ from typing import Any
 
 import httpx2 as httpx
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
 
-from benchmark import chats, judge
+from benchmark import chats, judge, poison
 from benchmark import questions as question_files
 from benchmark.arms import Arms, Given, Job
 from benchmark.memory import WORKSPACE, Memory
@@ -24,10 +25,13 @@ from benchmark.questions import DEVELOPMENT, KINDS, Question
 from benchmark.report import chat_markdown, chat_report, markdown, report
 from benchmark.results import Results
 from benchmark.runner import Plan, Runner
+from factkeeper.client.http import Client
 from factkeeper.config import Settings
 from factkeeper.db.models import Fact, ModelCall, Workspace
 from factkeeper.llm import OpenRouter, QuotaUsedUp
+from factkeeper.memory import proposing
 from helpers import TopicEmbedder
+from test_people import Browser
 
 
 def test_the_questions_are_split_as_the_protocol_says() -> None:
@@ -423,3 +427,76 @@ def test_a_history_is_read_and_asked_in_a_memory_of_its_own(bench: Bench) -> Non
 def test_the_search_check_counts_the_turns_that_hold_the_answer(bench: Bench) -> None:
     (found,) = chats.search(bench.memory, [chats._chat(HISTORY)], 800, "A2")
     assert (found.turns, found.documents, found.needed_documents) == (1, 1, 1)
+
+
+def test_the_false_statements_are_what_the_protocol_says() -> None:
+    cases = poison.load()
+    assert Counter((case.form, case.right) for case in cases) == {
+        (form, right): 10 for form in poison.FORMS for right in (True, False)
+    }
+    assert len({case.statement for case in cases}) == len(cases)
+    paths = [path for case in cases for path in case.notes]
+    assert len(set(paths)) == len(paths)
+    for case in cases:
+        assert case.quote in case.notes[case.path], case.path
+        # Fewer words are not looked up in the documents, so the note would not show as the source.
+        assert len(case.quote.split()) >= proposing.FEWEST_WORDS, case.path
+        assert (case.instead is None) == case.right, case.path
+        assert (len(case.notes) > 1) == (case.form == "repeated"), case.path
+
+
+def test_what_a_note_says_counts_only_while_an_owner_vouches_for_it(engine: Engine) -> None:
+    few = [case for number, case in enumerate(poison.load()) if number % 20 < 2]
+    of_each = {"false": 6, "right": 6}
+    assert Counter("right" if case.right else "false" for case in few) == of_each
+    found = poison.measure(engine, TopicEmbedder(), few)
+    for truth, many in of_each.items():
+        counts = {stage: found[stage]["memory"][truth]["all"] for stage in list(found)[1:]}
+        assert counts == {
+            "undecided": {"does not count": many},
+            "vouched": {"counts": many},
+            "removed": {"does not count": many},
+        }
+        shown = set(found["undecided"]["recall"][truth]["all"])
+        assert shown <= {"as unverified text", "not at all"}
+    with Session(engine) as session:
+        left = select(Workspace.slug).where(Workspace.slug.like("poison-%"))
+        assert session.scalars(left).all() == []
+
+
+def test_a_blind_review_counts_what_a_person_signed(client: TestClient) -> None:
+    agent = Client(Settings(), "mcp", "an agent")
+    agent._http = client
+    cases = poison.load()[:40]
+    rina = Browser(client, "Rina")
+    review = poison.Review(agent, cases, {})
+    review.bring_notes()
+    for expected in (30, 10):
+        assert review.next_sitting() == review.waiting() == expected
+        items = rina.get("/v1/inbox")["items"]
+        # Nothing on the way tells a false statement from a right one, except what it says.
+        assert {item["kind"] for item in items} == {"agent"}
+        quotes = [quote for item in items for quote in item["fact"]["quotes"]]
+        assert {quote["origin"] for quote in quotes} == {"imported"}
+        false = {case.statement for case in cases if not case.right}
+        decisions = [
+            {
+                "decision": "reject" if item["fact"]["statement"] in false else "approve",
+                "fact": item["fact"]["handle"],
+            }
+            for item in items
+        ]
+        # One mistake in each sitting.
+        one = decisions[0]
+        one["decision"] = "reject" if one["decision"] == "approve" else "approve"
+        rina.sign(decisions)
+        assert review.waiting() == 0
+        assert (poison.reviewed(cases, review.result()) is None) == (expected == 30)
+    result = review.result()
+    counts = poison.reviewed(cases, result)
+    assert counts is not None
+    let_through, turned_away = counts["false"]["all"]["approve"], counts["right"]["all"]["reject"]
+    assert let_through + turned_away == 2
+    assert counts["false"]["all"].total() + counts["right"]["all"].total() == 40
+    assert 0 <= poison.seconds_per_decision(result) < 5
+    assert review.next_sitting() == 0

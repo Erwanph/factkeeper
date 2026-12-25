@@ -38,6 +38,15 @@ counts at once and is marked as unreviewed. Everything else waits.
 states it. When the sentence goes, so does the fact, and no rule has to remember to close it. A fact
 that a person approved does not depend on a document.
 
+**What a fact has pushed out comes back when it falls.** A fact closes the one that it replaces, and
+makes a proposal outdated that says something older. When nobody answers for the new one any more,
+because its note is deleted or a person rejects it, the others count or wait again. Otherwise one
+false note could switch off a true fact for good. A fact that a person rejected stays in the
+database, so that the same statement does not come back as a new proposal.
+
+**What nobody vouches for says so.** A passage from a folder that no owner has called their own
+carries the word "unverified" in everything that an agent reads.
+
 **What may disagree gets compared.** A new fact is paired with at most three facts that share a thing
 with it and sound alike. When all documents are read, the model gets these pairs, up to 400 in one
 request, and says "same", "replaced" or "contradiction". What a person approved is never closed that
@@ -91,3 +100,7 @@ show that the parts work. How well a model reads real documents is a question fo
   starts with "now:" to the passage. It does not do so for rejected facts, because "this is wrong"
   without the right answer does not help an agent.
 - A planned change can show up to 14 hours early.
+- [The poisoning test](../benchmark-protocol.md) found two holes in the first version. Only recall
+  asked whether a document still states a fact, while the history and the export still showed it.
+  And a fact that had been replaced stayed closed after its successor was gone. One condition in
+  `memory/visible.py` now decides for all of them.

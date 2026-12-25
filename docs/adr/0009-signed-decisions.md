@@ -19,6 +19,14 @@ to happen: each fact with its sentence, its status and the hashes of its evidenc
 count or end because of it. The SHA-256 of that document is the WebAuthn challenge. So the signature
 covers every word of it. The browser hashes what it shows, and does not sign anything else.
 
+**Three roles.** A reader looks and searches. A reviewer also decides on facts. An owner also lets
+people and programs in, and says which folders are their own. A session ends after 7 days. Whoever is
+taken off the list is out at once, because every request looks at it.
+
+**An invitation is a link that works once, for 7 days.** Whoever opens it first gets in. The service
+only stores a hash of its code, and the code stands behind the `#` of the link, so that it appears in
+no log.
+
 **It is written twice.** When the signature comes back, the service writes the document again. If a
 fact has changed in the meantime, nothing is stored and the person looks again.
 

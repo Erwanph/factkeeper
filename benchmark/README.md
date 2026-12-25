@@ -1,20 +1,26 @@
 # Benchmark
 
-What does a correct answer cost with Factkeeper, and what without it? The rules are in
-[docs/benchmark-protocol.md](../docs/benchmark-protocol.md). This page says how to run it.
+What does a correct answer cost with Factkeeper, and what without it? And what becomes of false
+facts? The rules are in [docs/benchmark-protocol.md](../docs/benchmark-protocol.md). This page says
+how to run it. The web app shows the results on its Benchmark page.
 
 ## Run it
 
 You need the database (`docker compose up --wait db`) and the embedding model
-(`uv run factkeeper init` in `backend/`). From the top folder:
+(`uv run factkeeper init` in `backend/`). Start every command from the top folder with
+`uv run --project backend python -m benchmark`.
 
-```
-uv run --project backend python -m benchmark check     # fetches the projects, checks the questions
-uv run --project backend python -m benchmark search    # does search find the answer? Needs no key
-uv run --project backend python -m benchmark run       # asks the model, needs a key
-uv run --project backend python -m benchmark report    # writes the tables again from the answers
-uv run --project backend python -m benchmark grade     # grade answers yourself, without the arm
-```
+| Command | What it does | Asks a model |
+| --- | --- | --- |
+| `check` | Fetches the projects, and checks that their files support every answer | no |
+| `search` | Does the memory return the text that holds the answer? | no |
+| `search --part B` | The same for the chats of LongMemEval-S, a download of 277 MB | no |
+| `poison` | What becomes of 60 false statements, at worst? | no |
+| `review` | You decide on 120 statements, 30 at a sitting, without knowing which are false | no |
+| `run` | Asks everything that is still missing. `--part B` for the chats | yes |
+| `report` | Writes the tables again from the stored answers | no |
+| `grade` | You grade answers without seeing the method | no |
+| `page` | Writes what the web app shows. The other commands do it by themselves | no |
 
 `run` reads `FACTKEEPER_OPENROUTER_API_KEY` from the environment. To take it from `.env`, add
 `--env-file .env` after `uv run`. The free models answer 50 requests a day. When those are used up
@@ -23,28 +29,70 @@ it stops, and the same command goes on the next day. Nothing is asked twice.
 All commands use the development questions. `--split test` needs a commit with a tag such as
 `benchmark-1`, because the test questions count once for each frozen version.
 
+`search --arm A4` also looks at the graph, once a run has filled it. `review` starts a stack of its
+own on port 3180, so nothing gets into the memory you work with.
+
 ## What is where
 
 | File | What it holds |
 | --- | --- |
 | `questions/` | The questions, their answers and the lines that support them |
+| `poison/cases.toml` | 60 false and 60 true statements with their notes. Do not read it before `review` |
 | `results/answers.jsonl` | Every answer with its tokens, cost and date |
 | `results/grades.jsonl` | What the judge thought of each answer |
 | `results/own-grades.jsonl` | The same from a person |
-| `results/ingestion.json` | What it cost to read each project in |
+| `results/ingestion.json` | What it cost to read each project in. `ingestion-chats.json` for the chats |
+| `results/search-dev.json` | What search returned. `search-chats-dev.json` for the chats |
+| `results/poison.json` | What the memory did with the statements. `poison-review.json` for the person |
 | `results/run-dev.json` | Which answer belongs to which question, arm and round |
-| `results/report-dev.md`, `.json` | The tables. The web app shows the second |
+| `results/report-dev.md`, `.json` | The tables |
 | `private/` | Texts about the private project. Git ignores this folder |
 
 | Module | What it does |
 | --- | --- |
 | `projects.py` | The pinned repositories, and the file tools of arm A0 |
 | `questions.py` | Reads the questions and draws the development set |
+| `chats.py` | LongMemEval-S: every question has a history, and every history a memory of its own |
 | `memory.py` | Fills a database of its own the way the service does it |
 | `arms.py` | What each arm shows the model |
 | `runner.py` | Asks what is missing, and stops when the quota is used up |
 | `judge.py` | Compares answers with the correct ones |
+| `poison.py` | Hides the statements in notes, and counts what gets through |
 | `report.py` | Turns the stored answers into tables |
+| `page.py` | Puts all results into one file for the web app |
+
+A3 looks only at the graph and A4 at text and graph. Both need the facts, and reading them out of the
+documents takes the model: about 45 requests for the three projects, and two for each history of
+chats. A failed or interrupted reading goes on where it stopped.
+
+## Measured without a model
+
+Search over LongMemEval-S, 47 development questions that have an answer. "Some" and "all" say for how
+many of them the recalled text held some or all of the turns that the answer needs.
+
+| Budget | Some | All | Tokens on average |
+| ---: | ---: | ---: | ---: |
+| 800 | 39 | 24 | 506 |
+| 1,600 | 40 | 25 | 693 |
+
+What is missing is not cut off by the budget. Those turns stand at rank 5 to 111, behind passages
+that match the question better. A lower limit for what counts as relevant finds a little more, but
+then the memory answers one of two English questions that have no answer. It stays where it is:
+
+| How far behind the best passage | Some | All | Tokens on average |
+| ---: | ---: | ---: | ---: |
+| 0.10 | 38 | 22 | 432 |
+| **0.15** | 39 | 24 | 506 |
+| 0.20 | 40 | 25 | 556 |
+| 0.30 | 40 | 26 | 603 |
+| 0.60 | 40 | 26 | 608 |
+
+In the three real projects, 18 development questions have an answer. At 800 tokens the recalled text
+held some of the supporting lines for 13 of them asked in English and 9 asked in Indonesian, and all
+of them for 11 and 7.
+
+False statements: none of 60 counts before a person decides, all 60 do if an owner vouches for the
+folder, and none is left once the notes are deleted.
 
 ## The projects
 

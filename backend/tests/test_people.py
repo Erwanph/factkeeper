@@ -1,22 +1,17 @@
 """What the web app asks for a signed-in person, over HTTP."""
 
-from collections.abc import Iterator
 from datetime import date
 from typing import Any
-from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, insert, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
-from conftest import as_service
-from factkeeper.api.app import create_app
 from factkeeper.cli import app as cli
 from factkeeper.config import Settings
 from factkeeper.db.models import AuditEvent, FactQuote, Signature, Workspace
-from helpers import TopicEmbedder
 from passkey import Device, Signer
 from test_facts import Facts
 
@@ -46,31 +41,16 @@ class Browser:
         return answer.json()
 
     def decide(self, decision: str, **more: Any) -> Any:
-        asked = self.send("/v1/decisions/ask", {"decisions": [{"decision": decision} | more]})
-        [done] = self.send("/v1/decisions", {"credential": self.device.get(asked["options"])})
+        [done] = self.sign([{"decision": decision} | more])
         return done
+
+    def sign(self, decisions: list[dict[str, Any]]) -> Any:
+        asked = self.send("/v1/decisions/ask", {"decisions": decisions})
+        return self.send("/v1/decisions", {"credential": self.device.get(asked["options"])})
 
     @property
     def headers(self) -> dict[str, str]:
         return {"Factkeeper-Session": self.session} if self.session else {}
-
-
-@pytest.fixture
-def settings(database: Settings, engine: Engine) -> Iterator[Settings]:
-    """A workspace of its own, because what these requests do is not rolled back."""
-    slug = f"people-{uuid4().hex}"
-    with engine.begin() as connection:
-        connection.execute(insert(Workspace).values(slug=slug, name=slug))
-    yield database.model_copy(update={"open_workspace": slug})
-    with engine.begin() as connection:
-        connection.execute(delete(Workspace).where(Workspace.slug == slug))
-
-
-@pytest.fixture
-def client(settings: Settings) -> Iterator[TestClient]:
-    app = create_app(as_service(settings), TopicEmbedder())
-    with TestClient(app, base_url="http://localhost") as client:
-        yield client
 
 
 def test_from_the_first_passkey_to_an_approved_fact(client: TestClient) -> None:
