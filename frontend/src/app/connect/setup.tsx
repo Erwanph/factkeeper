@@ -143,6 +143,17 @@ export function Setup({
           })}
         />
       </Way>
+
+      <Way name="Teach it when to ask">
+        <p className="max-w-prose">
+          A skill tells the agent when to ask the memory first, how to cite what comes back, and what
+          it must never propose. Copy the folder{" "}
+          <code className="font-mono text-sm">skills/factkeeper-memory</code> from the repository into
+          the place where your agent keeps its skills:{" "}
+          <code className="font-mono text-sm">~/.claude/skills</code> for Claude Code and{" "}
+          <code className="font-mono text-sm">~/.hermes/skills</code> for Hermes Agent.
+        </p>
+      </Way>
     </>
   );
 }

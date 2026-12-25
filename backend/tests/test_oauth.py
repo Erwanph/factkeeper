@@ -266,7 +266,7 @@ async def test_the_whole_way_with_a_certified_provider(settings: Settings, engin
                     async with Client(f"{url}/mcp", auth=agent) as client:
                         await client.list_tools()
                 with httpx.Client(base_url=url) as web:
-                    rina = Browser(web, "Rina")  # type: ignore[arg-type]
+                    rina = Browser(web, "Rina")
                     [asked] = rina.get("/v1/access")["requests"]
                     rina.decide("let_in", request=asked["id"], name="laptop", scopes=["recall"])
                 async with Client(f"{url}/mcp", auth=agent) as client:

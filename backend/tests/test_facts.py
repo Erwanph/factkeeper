@@ -416,6 +416,7 @@ def test_a_passage_says_what_has_replaced_its_words(memory: Facts) -> None:
     assert [item.handle[0] for item in answer.items] == ["P"]
     note = f"\n  now: [F{second.id}] Postgres keeps backups for 30 days (since 2026-06-15)"
     assert answer.text.endswith(kept + note)
+    assert answer.items[0].cited == answer.text
     passage = int(answer.items[0].handle[1:])
     opened = reading.open_passage(memory.session, memory.embedder, memory.id, passage, 800)
     assert opened.text.endswith(kept + note)
@@ -428,6 +429,10 @@ def test_a_passage_says_what_has_replaced_its_words(memory: Facts) -> None:
     both = memory.ask("Which database?")
     assert [item.handle[0] for item in both.items] == ["F", "P"]
     assert "now:" not in both.text
+    # A program that takes only one of them has to be told all the same.
+    fact, passage_alone = both.items
+    assert fact.cited.startswith("Facts that a person approved:\n[F")
+    assert "now:" in passage_alone.cited
 
 
 def test_an_abbreviation_joins_what_was_known_under_either_name(memory: Facts) -> None:

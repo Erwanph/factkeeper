@@ -77,6 +77,9 @@ def test_the_text_names_its_source_and_stays_in_the_budget(memory: Memory) -> No
     assert answer.tokens <= 300
     assert answer.left_out > 0
     assert answer.text.startswith("notes: db.md (2026-03-04, unverified)\n[P")
+    assert all(
+        one.cited.startswith("notes: db.md (2026-03-04, unverified)") for one in answer.items
+    )
     assert answer.text.count("notes: db.md") == 1
 
 

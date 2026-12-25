@@ -1,0 +1,39 @@
+[project]
+name = "langchain-factkeeper"
+version = "0.1.0"
+description = "A LangChain retriever for Factkeeper: cited facts and passages within a token budget."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28",
+    "langchain-core>=1.9,<2",
+]
+
+[dependency-groups]
+dev = [
+    "langchain-tests>=1.2",
+    "mypy>=2.5",
+    "ruff>=0.17",
+    { include-group = "example" },
+]
+example = [
+    "langchain-openrouter>=0.3",
+    "langgraph>=1.3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["examples"]
+addopts = "-q --strict-markers"
+asyncio_mode = "auto" # LangChain's standard tests have async ones
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "examples"]
+mypy_path = ["src", "examples"]
+explicit_package_bases = true

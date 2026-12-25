@@ -29,9 +29,16 @@ jobs:
         with:
           version: "0.14.0"
       - run: uv sync --locked
-      - run: uv run ruff format --check . ../benchmark
-      - run: uv run ruff check . ../benchmark
+      - run: uv run ruff format --check . ../benchmark ../integrations
+      - run: uv run ruff check . ../benchmark ../integrations
       - run: uv run mypy
+      - name: Check the LangChain package. Its tests run with the others below
+        run: uv sync --locked && uv run mypy
+        working-directory: integrations/langchain
+      - name: Check the skill with the reference tool of the standard
+        env:
+          TOOL: git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref
+        run: uvx --from "$TOOL" skills-ref validate ../skills/factkeeper-memory
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24

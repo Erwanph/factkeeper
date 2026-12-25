@@ -839,6 +839,8 @@ export interface components {
             written_on: string | null;
             /** Text */
             text: string;
+            /** Cited */
+            cited: string;
             /** Tokens */
             tokens: number;
             /** Similarity */
@@ -847,6 +849,8 @@ export interface components {
             words: number;
             /** Hops */
             hops: number;
+            /** Origin */
+            origin: string | null;
             fact: components["schemas"]["FactView"] | null;
         };
         /** JoinRequest */

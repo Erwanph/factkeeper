@@ -38,10 +38,12 @@ class Item:
     heading: str | None
     written_on: date | None
     text: str
+    cited: str  # the text as an agent reads it, with its source, its day and every warning
     tokens: int
     similarity: float
     words: float
     hops: int  # how far through the graph a fact was found. 0 means that it fits by itself
+    origin: str | None  # of a passage. "imported" means that nobody vouches for its folder
     fact: FactView | None
 
 
@@ -330,10 +332,12 @@ def _items(
                 heading=None,
                 written_on=view.stated_on,
                 text=line_of(view),
+                cited=_write(_Choice(facts=(one,))),
                 tokens=count(line_of(view)),
                 similarity=round(one.hit.similarity, 3),
                 words=round(one.hit.words, 3),
                 hops=one.hit.hops,
+                origin=None,
                 fact=view,
             )
         )
@@ -345,10 +349,12 @@ def _items(
             heading=loaded.passage.heading,
             written_on=loaded.document.written_on,
             text=loaded.passage.body,
+            cited=_write(_Choice(passages=(loaded,))),
             tokens=loaded.passage.tokens,
             similarity=round(loaded.hit.similarity, 3),
             words=round(loaded.hit.words, 3),
             hops=0,
+            origin=loaded.origin,
             fact=None,
         )
         for loaded in chosen.passages

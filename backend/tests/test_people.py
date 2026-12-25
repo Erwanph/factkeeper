@@ -3,6 +3,7 @@
 from datetime import date
 from typing import Any
 
+import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
@@ -22,7 +23,7 @@ PROPOSAL = {"subject": "Billing", "relation": "runs on", "object": "Postgres", "
 class Browser:
     """The web app, on behalf of one person with a passkey."""
 
-    def __init__(self, client: TestClient, name: str = "", code: str | None = None) -> None:
+    def __init__(self, client: httpx.Client, name: str = "", code: str | None = None) -> None:
         self.client = client
         self.device = Device()
         self.session = ""

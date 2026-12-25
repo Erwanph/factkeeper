@@ -2778,6 +2778,10 @@
       "type": "string",
       "title": "Text"
      },
+     "cited": {
+      "type": "string",
+      "title": "Cited"
+     },
      "tokens": {
       "type": "integer",
       "title": "Tokens"
@@ -2793,6 +2797,17 @@
      "hops": {
       "type": "integer",
       "title": "Hops"
+     },
+     "origin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin"
      },
      "fact": {
       "anyOf": [
@@ -2813,10 +2828,12 @@
      "heading",
      "written_on",
      "text",
+     "cited",
      "tokens",
      "similarity",
      "words",
      "hops",
+     "origin",
      "fact"
     ],
     "title": "Item"
