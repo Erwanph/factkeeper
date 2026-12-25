@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { asRina as test, signs } from "./person";
-import { expectAccessible, propose, remember } from "./stack";
+import { expectAccessible, expectFitsEveryScreen, propose, remember } from "./stack";
 
 // One story: an agent proposes facts, a person decides, and the memory answers with them.
 test.describe.configure({ mode: "serial" });
@@ -185,6 +185,9 @@ test("the graph goes back in time with the keyboard", async ({ page }) => {
   await page.getByRole("button", { name: "Today" }).click();
   await expect(page.getByRole("heading", { name: "2 facts about Checkout" })).toBeVisible();
 });
+
+test("the graph fits every screen and can be read by everybody", ({ page }) =>
+  expectFitsEveryScreen(page, "/graph", "Point at a line"));
 
 test("the log knows who proposed and who decided", async ({ page }) => {
   await page.goto("/activity?kind=change");

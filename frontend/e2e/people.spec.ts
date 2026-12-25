@@ -1,6 +1,6 @@
 import { type Browser, expect } from "@playwright/test";
 import { asRina as test, signs } from "./person";
-import { API, compose, expectAccessible, propose } from "./stack";
+import { API, compose, expectAccessible, propose, remember } from "./stack";
 
 /** Somebody else, at a device of their own. */
 async function somebody(browser: Browser) {
@@ -106,9 +106,11 @@ test("somebody joins as a reader, looks, and is removed", async ({ page, browser
   await third.context().close();
 });
 
-test("the owner says who wrote a folder, and can take it back", async ({ page }) => {
+test("the owner says who wrote a folder, and can take it back", async ({ page, request }) => {
+  await remember(request, "meetings", { "monday.md": "The team meets every Monday at nine." });
   await page.goto("/access");
-  const folder = page.getByRole("region", { name: "Folders" }).getByRole("listitem").first();
+  const folders = page.getByRole("region", { name: "Folders" }).getByRole("listitem");
+  const folder = folders.filter({ hasText: "meetings" });
   await folder.getByRole("button", { name: "I wrote it" }).click();
   await signs(page, "What a model reads in it counts.");
   await expect(folder).toContainText("An owner wrote it.");

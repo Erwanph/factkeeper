@@ -69,3 +69,17 @@ export async function expectNoSidewaysScroll(page: Page) {
   ]);
   expect(content).toBeLessThanOrEqual(window);
 }
+
+/** On a desktop and on a phone, in light and in dark. */
+export async function expectFitsEveryScreen(page: Page, path: string, words: string) {
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(path);
+    await expect(page.locator("main")).toContainText(new RegExp(words));
+    await expectNoSidewaysScroll(page);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expectAccessible(page);
+    }
+  }
+}
