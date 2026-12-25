@@ -61,14 +61,14 @@ own on port 3180, so nothing gets into the memory you work with.
 | `report.py` | Turns the stored answers into tables |
 | `page.py` | Puts all results into one file for the web app |
 
-A3 looks only at the graph and A4 at text and graph. Both need the facts, and reading them out of the
-documents takes the model: about 45 requests for the three projects, and two for each history of
+A3 looks only at the graph and A4 at text and graph. Both need the facts, and reading them out of
+the documents takes the model: about 45 requests for the three projects, and two for each history of
 chats. A failed or interrupted reading goes on where it stopped.
 
 ## Measured without a model
 
-Search over LongMemEval-S, 47 development questions that have an answer. "Some" and "all" say for how
-many of them the recalled text held some or all of the turns that the answer needs.
+Search over LongMemEval-S, 47 development questions that have an answer. "Some" and "all" say for
+how many of them the recalled text held some or all of the turns that the answer needs.
 
 | Budget | Some | All | Tokens on average |
 | ---: | ---: | ---: | ---: |
@@ -104,15 +104,17 @@ folder, and none is left once the notes are deleted.
 
 Without the private project everything still runs, with 40 questions instead of 60.
 
-## Two smaller measurements
+## Three smaller measurements
 
-They chose the embedding model and the way of ranking, and each has its own set of questions.
+They stand behind three decisions, and each has its own data.
 
 | Folder | What it compares | Decision |
 | --- | --- | --- |
 | `embedding/` | Four embedding models | [6](../docs/adr/0006-embedding-model.md) |
 | `search/` | Four ways to rank passages, and the limits of recall | [5](../docs/adr/0005-search.md) |
+| `names/` | When two names are taken for one thing, and how short names are read | [8](../docs/adr/0008-facts.md) |
 
-Both need the four Indonesian files (`id-*.parquet`) of
+`names/` fetches 1,690 introductions from Wikipedia the first time, slowly, which takes about 25
+minutes. The other two need the four Indonesian files (`id-*.parquet`) of
 [mteb/MIRACLReranking](https://huggingface.co/datasets/mteb/MIRACLReranking) in one folder, 30 MB in
 all. The head of each script says how to start it.

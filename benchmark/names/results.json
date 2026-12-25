@@ -1,0 +1,312 @@
+{
+  "development": {
+    "things": 1500,
+    "merging": {
+      "names": 3916,
+      "pairs that are one thing": 6672,
+      "pairs left out": 22,
+      "ways": {
+        "alike but for capitals": {
+          "merged": 230,
+          "right": 220,
+          "precision": 0.957,
+          "recall": 0.033,
+          "f1": 0.064
+        },
+        "the rule": {
+          "merged": 531,
+          "right": 516,
+          "precision": 0.972,
+          "recall": 0.077,
+          "f1": 0.143
+        },
+        "sounds at least 0.95 alike": {
+          "merged": 143,
+          "right": 141,
+          "precision": 0.986,
+          "recall": 0.021,
+          "f1": 0.041
+        },
+        "sounds at least 0.9 alike": {
+          "merged": 391,
+          "right": 383,
+          "precision": 0.98,
+          "recall": 0.057,
+          "f1": 0.108
+        },
+        "sounds at least 0.85 alike": {
+          "merged": 776,
+          "right": 730,
+          "precision": 0.941,
+          "recall": 0.109,
+          "f1": 0.196
+        },
+        "sounds at least 0.8 alike": {
+          "merged": 1276,
+          "right": 1130,
+          "precision": 0.886,
+          "recall": 0.169,
+          "f1": 0.284
+        },
+        "the rule, or 0.9 alike with the same numbers": {
+          "merged": 681,
+          "right": 664,
+          "precision": 0.975,
+          "recall": 0.1,
+          "f1": 0.181
+        }
+      },
+      "the rule by language": {
+        "English": {
+          "names": 3587,
+          "merged": 422,
+          "right": 408,
+          "precision": 0.967,
+          "recall": 0.073,
+          "f1": 0.136
+        },
+        "Indonesian": {
+          "names": 1008,
+          "merged": 46,
+          "right": 46,
+          "precision": 1.0,
+          "recall": 0.117,
+          "f1": 0.209
+        }
+      },
+      "wrongly merged by the rule": [
+        ".stl | STL",
+        ".ts | TS",
+        "ASP.NET | ASP.Net",
+        "Ada | ADA",
+        "C | C--",
+        "Cairo | cairo",
+        "Diaspora | diaspora*",
+        "LESS | less",
+        "Less | less",
+        "Torrent | .torrent",
+        "VB | vB",
+        "diaspora* | Diaspora",
+        "linux | Linux",
+        "linux | Linux",
+        "ln | LN"
+      ]
+    },
+    "explaining": {
+      "English": {
+        "articles": 585,
+        "told": 95,
+        "found": 65,
+        "missed": [
+          "Angular 2+ (Angular)",
+          "Apache Derby (Cloudscape)",
+          "Apache Subversion (SVN)",
+          "C minus minus (C--)",
+          "CCITT High Level Language (CHILL)",
+          "Digital Terrestrial Multimedia Broadcast (DTMB)",
+          "United Nations/Electronic Data Interchange for Administration, Commerce and Transport (EDIFACT)",
+          "GEometry ANd Tracking (Geant4)",
+          "Google Native Client (NaCl)",
+          "Gradle Build Tool (Gradle)",
+          "Health Level Seven (HL7)",
+          "Inter-Integrated Circuit (I2C)",
+          "Invisible Internet Project (I2P)",
+          "HTML Help (CHM)",
+          "Microsoft Macro Assembler (MASM)",
+          "OBject EXchange (OBEX)",
+          "Virtual Memory System (VAX/VMS)",
+          "Virtual Memory System (VMS)",
+          "Pivot Animator (Pivot)",
+          "QuickTime VR (QTVR)",
+          "Resource Reservation Protocol (RSVP)",
+          "Revised Romanization of Korean (RR)",
+          "Ruby on Rails (Rails)",
+          "Samsung DeX (DeX)",
+          "EIAJ/JEITA RC-5720 (CP-1201)",
+          "Threading Building Blocks (TBB)",
+          "Digital UNIX (OSF/1)",
+          "Unidentified Flying Raw (UFRaw)",
+          "Web Ontology Language (OWL)",
+          "Extensible HyperText Markup Language (XHTML)"
+        ],
+        "read": 429,
+        "in Wikidata": 75
+      },
+      "Indonesian": {
+        "articles": 489,
+        "told": 65,
+        "found": 47,
+        "missed": [
+          "Active Server Pages .NET (ASP.NET)",
+          "Adobe Fireworks (Fireworks)",
+          "DDR SDRAM (DDR1)",
+          "Ethereum klasik (ETC)",
+          "Extensible Application Markup Language (XAML)",
+          "Geographic Resources Analysis Support System (GRASS)",
+          "Gigabit Ethernet (GbE)",
+          "Gigabit Ethernet (GigE)",
+          "Inter-Integrated Circuit (I2C)",
+          "Google Personalized Homepage (iGoogle)",
+          "Multi Router Traffic Grapher (MRTG)",
+          "Org mode (Org-mode)",
+          "Proxmox Virtual Environment (PVE)",
+          "Radio Data System (RBDS)",
+          "J Operating System (TempleOS)",
+          "X Window System (X11)",
+          "Extensible Markup Language (XML)",
+          "Yahoo! Messenger (YM)"
+        ],
+        "read": 250,
+        "in Wikidata": 58
+      }
+    }
+  },
+  "test": {
+    "things": 1467,
+    "merging": {
+      "names": 2755,
+      "pairs that are one thing": 2506,
+      "pairs left out": 5,
+      "ways": {
+        "alike but for capitals": {
+          "merged": 125,
+          "right": 123,
+          "precision": 0.984,
+          "recall": 0.049,
+          "f1": 0.094
+        },
+        "the rule": {
+          "merged": 260,
+          "right": 256,
+          "precision": 0.985,
+          "recall": 0.102,
+          "f1": 0.185
+        },
+        "sounds at least 0.95 alike": {
+          "merged": 46,
+          "right": 46,
+          "precision": 1.0,
+          "recall": 0.018,
+          "f1": 0.036
+        },
+        "sounds at least 0.9 alike": {
+          "merged": 149,
+          "right": 148,
+          "precision": 0.993,
+          "recall": 0.059,
+          "f1": 0.111
+        },
+        "sounds at least 0.85 alike": {
+          "merged": 278,
+          "right": 272,
+          "precision": 0.978,
+          "recall": 0.109,
+          "f1": 0.195
+        },
+        "sounds at least 0.8 alike": {
+          "merged": 447,
+          "right": 432,
+          "precision": 0.966,
+          "recall": 0.172,
+          "f1": 0.293
+        },
+        "the rule, or 0.9 alike with the same numbers": {
+          "merged": 319,
+          "right": 314,
+          "precision": 0.984,
+          "recall": 0.125,
+          "f1": 0.222
+        }
+      },
+      "the rule by language": {
+        "English": {
+          "names": 2685,
+          "merged": 234,
+          "right": 230,
+          "precision": 0.983,
+          "recall": 0.098,
+          "f1": 0.178
+        },
+        "Indonesian": {
+          "names": 270,
+          "merged": 12,
+          "right": 12,
+          "precision": 1.0,
+          "recall": 0.308,
+          "f1": 0.471
+        }
+      },
+      "wrongly merged by the rule": [
+        "DoT | .dot",
+        "DoT | dot",
+        "Zim | .zim",
+        "Zim | ZIM"
+      ]
+    },
+    "explaining": {
+      "English": {
+        "articles": 292,
+        "told": 50,
+        "found": 41,
+        "missed": [
+          "Common UNIX Printing System (CUPS)",
+          "Blu-ray Disc (Blu-ray)",
+          "Combo 1 (CCS1)",
+          "Combo 2 (CCS2)",
+          "Dojo Toolkit (Dojo)",
+          "JACK Audio Connection Kit (JACK)",
+          "name server daemon (NSD)",
+          "Synfig Studio (Synfig)",
+          "Project Tango (Tango)"
+        ],
+        "read": 242,
+        "in Wikidata": 45,
+        "judged right": 190,
+        "judged wrong": [
+          "Blu-ray Disc or BD (Blu-ray)",
+          "pointers for reverse DNS lookups (PTR)",
+          "FTP is often secured with SSL/TLS (FTPS)",
+          "NetWare Lite 1.0 (NWL)",
+          "Personal NetWare 1.0 (PNW)",
+          "also supported (APE)",
+          "modern distributions of LaTeX and ConTeXt (MacTeX)"
+        ],
+        "not judged": []
+      },
+      "Indonesian": {
+        "articles": 297,
+        "told": 41,
+        "found": 32,
+        "missed": [
+          "Adobe Flash (Flash)",
+          "Blu-ray Disc (Blu-ray)",
+          "Digital Satellite Equipment Control (DiSEqC)",
+          "Short Message Service (SMS)",
+          "Organisasi otonom terdesentralisasi (DAO)",
+          "Sistem Satuan Internasional (SI)",
+          "Sistem informasi jaringan (NIS)",
+          "Visual Basic (VB)",
+          "LG webOS (webOS)"
+        ],
+        "read": 133,
+        "in Wikidata": 36,
+        "judged right": 85,
+        "judged wrong": [
+          "sesi protokol (SIP)",
+          "sesi protokol (SIP)",
+          "Ask.fm hingga 14 Januari 2016 (ASKfm)",
+          "meningkatkan kualitas prediksi persejajaran sekuen jamak (MSA)",
+          "Indeo, Microsoft Video 1, Clear Video (IVI)",
+          "dBASE adalah sebuah sistem manajemen basisdata (DBMS)",
+          "CakePHP adalah sebuah framework atau kerangka kerja untuk membuat aplikasi CRUD (Create)",
+          "déjà vu (DjVu)",
+          "Internet Explorer dirilis sebagai bagian dari paket Plus! for Windows 95 (Inggris)",
+          "dengan pendahulunya, Standar Enkripsi Data (DES)",
+          "Nasional Standar dan Teknologi (NIST)",
+          "inovasi In-Home Display (IHD)"
+        ],
+        "not judged": []
+      }
+    }
+  }
+}

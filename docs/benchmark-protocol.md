@@ -150,6 +150,14 @@ Erwan labels 150 passages in both languages, starting with 60. Precision, recall
 reported for entities, relations and entity resolution, per language. He labels 20 passages a second
 time two weeks later. How far he agrees with himself is the ceiling for any system.
 
+**Names.** Whether two names mean one thing can be measured without his labels.
+[Wikidata](https://www.wikidata.org) lists how else people call a database, a protocol or a file
+format, in both languages. The report counts pairs of names: how many of those that the memory
+merges are one thing, and how many of all such pairs it finds. The first paragraphs of Wikipedia
+articles show how often it reads a short name right when the text explains it. The rules may be
+changed after looking at one half of the things and at 1,090 articles. The other half and 600 more
+articles are for the result.
+
 ## Metrics
 
 **Correct answer.** A model compares each answer with the correct one and does not know the arm. It
@@ -231,8 +239,8 @@ of that size.
   from two models are never mixed.
 - Every call is stored with its model, provider, date, tokens, both prices, duration and outcome.
 - A request that fails because of the endpoint is tried up to five times. If it still fails, that
-  question is left out for every arm, and the report counts such cases. An answer that was cut off is
-  wrong. In A0 the last request allows no more tools, so it always ends in an answer.
+  question is left out for every arm, and the report counts such cases. An answer that was cut off
+  is wrong. In A0 the last request allows no more tools, so it always ends in an answer.
 - Raw results are committed. A script builds every table and every number from them.
 
 **Quota.** The free models allow 20 requests a minute and 50 a day, or 1,000 a day once an account
@@ -293,3 +301,5 @@ shows another text.
   and is split into what the memory does, what a person does and what a model does. The first of
   these is measured. A chat history is read in one request. Part B needs more requests than the
   first estimate said, because the facts of each history are also compared.
+- 25 December 2026: how names are matched is measured with names from Wikidata. The labels are still
+  needed for things and relations.
