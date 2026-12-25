@@ -2363,6 +2363,17 @@
       "type": "string",
       "title": "Origin"
      },
+     "proposed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proposed By"
+     },
      "proposed_with": {
       "anyOf": [
        {
@@ -2508,6 +2519,7 @@
      "status",
      "trust",
      "origin",
+     "proposed_by",
      "proposed_with",
      "recorded_at",
      "decided_by",

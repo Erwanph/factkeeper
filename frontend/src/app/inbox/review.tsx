@@ -248,9 +248,13 @@ function Whence({ item: { kind, fact } }: { item: InboxItem }) {
   if (kind === "contradiction") return "This counts as true, and so does something it contradicts.";
   if (fact.trust !== "waiting") return "You can decide again. The new decision counts.";
   if (kind === "imported") return `A model read this in ${fact.scope}.`;
+  // Only a token has a name that somebody has signed for.
+  const who =
+    fact.proposed_by ??
+    (fact.proposed_with ? `A program that calls itself ${fact.proposed_with}` : "An agent");
   return (
     <>
-      {fact.proposed_with ?? "An agent"} proposed this on <When at={fact.recorded_at} day />.
+      {who} proposed this on <When at={fact.recorded_at} day />.
     </>
   );
 }

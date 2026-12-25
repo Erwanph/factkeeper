@@ -9,6 +9,7 @@ from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from factkeeper.db.models import (
+    ApiToken,
     Document,
     Entity,
     Fact,
@@ -59,7 +60,8 @@ class FactView:
     status: str
     trust: Trust
     origin: str  # who said it first: the owner, an imported text or an agent
-    proposed_with: str | None  # the program of the agent
+    proposed_by: str | None  # the name of the agent's token, which an owner has signed
+    proposed_with: str | None  # what its program calls itself, which proves nothing
     recorded_at: datetime
     decided_by: str | None  # a person, or the name of a rule
     decided_at: datetime | None
@@ -109,12 +111,14 @@ def views(
     subject, thing, successor, target = (
         aliased(Entity), aliased(Entity), aliased(Fact), aliased(Fact),
     )  # fmt: skip
+    known = Source.name, Member.display_name, ApiToken.name
     rows = session.execute(
-        select(Fact, subject.name, thing.name, Source.name, Member.display_name, successor, target)
+        select(Fact, subject.name, thing.name, *known, successor, target)
         .join(subject, _same(subject, Fact.subject_id))
         .outerjoin(thing, _same(thing, Fact.object_id))
         .outerjoin(Source, _same(Source, Fact.source_id))
         .outerjoin(Member, _same(Member, Fact.decided_by_member_id))
+        .outerjoin(ApiToken, _same(ApiToken, Fact.proposed_by_token_id))
         .outerjoin(successor, _same(successor, Fact.superseded_by_id))
         .outerjoin(target, _same(target, Fact.replaces_id))
         .where(Fact.workspace_id == workspace, Fact.id.in_(ids))
@@ -146,6 +150,7 @@ def views(
             status=fact.status,
             trust="gone" if fact.id in gone else trust_of(fact),
             origin=fact.origin,
+            proposed_by=token,
             proposed_with=fact.proposed_with,
             recorded_at=fact.recorded_at,
             decided_by=member or fact.decided_by_rule,
@@ -162,7 +167,7 @@ def views(
             would_replace=mention(wanted) if wanted and fact.status == "proposed" else None,
             quotes=quotes.get(fact.id, []),
         )
-        for fact, subject_name, object_name, scope, member, next_one, wanted in rows
+        for fact, subject_name, object_name, scope, member, token, next_one, wanted in rows
     }
     return [found[one] for one in ids if one in found]
 

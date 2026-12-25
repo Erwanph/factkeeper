@@ -702,6 +702,8 @@ export interface components {
             trust: "approved" | "unreviewed" | "gone" | "waiting" | "rejected";
             /** Origin */
             origin: string;
+            /** Proposed By */
+            proposed_by: string | null;
             /** Proposed With */
             proposed_with: string | null;
             /**

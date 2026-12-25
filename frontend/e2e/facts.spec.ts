@@ -61,9 +61,9 @@ test("twenty facts are reviewed with the keyboard and one signature", async ({ p
   await openInbox(page);
   const decided = (many: number) => expect(region(page)).toContainText(`${many} of 20 decided`);
   await decided(0);
-  await expect(region(page).getByRole("article")).toContainText(
-    "Checkout runs on Kubernetes 1.34.",
-  );
+  const shown = region(page).getByRole("article");
+  await expect(shown).toContainText("Checkout runs on Kubernetes 1.34.");
+  await expect(shown).toContainText("A program that calls itself Claude Code proposed this");
   await expectAccessible(page);
 
   // The first is right, the second is not, and the third needs other words.

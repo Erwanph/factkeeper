@@ -75,6 +75,9 @@ def test_from_the_first_passkey_to_an_approved_fact(client: TestClient) -> None:
     [item] = rina.get("/v1/inbox")["items"]
     assert (item["kind"], item["fact"]["handle"]) == ("agent", handle)
     assert item["fact"]["quotes"][0]["origin"] == "agent"
+    # Without a token there is only the name that the program gives itself.
+    said = item["fact"]["proposed_by"], item["fact"]["proposed_with"]
+    assert said == (None, "claude-code/2.1")
 
     assert rina.decide("approve", fact=handle)["subject"] == handle
     assert rina.get("/v1/inbox")["items"] == []
@@ -134,7 +137,7 @@ def test_a_visitor_may_look_at_the_inbox_and_change_nothing(settings: Settings) 
         agent = {"Authorization": f"Bearer {token}"}
         handle = visitor.post("/v1/facts", json=PROPOSAL, headers=agent).json()["fact"]["handle"]
         [item] = visitor.get("/v1/inbox").json()["items"]
-        assert item["fact"]["handle"] == handle
+        assert (item["fact"]["handle"], item["fact"]["proposed_by"]) == (handle, "agent")
         assert visitor.post("/v1/facts", json=PROPOSAL).status_code == 403
         assert visitor.get("/v1/inbox", headers=agent).status_code == 403
 
