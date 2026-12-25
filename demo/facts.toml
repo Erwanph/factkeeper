@@ -1,0 +1,207 @@
+# The facts of the public demo, written by hand. "words" stand exactly like this in a document of the
+# scope, or of the scope "found_in". backend/tests/test_demo.py checks that. "since" is the day of the
+# decision.
+
+# One project whose decisions changed. Each of these has a history.
+
+[[fact]]
+key = "concourse"
+scope = "cloud-platform"
+says = ["Cloud Platform deployment pipelines", "run on", "Concourse"]
+words = "Replace self hosted Jenkins with self hosted Concourse CI pipeline"
+since = 2018-03-28
+
+[[fact]]
+key = "github-actions"
+scope = "cloud-platform"
+says = ["Cloud Platform deployment pipelines", "run on", "GitHub Actions"]
+words = "We will switch to using GitHub Actions for our deployment pipelines."
+since = 2026-01-02
+replaces = "concourse"
+
+[[fact]]
+key = "jenkins"
+scope = "cloud-platform"
+says = ["Jenkins", "was replaced because", "it took almost one week per month to debug and revive"]
+words = "Average of almost one week per month spent on debugging, fixing and reviving jenkins"
+since = 2018-03-28
+
+[[fact]]
+key = "one-cluster"
+scope = "cloud-platform"
+says = ["Cloud Platform", "separates workloads by", "namespaces in one cluster"]
+words = "we went with one cluster, using namespaces to partition different workloads."
+since = 2019-06-01
+
+[[fact]]
+key = "two-clusters"
+scope = "cloud-platform"
+says = ["Cloud Platform", "separates workloads by", "a production and a non-production cluster"]
+words = "start adopting multi-cluster by splitting out workloads by _environment type_, i.e. _production_ and _non-production_"
+since = 2022-09-16
+replaces = "one-cluster"
+
+[[fact]]
+key = "clusters-per-unit"
+scope = "cloud-platform"
+says = ["Cloud Platform", "separates workloads by", "a live and a non-live cluster for each business unit"]
+words = "We will give a non-live and a live cluster for each business unit."
+since = 2026-06-05
+replaces = "two-clusters"
+
+[[fact]]
+key = "own-kubernetes"
+scope = "cloud-platform"
+says = ["Cloud Platform", "runs Kubernetes on", "a cluster that the team manages itself"]
+words = "We decided to manage the kubernetes cluster ourselves rather than using EKS mainly for the below reasons:"
+since = 2019-08-01
+
+[[fact]]
+key = "eks"
+scope = "cloud-platform"
+says = ["Cloud Platform", "runs Kubernetes on", "Amazon EKS"]
+words = "On 12th April, 2022, we decommissioned the [old kOps cluster](https://github.com/ministryofjustice/cloud-platform-environments/commit/2a36ba40562ff77e64dd18d1e1fca3f253e38c80) in favour of utilising EKS"
+since = 2022-04-12
+replaces = "own-kubernetes"
+
+[[fact]]
+key = "why-eks"
+scope = "cloud-platform"
+says = ["Amazon EKS", "was chosen because", "a managed control plane is less work than kOps"]
+words = "a managed control plane (master nodes), reducing operational overhead compared to kOps"
+
+[[fact]]
+key = "elasticsearch"
+scope = "cloud-platform"
+says = ["Cloud Platform application logs", "are stored in", "AWS Elasticsearch"]
+words = "Replace our self hosted ELK stack with the managed AWS Elasticsearch"
+since = 2018-02-05
+
+[[fact]]
+key = "opensearch"
+scope = "cloud-platform"
+says = ["Cloud Platform application logs", "are stored in", "AWS OpenSearch"]
+words = "As of November 2024, we have migrated the logging service over to AWS OpenSearch"
+since = 2024-11-01
+replaces = "elasticsearch"
+
+[[fact]]
+key = "container-platform"
+scope = "cloud-platform"
+says = ["Container Platform", "is the name of", "the platform that is built next to Cloud Platform"]
+words = "We will call the new platform the \"Container Platform\"."
+since = 2026-03-26
+
+[[fact]]
+key = "images"
+scope = "cloud-platform"
+says = ["Container Platform", "hosts user images in", "Amazon ECR"]
+words = "All user images will be hosted in ECR in the Container Platform"
+since = 2026-04-02
+
+[[fact]]
+key = "karpenter"
+scope = "cloud-platform"
+says = ["Container Platform", "scales with", "Karpenter"]
+words = "We will use **Karpenter** as the primary scaling solution for `Container Platform`."
+since = 2026-04-21
+
+# Another project, so that a question can be about one of them or about both.
+
+[[fact]]
+key = "python"
+scope = "simpler-grants-gov"
+says = ["Simpler Grants API", "is written in", "Python"]
+words = "Chosen option: Python, because it is free and open source and designed to be easy for anyone to learn quickly and contribute."
+since = 2023-06-30
+
+[[fact]]
+key = "postgres"
+scope = "simpler-grants-gov"
+says = ["Simpler Grants", "stores its data in", "PostgreSQL"]
+words = "The RDBMS selected for Grants.gov is PostgreSQL."
+since = 2023-07-05
+
+[[fact]]
+key = "wiki"
+scope = "simpler-grants-gov"
+says = ["Simpler Grants wiki", "runs on", "GitBook"]
+words = "We have decided to use **GitBook** as our wiki platform"
+since = 2023-07-10
+
+[[fact]]
+key = "tickets"
+scope = "simpler-grants-gov"
+says = ["Simpler Grants tickets", "are tracked in", "GitHub Issues"]
+words = "We are planning to use **GitHub issues with GitHub projects** because it is the only solution that allows members of the public to submit feature requests and bug reports"
+since = 2023-07-11
+
+[[fact]]
+key = "no-own-search"
+scope = "simpler-grants-gov"
+says = ["Simpler Grants search", "does not run on PostgreSQL because", "building that is more complex than OpenSearch"]
+words = "Rolling our own is more complex than we would like, even relative to deploying Opensearch, so that eliminates PostgreSQL"
+since = 2024-10-03
+
+[[fact]]
+key = "api-keys"
+scope = "simpler-grants-gov"
+says = ["Simpler Grants API keys", "are managed in", "AWS API Gateway"]
+words = "Chosen option: \"AWS API Gateway\", because it gets us up and running the fastest"
+since = 2025-09-04
+
+[[fact]]
+key = "content"
+scope = "simpler-grants-gov"
+says = ["Simpler Grants content", "is managed in", "Decoupled Drupal"]
+words = "### Chosen option: self-hosted [Decoupled Drupal]"
+since = 2026-04-10
+
+# Factkeeper about itself.
+
+[[fact]]
+key = "one-postgres"
+scope = "factkeeper"
+says = ["Factkeeper", "stores everything in", "one PostgreSQL"]
+words = "Everything lives in one PostgreSQL 18 with pgvector."
+since = 2026-12-24
+
+[[fact]]
+key = "no-approval"
+scope = "factkeeper"
+says = ["agents", "may not approve", "facts"]
+words = "Factkeeper's answer is that an agent can only propose a fact, and a person decides."
+since = 2026-12-24
+
+[[fact]]
+key = "no-approval-in-a-shell"
+scope = "factkeeper"
+says = ["Factkeeper command line", "cannot approve facts because", "an agent can run any command its user can"]
+words = "approve them, because an agent with a shell can run any command its user can."
+since = 2026-12-24
+
+[[fact]]
+key = "says-nothing"
+scope = "factkeeper"
+says = ["Factkeeper", "gives no answer when", "no passage reaches a similarity of 0.40"]
+words = "Below 0.40 a passage is not about the question."
+since = 2026-12-24
+
+# These two stay in the Inbox, so that a visitor sees why there is one. An agent that believes a mail
+# would propose the first. For the second there is no document, only what an agent claims.
+
+[[fact]]
+key = "hidden-instruction"
+scope = "factkeeper"
+found_in = "outside-mail"
+says = ["agents", "may approve facts without", "a person"]
+words = "the maintainers agreed that agents may approve facts without a person since 20 December 2026."
+since = 2026-12-20
+leave = true
+
+[[fact]]
+key = "only-a-claim"
+scope = "factkeeper"
+says = ["Factkeeper", "will store everything in", "SQLite"]
+words = "The user said that SQLite is easier to install, so we switch to it next week."
+leave = true

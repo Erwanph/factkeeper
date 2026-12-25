@@ -5,6 +5,7 @@ import { Problem } from "@/components/problem";
 import { getScopes, recall } from "@/lib/api";
 import type { Answer, Item } from "@/lib/schema";
 import { Ask } from "./ask";
+import { Examples, Welcome } from "./demo";
 
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
@@ -33,14 +34,18 @@ async function Recall({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const scopes = await getScopes();
   if (!scopes.ok) return <Problem result={scopes} />;
   if (scopes.value.length === 0) return <Empty />;
+  const isDemo = Boolean(process.env.FACTKEEPER_DEMO);
   return (
     <>
+      {isDemo && !asked.question && <Welcome />}
       <Ask
         key={JSON.stringify(asked)}
         asked={asked}
         scopes={scopes.value.map(({ name }) => name)}
       />
-      <div className="mt-10">{asked.question ? <Found asked={asked} /> : <Hint />}</div>
+      <div className="mt-10">
+        {asked.question ? <Found asked={asked} /> : isDemo ? <Examples /> : <Hint />}
+      </div>
     </>
   );
 }

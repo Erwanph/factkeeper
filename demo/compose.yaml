@@ -1,0 +1,11 @@
+# The public demo on your own machine, with the limits that strangers have there:
+# docker compose -p factkeeper-demo -f compose.yaml -f demo/compose.yaml up --build --wait
+services:
+  api:
+    environment:
+      FACTKEEPER_OPEN_SCOPES: recall
+      FACTKEEPER_OPEN_PER_MINUTE: 120
+
+  web:
+    environment:
+      FACTKEEPER_DEMO: 1

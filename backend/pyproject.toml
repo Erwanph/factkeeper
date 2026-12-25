@@ -53,7 +53,7 @@ filterwarnings = ["error"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests", "../benchmark"]
+files = ["src", "tests", "../benchmark", "../demo"]
 mypy_path = ["src", "tests", ".."]
 explicit_package_bases = true
 
