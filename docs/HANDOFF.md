@@ -25,7 +25,8 @@ ones, are in the [report](benchmark-report.md).
 
 | What | How |
 | --- | --- |
-| The backend | 325 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
+| The backend | 326 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
+| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers: 324 backend tests on Python 3.12 and on 3.14, the checks of the frontend, and the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
 | MCP | The official client over HTTP and stdio. With sign-in, the whole way with a certified provider and the official client |
@@ -35,9 +36,9 @@ ones, are in the [report](benchmark-report.md).
 | The demo | Its facts stand word for word in their documents (`test_demo.py`). The film plays the whole story on a fresh stack |
 | How names are matched | Names of 1,467 things from Wikidata and 589 articles, see the [report](benchmark-report.md) |
 | Search in two languages | 191 decisions that exist in both, asked in both. Run three times with the same result |
-| The size of the public demo | The image with one processor and 1 GiB on the laptop: ready after 3.7 to 4.1 seconds, 40 questions at once without an error, at most 673 MiB of memory in use |
+| The size of the public demo | The image with one processor and 1 GiB on the laptop: ready after 3.7 to 4.1 seconds, 40 questions at once without an error. Afterwards it held 673 MiB of memory, and 818 at the highest moment |
 | Nothing calls home | In a container without a network, the service looked up no name but that of its database |
-| The workflows of GitHub Actions | Read by `actionlint` and `zizmor`, which found no error. They have never run |
+| The workflows of GitHub Actions | Read by `actionlint` and `zizmor`, which found no error. They have never run at GitHub |
 
 ## Weak or not verified
 
@@ -103,6 +104,8 @@ ones, are in the [report](benchmark-report.md).
 
 ## Traps
 
+- A new checkout has neither the embedding model nor anything else that git ignores, and CI starts
+  with one. So no test may need them. `conftest.py` hides the model from the tests.
 - Docker on this laptop has less than 2 GB of memory for everything. Run the browser tests, the
   film, the demo and the tests of the infrastructure one after the other.
 - The browser tests use the ports 3190, 8190 and 5590, the film 3160, 8160 and 5560, the blind

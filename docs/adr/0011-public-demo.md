@@ -50,8 +50,9 @@ before the service reaches its own. Cloud Run sends an instance at most 20 at a 
 
 **Memory.** This is where it gets narrow. After the documents had been sent in and 320 questions had
 been asked, the service held 809 MiB of its 1,024, because every thread kept what it had once used.
-With `MALLOC_ARENA_MAX=2`, which the image now sets, it held 673 MiB. It was hardly slower: 18
-answers a second instead of 19, here with a database that had no limit.
+With `MALLOC_ARENA_MAX=2`, which the image now sets, it held 673 MiB. The highest moment was 818
+MiB, counting files that the system keeps in memory and can drop. It was hardly slower: 18 answers a
+second instead of 19, here with a database that had no limit.
 
 What the free plans allowed on 25 December 2026, according to their own pages:
 
