@@ -8,12 +8,13 @@ Read `docs/HANDOFF.md` first. It has the state, the next step and what is still 
 | --- | --- |
 | Start everything | `docker compose up --build --wait` |
 | Database only | `docker compose up --wait db` |
-| Backend and benchmark checks, in `backend/` | `uv run ruff format . ../benchmark ../integrations && uv run ruff check . ../benchmark ../integrations && uv run mypy && uv run pytest` |
+| Checks for all Python, in `backend/` | `uv run ruff format .. && uv run ruff check .. && uv run mypy && uv run pytest` |
 | Frontend checks, in `frontend/` | `npm run lint && npm run typecheck` |
 | After a change in the REST contract, in `frontend/` | `npm run types` |
 | Identity provider for the OAuth test, once, in `backend/tests/identity/` | `npm ci` |
 | Browser tests, in `frontend/` | `npm run e2e` (starts a stack of its own on other ports) |
 | Benchmark | `uv run --project backend python -m benchmark --help`, see `benchmark/README.md` |
+| The public demo on this machine | see `demo/README.md` |
 
 ## What the code does not tell you
 
@@ -25,7 +26,8 @@ Read `docs/HANDOFF.md` first. It has the state, the next step and what is still 
   cannot use them.
 - **Migrations.** Change `db/models.py`, run `uv run alembic revision --autogenerate -m "..."`, then
   read the result. Alembic does not notice a changed check constraint, and triggers are written by
-  hand. `tests/test_migrations.py` compares the result with the models.
+  hand. `tests/test_migrations.py` compares the result with the models. From the first deployment on, a
+  migration may only add, because the version before still runs on the new tables for a while.
 - **`docker compose config`** prints the passwords from `.env`. Only run it with `--quiet`.
 - **Logs go to stderr.** Stdout belongs to `--json` and to MCP over stdio.
 - **Next.js** changes faster than you remember. Read `frontend/node_modules/next/dist/docs/` first.

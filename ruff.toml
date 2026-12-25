@@ -1,4 +1,4 @@
-# For all Python here. Run it in backend/: uv run ruff check . ../benchmark ../integrations
+# For all Python here. Run it in backend/: uv run ruff check ..
 line-length = 100
 target-version = "py312"
 src = ["backend/src", "backend/tests", "integrations/langchain/src", "."]

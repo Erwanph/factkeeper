@@ -107,7 +107,11 @@ def _vector(engine: Engine) -> Check:
 
 
 def _schema(engine: Engine) -> Check:
+    """Newer tables are fine, because a migration only adds. So the version before goes on working
+    while a new one is on its way in, and it can come back."""
     current, needed = migrate.current_revision(engine), migrate.head_revision()
+    if current and not migrate.is_known(current):
+        return Check("schema", "ok", f"revision {current}, newer than this version")
     if current != needed:
         detail = f"at revision {current or 'none'}, this version needs {needed}"
         return Check("schema", "failed", detail, "Run `factkeeper init`.")

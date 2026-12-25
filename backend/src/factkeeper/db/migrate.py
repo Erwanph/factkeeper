@@ -20,6 +20,12 @@ def head_revision() -> str | None:
     return ScriptDirectory.from_config(_config()).get_current_head()
 
 
+def is_known(revision: str) -> bool:
+    """Has this version of the code heard of it? If not, a newer one has upgraded the database."""
+    steps = ScriptDirectory.from_config(_config()).walk_revisions()
+    return revision in {step.revision for step in steps}
+
+
 def current_revision(engine: Engine) -> str | None:
     """The revision the database is at, or None if it has never been migrated."""
     with engine.connect() as connection:

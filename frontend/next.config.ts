@@ -16,8 +16,9 @@ const POLICY = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  // Bundles only the files the server needs, so the container image stays small.
-  output: "standalone",
+  // Bundles only the files the server needs, so the container image stays small. Vercel does the same
+  // in its own way.
+  output: process.env.VERCEL ? undefined : "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

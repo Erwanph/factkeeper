@@ -28,6 +28,11 @@ next-env.d.ts
 test-results/
 playwright-report/
 
+# What OpenTofu downloads and knows. The state holds names of real accounts.
+.terraform/
+*.tfstate*
+*.tfvars
+
 # Local tools
 .claude/settings.local.json
 .DS_Store

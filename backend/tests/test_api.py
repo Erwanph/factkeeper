@@ -8,11 +8,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import text
 
 from factkeeper import logs
 from factkeeper.api import openapi
 from factkeeper.api.app import create_app
 from factkeeper.config import Settings
+from factkeeper.db import migrate
+from factkeeper.db.engine import make_engine
 
 
 def connect(app: FastAPI) -> TestClient:
@@ -35,6 +38,20 @@ def test_not_ready_before_migration(empty_database: Settings) -> None:
         response = client.get("/health/ready")
     assert response.status_code == 503
     assert response.json()["checks"][1]["fix"] == "Run `factkeeper init`."
+
+
+@pytest.mark.parametrize(("revision", "status"), [("0001", 503), ("9999", 200)])
+def test_it_works_with_newer_tables_and_not_with_older_ones(
+    empty_database: Settings, revision: str, status: int
+) -> None:
+    """During a deployment the tables are upgraded first. The version before has to live with it."""
+    engine = make_engine(empty_database)
+    migrate.upgrade(engine)
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE alembic_version SET version_num = :it"), {"it": revision})
+    engine.dispose()
+    with connect(create_app(empty_database)) as client:
+        assert client.get("/health/ready").status_code == status
 
 
 def test_strangers_hear_that_it_works_and_nothing_else(database: Settings) -> None:

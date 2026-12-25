@@ -1,0 +1,66 @@
+# Brings the main branch to the public demo. deploy/README.md says what has to exist before.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# Two deployments at a time could upgrade the database twice.
+concurrency:
+  group: deploy
+
+jobs:
+  api:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # to prove to Google which repository and branch this is
+    env:
+      REGION: ${{ vars.GOOGLE_REGION }}
+      REPOSITORY: ${{ vars.GOOGLE_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_PROJECT }}/factkeeper/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: ${{ vars.GOOGLE_PROJECT }}
+          workload_identity_provider: ${{ vars.GOOGLE_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Build the image
+        id: build
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --tag "$REPOSITORY:$GITHUB_SHA" backend
+          docker push "$REPOSITORY:$GITHUB_SHA"
+          # By its content and not by its name, so everything below runs exactly what was built here.
+          image="$(docker inspect --format '{{index .RepoDigests 0}}' "$REPOSITORY:$GITHUB_SHA")"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Upgrade the database
+        # New tables and columns only. The old version goes on working until the last step.
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          gcloud run jobs update factkeeper-init --region "$REGION" --image "$IMAGE" --quiet
+          gcloud run jobs execute factkeeper-init --region "$REGION" --wait
+
+      - name: Start the new version without visitors, and ask it something
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          gcloud run services update factkeeper-api --region "$REGION" --image "$IMAGE" \
+            --no-traffic --tag next --quiet
+          next="$(gcloud run services describe factkeeper-api --region "$REGION" --format json \
+            | jq --raw-output '.status.traffic[] | select(.tag == "next") | .url')"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "$next/health/ready"
+          curl --fail --silent --show-error --json '{"query": "Why Postgres?"}' "$next/v1/recall" \
+            | jq --exit-status '.tokens > 0'
+
+      - name: Send everybody to the new version
+        run: gcloud run services update-traffic factkeeper-api --region "$REGION" --to-latest --quiet

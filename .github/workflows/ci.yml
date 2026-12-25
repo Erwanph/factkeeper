@@ -29,8 +29,8 @@ jobs:
         with:
           version: "0.14.0"
       - run: uv sync --locked
-      - run: uv run ruff format --check . ../benchmark ../integrations
-      - run: uv run ruff check . ../benchmark ../integrations
+      - run: uv run ruff format --check ..
+      - run: uv run ruff check ..
       - run: uv run mypy
       - name: Check the LangChain package. Its tests run with the others below
         run: uv sync --locked && uv run mypy
@@ -112,6 +112,25 @@ jobs:
           path: frontend/test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  infrastructure:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test it with made-up answers, so that it needs no account
+        env:
+          TOFU: ghcr.io/opentofu/opentofu:1.13.13@sha256:d81dd6c4c57a513130c322e491ee88aa0524ff210e84a0b2f117f36f789bcf5a
+        run: |
+          docker run --rm --volume "$PWD/deploy/google:/work" --workdir /work --entrypoint sh "$TOFU" \
+            -c "tofu init -backend=false -input=false && tofu fmt -check && tofu validate && tofu test"
+      - name: Look for risky settings
+        env:
+          TRIVY: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          docker run --rm --volume "$PWD/deploy:/deploy:ro" "$TRIVY" config /deploy --exit-code 1
 
   secrets:
     runs-on: ubuntu-26.04

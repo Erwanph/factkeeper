@@ -6,11 +6,11 @@
 # pulled within days. Images have none. Their tags are rebuilt so often that a cooldown would also
 # skip the security fixes.
 #
-# Dependabot does not see the uv image in backend/Dockerfile or the tools in ci.yml.
+# Dependabot does not see the uv image in backend/Dockerfile or the tools in ci.yml and deploy.yml.
 version: 2
 updates:
   - package-ecosystem: uv
-    directory: /backend
+    directories: [/backend, /integrations/langchain]
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     groups: { python: { patterns: ["*"] } }
@@ -36,6 +36,10 @@ updates:
     ignore:
       - dependency-name: pgvector/pgvector
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: opentofu
+    directory: /deploy/google
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
