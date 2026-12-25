@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from factkeeper.db.models import Document, FactQuote, Passage, Source
 from factkeeper.embedding import Embedder
 from factkeeper.errors import Conflict, NotFound, Refused
-from factkeeper.memory.facts import Quote, add_quote
+from factkeeper.memory.facts import Quote, add_quote, follow_documents
 from factkeeper.memory.search import to_sql
 from factkeeper.text import passages, secrets
 from factkeeper.text.words import words
@@ -61,6 +61,7 @@ def plan(
     retired = sorted(current.keys() - listed.keys())
     for path in retired:
         _retire(session, current[path], None)
+    follow_documents(session, workspace_id, [current[path].id for path in retired])
     wanted = [p for p, digest in listed.items() if p not in current or current[p].sha256 != digest]
     source.synced_at = func.now()
     return Plan(source.name, wanted, retired, len(listed) - len(wanted))
@@ -145,6 +146,7 @@ def store(
         )
     if before is not None:
         _carry_quotes_over(session, before, document)
+        follow_documents(session, workspace_id, [before.id])
     return Stored(path, len(cut), len(missing))
 
 

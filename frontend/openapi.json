@@ -2321,6 +2321,7 @@
       "enum": [
        "approved",
        "unreviewed",
+       "gone",
        "waiting",
        "rejected"
       ],

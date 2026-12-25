@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, aliased
 from factkeeper.db.models import Fact, FactPair, Source
 from factkeeper.memory.reading import parse_handle
 from factkeeper.memory.views import FactView, views
+from factkeeper.memory.visible import WAITING, stands, today
 
 # In the order in which they matter: what an agent wants the memory to believe, what cannot all be
 # true, and what a model read in a folder that nobody has called their own.
@@ -65,9 +66,9 @@ def waiting(session: Session, workspace: int) -> dict[Kind, int]:
 def _of_kind(workspace: int, kind: Kind) -> Select[int]:
     query = select(Fact.id).where(Fact.workspace_id == workspace)
     if kind != "contradiction":
-        return query.where(Fact.status == "proposed", Fact.origin == kind)
+        return query.where(today(WAITING), Fact.origin == kind)
     # Two facts that count and cannot both be true. The one that was found later stands for both.
-    older = aliased(Fact)
+    older = aliased(Fact, name="older")
     clash = (
         select(FactPair.newer_id)
         .join(
@@ -77,9 +78,10 @@ def _of_kind(workspace: int, kind: Kind) -> Select[int]:
             FactPair.workspace_id == workspace,
             FactPair.verdict == "contradiction",
             older.status == "active",
+            today(stands("older")),
         )
     )
-    return query.where(Fact.status == "active", Fact.id.in_(clash))
+    return query.where(Fact.status == "active", today(stands("facts")), Fact.id.in_(clash))
 
 
 def _items(session: Session, workspace: int, kind: Kind, facts: list[FactView]) -> list[InboxItem]:
@@ -110,7 +112,7 @@ def _folders(session: Session, workspace: int) -> list[Folder]:
         .where(
             Source.workspace_id == workspace,
             Source.origin == "imported",
-            Fact.status == "proposed",
+            today(WAITING),
             Fact.origin == "imported",
         )
         .group_by(Source.workspace_id, Source.id)

@@ -13,7 +13,7 @@ from factkeeper.embedding import Embedder
 from factkeeper.errors import NotFound, Refused
 from factkeeper.memory.recall import also, in_brackets, line_of, replaced_since
 from factkeeper.memory.views import FactView, views
-from factkeeper.memory.visible import Where
+from factkeeper.memory.visible import STORY, Where, today
 from factkeeper.text.names import key
 
 _HANDLE = re.compile(r"\[?([PF])(\d{1,18})\]?", re.IGNORECASE)
@@ -159,19 +159,21 @@ def _trust_in_words(fact: FactView) -> str:
     replaced = f" Replaced by {fact.replaced_by.handle}." if fact.replaced_by else ""
     if fact.trust == "approved":
         return f"Approved by {who} on {day}.{replaced}"
+    if fact.trust == "gone":
+        return "The owner's documents do not say this any more. Do not rely on it."
     return f"A model read it in the owner's documents. Nobody has reviewed it.{replaced}"
 
 
 def history(
     session: Session, embedder: Embedder, workspace_id: int, about: str, budget: int
 ) -> History:
-    """Everything trusted that was ever said about one thing, the oldest first."""
+    """What counts about one thing, and what each of these facts has replaced, the oldest first."""
     named = _things(session, workspace_id, about)
     ids = session.scalars(
         select(Fact.id)
         .where(
             Fact.workspace_id == workspace_id,
-            Fact.status.in_(["active", "superseded"]),
+            today(STORY),
             or_(Fact.subject_id.in_(named), Fact.object_id.in_(named)),
         )
         .order_by(func.coalesce(Fact.valid_from, Fact.stated_on).desc(), Fact.id.desc())
@@ -183,6 +185,8 @@ def history(
         older = len(facts) - len(shown)
         more = f" {older} older ones are left out." if older else ""
         lines = [_with_successor(fact) for fact in reversed(shown)]
+        if not facts:
+            return f"No fact about {title} counts at the moment."
         return "\n".join([f"{title}, the oldest fact first.{more}", *lines])
 
     # The newest ones matter most when the budget is too small for all of them.
@@ -195,10 +199,8 @@ def history(
 
 
 def trusted_facts(session: Session, workspace_id: int, source_id: int | None) -> list[FactView]:
-    """All facts that count or once did, with the words behind them."""
-    query = select(Fact.id).where(
-        Fact.workspace_id == workspace_id, Fact.status.in_(["active", "superseded"])
-    )
+    """All facts that count and what they have replaced, with the words behind them."""
+    query = select(Fact.id).where(Fact.workspace_id == workspace_id, today(STORY))
     if source_id is not None:
         query = query.where(Fact.source_id == source_id)
     return views(session, workspace_id, session.scalars(query.order_by(Fact.id)).all(), True)

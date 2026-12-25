@@ -59,6 +59,8 @@ const RULES: Record<string, string> = {
 /** Who says that a fact is true, in one sentence. */
 export function Trust({ fact }: { fact: FactView }) {
   if (fact.trust === "waiting") return "Waits for a person.";
+  if (fact.trust === "gone")
+    return "This does not count any more. No document says it, and nobody has approved it.";
   const rule = fact.decided_by && RULES[fact.decided_by];
   if (rule) return rule;
   return (

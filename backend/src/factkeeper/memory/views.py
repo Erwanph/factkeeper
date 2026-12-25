@@ -18,8 +18,10 @@ from factkeeper.db.models import (
     Passage,
     Source,
 )
+from factkeeper.memory.visible import stands, today
 
-Trust = Literal["approved", "unreviewed", "waiting", "rejected"]
+# "gone" is a fact that nobody has reviewed and that the owner's documents do not state any more.
+Trust = Literal["approved", "unreviewed", "gone", "waiting", "rejected"]
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,16 @@ def views(
     clashes = _by_fact(_paired(session, workspace, ids, "contradiction"))
     similar = _by_fact(_paired(session, workspace, ids, None))
     quotes = _quotes(session, workspace, ids) if with_quotes else {}
+    gone = set(
+        session.scalars(
+            select(Fact.id).where(
+                Fact.workspace_id == workspace,
+                Fact.id.in_(ids),
+                Fact.status == "active",
+                today(f"NOT {stands('facts')}"),
+            )
+        )
+    )
     found = {
         fact.id: FactView(
             handle=f"F{fact.id}",
@@ -132,7 +144,7 @@ def views(
             object_id=fact.object_id,
             scope=scope,
             status=fact.status,
-            trust=trust_of(fact),
+            trust="gone" if fact.id in gone else trust_of(fact),
             origin=fact.origin,
             proposed_with=fact.proposed_with,
             recorded_at=fact.recorded_at,

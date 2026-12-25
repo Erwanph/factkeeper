@@ -22,6 +22,7 @@ from factkeeper.memory.facts import OUTDATED_RULE, Author, Claim, Quote
 from factkeeper.memory.reading import parse_handle
 from factkeeper.memory.sync import find_source
 from factkeeper.memory.views import FactView, views
+from factkeeper.memory.visible import WAITING, today
 from factkeeper.text import secrets
 from factkeeper.text.passages import LONGEST
 
@@ -178,8 +179,6 @@ def _keep(session: Session, caller: Caller, words: str) -> tuple[Quote, date]:
 def waiting(session: Session, workspace: int) -> list[FactView]:
     """What a person has to decide, the oldest first."""
     ids = session.scalars(
-        select(Fact.id)
-        .where(Fact.workspace_id == workspace, Fact.status == "proposed")
-        .order_by(Fact.id)
+        select(Fact.id).where(Fact.workspace_id == workspace, today(WAITING)).order_by(Fact.id)
     ).all()
     return views(session, workspace, ids, with_quotes=True)

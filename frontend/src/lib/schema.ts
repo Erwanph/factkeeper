@@ -699,7 +699,7 @@ export interface components {
              * Trust
              * @enum {string}
              */
-            trust: "approved" | "unreviewed" | "waiting" | "rejected";
+            trust: "approved" | "unreviewed" | "gone" | "waiting" | "rejected";
             /** Origin */
             origin: string;
             /** Proposed With */

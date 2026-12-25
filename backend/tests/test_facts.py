@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from factkeeper.contract import Proposal
 from factkeeper.db.models import Document, Entity, EntityAlias, Fact, FactPair
 from factkeeper.errors import NotFound, Refused
-from factkeeper.memory import facts, graph, proposing, reading, search, sync
+from factkeeper.memory import facts, graph, inbox, proposing, reading, search, sync
 from factkeeper.memory.entities import Named, resolve
 from factkeeper.memory.facts import Author, Claim, Quote
 from factkeeper.memory.sync import find_source
@@ -151,6 +151,91 @@ def test_an_unreviewed_fact_lasts_as_long_as_the_document_says_so(memory: Facts)
     assert memory.shown(as_of=MARCH) == ["Billing runs on Postgres"]
 
 
+def test_what_no_document_says_any_more_is_gone_for_every_reader(memory: Facts) -> None:
+    memory.add({"a.md": LINE, "b.md": "x"}, MARCH)
+    memory.vouch()
+    fact = memory.state("Billing", "runs on", POSTGRES, LINE)
+
+    def told() -> list[str]:
+        told = reading.history(memory.session, memory.embedder, memory.id, "Billing", 800)
+        return [one.statement for one in told.facts]
+
+    def exported() -> list[str]:
+        facts = reading.trusted_facts(memory.session, memory.id, None)
+        return [one.statement for one in facts]
+
+    assert memory.shown() == told() == exported() == ["Billing runs on Postgres"]
+    memory.add({"b.md": "x"}, JUNE)
+    assert memory.shown() == told() == exported() == []
+    # Whoever still has the citation hears it too.
+    opened = reading.open_fact(memory.session, memory.embedder, memory.id, fact.id, 500)
+    assert opened.fact.trust == "gone"
+    assert "The owner's documents do not say this any more. Do not rely on it." in opened.text
+
+
+def test_what_a_note_has_pushed_out_comes_back_when_the_note_goes(memory: Facts) -> None:
+    """Otherwise one false note could switch off a true fact for good."""
+    right = {"a.md": LINE, "b.md": "Billing sends invoices."}
+    false = right | {"c.md": OLD_LINE}
+    memory.add(right, MARCH)
+    memory.vouch()
+    old = memory.state("Billing", "runs on", POSTGRES, LINE)
+    memory.add(false, JUNE)
+    new = memory.state("Billing", "runs on", ORACLE, OLD_LINE, "c.md")
+    memory.compare("replaced")
+    assert memory.shown() == ["Billing runs on Oracle database"]
+
+    memory.add(right, JULY)
+    assert memory.shown() == ["Billing runs on Postgres"]
+    assert (old.status, old.valid_to, old.superseded_by_id) == ("active", None, None)
+    # The file comes back, as after a change of branch. Nobody has to compare the two again.
+    memory.add(false, JULY)
+    assert memory.shown() == ["Billing runs on Oracle database"]
+    assert old.superseded_by_id == new.id
+
+
+def test_a_chain_of_changes_opens_and_closes_from_its_end(memory: Facts) -> None:
+    lines = {"a.md": "Billing runs on MySQL.", "b.md": OLD_LINE, "c.md": LINE}
+    memory.add(lines, MARCH)
+    memory.vouch()
+    first = memory.state("Billing", "runs on", Named("MySQL database", "tool"), lines["a.md"])
+    second = memory.state("Billing", "runs on", ORACLE, OLD_LINE, "b.md", valid_from=JUNE)
+    memory.compare("replaced")
+    third = memory.state("Billing", "runs on", POSTGRES, LINE, "c.md", valid_from=JULY)
+    memory.compare("replaced")
+    assert memory.shown() == ["Billing runs on Postgres"]
+
+    memory.add({"a.md": lines["a.md"]}, JULY)  # the second and the third are gone
+    assert memory.shown() == ["Billing runs on MySQL database"]
+    memory.add(lines, JULY)
+    assert memory.shown() == ["Billing runs on Postgres"]
+    assert (first.superseded_by_id, second.superseded_by_id) == (second.id, third.id)
+
+
+def test_a_proposal_waits_again_when_what_made_it_outdated_is_gone(memory: Facts) -> None:
+    memory.add({"a.md": OLD_LINE, "b.md": LINE}, MARCH)
+    memory.vouch()
+    since = date(2025, 1, 1)
+    memory.propose("Billing", "runs on", "Oracle database", "Somebody told me.", since=since)
+    memory.state("Billing", "runs on", POSTGRES, LINE, "b.md")
+    memory.compare("replaced")
+    assert proposing.waiting(memory.session, memory.id) == []
+    memory.add({"a.md": OLD_LINE}, JUNE)
+    [again] = proposing.waiting(memory.session, memory.id)
+    assert (again.statement, again.trust) == ("Billing runs on Oracle database", "waiting")
+
+
+def test_nobody_has_to_decide_about_an_imported_text_that_is_gone(memory: Facts) -> None:
+    memory.add({"a.md": LINE, "b.md": "x"})
+    memory.state("Billing", "runs on", POSTGRES, LINE)
+    memory.propose("Billing", "sends", "invoices", "Somebody told me.")
+    assert inbox.waiting(memory.session, memory.id)["imported"] == 1
+    memory.add({"b.md": "x"})
+    waiting = inbox.waiting(memory.session, memory.id)
+    assert (waiting["imported"], waiting["agent"]) == (0, 1)
+    assert inbox.inbox(memory.session, memory.id, 50).folders == []
+
+
 def test_saying_it_again_adds_a_quote_and_no_second_fact(memory: Facts) -> None:
     memory.add({"a.md": LINE, "b.md": "The billing runs on postgres."})
     first = memory.state("Billing", "runs on", POSTGRES, LINE)
@@ -197,6 +282,18 @@ def test_an_unreviewed_fact_never_closes_an_approved_one(memory: Facts) -> None:
     text = memory.ask("database", budget=400).text
     assert f"  but: [F{newer.id}] Billing runs on Postgres" in text
     assert "Facts that a person approved:\n" in text
+
+
+def test_a_model_never_closes_what_a_person_approved(memory: Facts) -> None:
+    memory.add({"a.md": OLD_LINE, "b.md": LINE}, MARCH)
+    memory.vouch()
+    old = memory.state("Billing", "runs on", ORACLE, OLD_LINE)
+    new = memory.state("Billing", "runs on", POSTGRES, LINE, "b.md", valid_from=JUNE)
+    memory.approve(old)
+    memory.approve(new)
+    memory.compare("replaced")
+    assert (old.status, new.status) == ("active", "active")
+    assert inbox.waiting(memory.session, memory.id)["contradiction"] == 1
 
 
 @pytest.mark.parametrize("owner", [True, False])
