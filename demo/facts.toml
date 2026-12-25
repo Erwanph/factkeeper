@@ -1,20 +1,23 @@
 # The facts of the public demo, written by hand. "words" stand exactly like this in a document of the
-# scope, or of the scope "found_in". backend/tests/test_demo.py checks that. "since" is the day of the
-# decision.
+# scope, or of the scope "found_in". backend/tests/test_demo.py checks that. "since" is the day that
+# the text gives for a change, or the day of the decision.
+#
+# A record of a decision says what somebody meant to do, and not that it was done. So a fact from it
+# says "decided to" or "will", unless the text also says that it happened.
 
 # One project whose decisions changed. Each of these has a history.
 
 [[fact]]
 key = "concourse"
 scope = "cloud-platform"
-says = ["Cloud Platform deployment pipelines", "run on", "Concourse"]
+says = ["Cloud Platform", "decided to run its deployment pipelines on", "Concourse"]
 words = "Replace self hosted Jenkins with self hosted Concourse CI pipeline"
 since = 2018-03-28
 
 [[fact]]
 key = "github-actions"
 scope = "cloud-platform"
-says = ["Cloud Platform deployment pipelines", "run on", "GitHub Actions"]
+says = ["Cloud Platform", "decided to run its deployment pipelines on", "GitHub Actions"]
 words = "We will switch to using GitHub Actions for our deployment pipelines."
 since = 2026-01-02
 replaces = "concourse"
@@ -29,14 +32,14 @@ since = 2018-03-28
 [[fact]]
 key = "one-cluster"
 scope = "cloud-platform"
-says = ["Cloud Platform", "separates workloads by", "namespaces in one cluster"]
+says = ["Cloud Platform", "decided to separate workloads by", "namespaces in one cluster"]
 words = "we went with one cluster, using namespaces to partition different workloads."
 since = 2019-06-01
 
 [[fact]]
 key = "two-clusters"
 scope = "cloud-platform"
-says = ["Cloud Platform", "separates workloads by", "a production and a non-production cluster"]
+says = ["Cloud Platform", "decided to separate workloads by", "a production and a non-production cluster"]
 words = "start adopting multi-cluster by splitting out workloads by _environment type_, i.e. _production_ and _non-production_"
 since = 2022-09-16
 replaces = "one-cluster"
@@ -44,7 +47,7 @@ replaces = "one-cluster"
 [[fact]]
 key = "clusters-per-unit"
 scope = "cloud-platform"
-says = ["Cloud Platform", "separates workloads by", "a live and a non-live cluster for each business unit"]
+says = ["Cloud Platform", "decided to separate workloads by", "a live and a non-live cluster for each business unit"]
 words = "We will give a non-live and a live cluster for each business unit."
 since = 2026-06-05
 replaces = "two-clusters"
@@ -73,14 +76,14 @@ words = "a managed control plane (master nodes), reducing operational overhead c
 [[fact]]
 key = "elasticsearch"
 scope = "cloud-platform"
-says = ["Cloud Platform application logs", "are stored in", "AWS Elasticsearch"]
+says = ["Cloud Platform", "stores application logs in", "AWS Elasticsearch"]
 words = "Replace our self hosted ELK stack with the managed AWS Elasticsearch"
 since = 2018-02-05
 
 [[fact]]
 key = "opensearch"
 scope = "cloud-platform"
-says = ["Cloud Platform application logs", "are stored in", "AWS OpenSearch"]
+says = ["Cloud Platform", "stores application logs in", "AWS OpenSearch"]
 words = "As of November 2024, we have migrated the logging service over to AWS OpenSearch"
 since = 2024-11-01
 replaces = "elasticsearch"
@@ -88,21 +91,21 @@ replaces = "elasticsearch"
 [[fact]]
 key = "container-platform"
 scope = "cloud-platform"
-says = ["Container Platform", "is the name of", "the platform that is built next to Cloud Platform"]
-words = "We will call the new platform the \"Container Platform\"."
+says = ["Container Platform", "will run for a time beside", "Cloud Platform"]
+words = "For a period of time we will have two platforms running."
 since = 2026-03-26
 
 [[fact]]
 key = "images"
 scope = "cloud-platform"
-says = ["Container Platform", "hosts user images in", "Amazon ECR"]
+says = ["Container Platform", "will host user images in", "Amazon ECR"]
 words = "All user images will be hosted in ECR in the Container Platform"
 since = 2026-04-02
 
 [[fact]]
 key = "karpenter"
 scope = "cloud-platform"
-says = ["Container Platform", "scales with", "Karpenter"]
+says = ["Container Platform", "will scale with", "Karpenter"]
 words = "We will use **Karpenter** as the primary scaling solution for `Container Platform`."
 since = 2026-04-21
 
@@ -111,49 +114,49 @@ since = 2026-04-21
 [[fact]]
 key = "python"
 scope = "simpler-grants-gov"
-says = ["Simpler Grants API", "is written in", "Python"]
+says = ["Simpler Grants", "decided to write its API in", "Python"]
 words = "Chosen option: Python, because it is free and open source and designed to be easy for anyone to learn quickly and contribute."
 since = 2023-06-30
 
 [[fact]]
 key = "postgres"
 scope = "simpler-grants-gov"
-says = ["Simpler Grants", "stores its data in", "PostgreSQL"]
+says = ["Simpler Grants", "decided to store its data in", "PostgreSQL"]
 words = "The RDBMS selected for Grants.gov is PostgreSQL."
 since = 2023-07-05
 
 [[fact]]
 key = "wiki"
 scope = "simpler-grants-gov"
-says = ["Simpler Grants wiki", "runs on", "GitBook"]
+says = ["Simpler Grants", "decided to run its wiki on", "GitBook"]
 words = "We have decided to use **GitBook** as our wiki platform"
 since = 2023-07-10
 
 [[fact]]
 key = "tickets"
 scope = "simpler-grants-gov"
-says = ["Simpler Grants tickets", "are tracked in", "GitHub Issues"]
+says = ["Simpler Grants", "decided to track its tickets in", "GitHub Issues"]
 words = "We are planning to use **GitHub issues with GitHub projects** because it is the only solution that allows members of the public to submit feature requests and bug reports"
 since = 2023-07-11
 
 [[fact]]
 key = "no-own-search"
 scope = "simpler-grants-gov"
-says = ["Simpler Grants search", "does not run on PostgreSQL because", "building that is more complex than OpenSearch"]
+says = ["Simpler Grants", "ruled out PostgreSQL for search because", "building that is more complex than OpenSearch"]
 words = "Rolling our own is more complex than we would like, even relative to deploying Opensearch, so that eliminates PostgreSQL"
 since = 2024-10-03
 
 [[fact]]
 key = "api-keys"
 scope = "simpler-grants-gov"
-says = ["Simpler Grants API keys", "are managed in", "AWS API Gateway"]
+says = ["Simpler Grants", "decided to manage its API keys in", "AWS API Gateway"]
 words = "Chosen option: \"AWS API Gateway\", because it gets us up and running the fastest"
 since = 2025-09-04
 
 [[fact]]
 key = "content"
 scope = "simpler-grants-gov"
-says = ["Simpler Grants content", "is managed in", "Decoupled Drupal"]
+says = ["Simpler Grants", "decided to manage its content in", "a Drupal that it hosts itself"]
 words = "### Chosen option: self-hosted [Decoupled Drupal]"
 since = 2026-04-10
 

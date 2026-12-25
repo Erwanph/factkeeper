@@ -5,8 +5,11 @@ of a document, and they wait in the Inbox like every other proposal until a pers
 fact can only replace one that is approved. So sign, run this again, and go on until nothing is
 left. What the memory knows already does not change. The token in FACTKEEPER_TOKEN needs all three
 scopes.
+
+Keys such as `opensearch` leave those facts out. In the video an agent proposes them.
 """
 
+import sys
 import tomllib
 from collections.abc import Sequence
 from pathlib import Path
@@ -54,7 +57,7 @@ def propose(client: Client, rows: Sequence[dict[str, Any]]) -> list[str]:
     return too_early
 
 
-def main() -> None:
+def main(left_out: Sequence[str]) -> None:
     for project in PROJECTS:
         if project.name in RECORDS:
             fetch(project)
@@ -62,11 +65,11 @@ def main() -> None:
         for scope, folder in folders().items():
             sent = send_folder(client, folder, scope)
             print(f"{scope}: {sent.stored} documents stored, {sent.unchanged} unchanged")
-        too_early = propose(client, load())
+        too_early = propose(client, [row for row in load() if row["key"] not in left_out])
         print(f"{len(client.proposals())} facts wait in the Inbox.")
     if too_early:
         print(f"{len(too_early)} more replace one of them. Sign those, then run this again.")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

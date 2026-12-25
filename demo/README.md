@@ -24,8 +24,8 @@ docker compose -p factkeeper-demo -f compose.yaml -f demo/compose.yaml up --buil
 It has the same limits for strangers as the public one. If your own Factkeeper is running, choose
 other ports first, with `FACTKEEPER_WEB_PORT`, `FACTKEEPER_API_PORT` and `FACTKEEPER_DB_PORT`.
 
-1. Open http://localhost:3100, create a passkey, and create a token with all three scopes on the
-   Access page.
+1. Open http://localhost:3100, create a passkey, and create a token with all three rights on the
+   Connect page. Visitors see its name in the Inbox, so call it something like "The demo script".
 2. Set `FACTKEEPER_TOKEN` to it, and run `uv run --project backend python -m demo`.
 3. Approve the facts in the Inbox. Leave two of them, "agents may approve facts without a person"
    and "Factkeeper will store everything in SQLite". They are there so that a visitor sees why there

@@ -3,12 +3,12 @@ import { LINK } from "@/components/fact";
 
 // Only the public demo shows this. Its memory is filled by demo/ in this repository.
 
-const PIPELINES = "What runs the deployment pipelines?";
+const LOGS = "Where does Cloud Platform store its logs?";
 
 const TRY = [
-  { q: PIPELINES, about: "The newest decision, with the words it rests on." },
+  { q: LOGS, about: "What is true today, and the words it rests on." },
   {
-    q: PIPELINES,
+    q: LOGS,
     day: "2021-01-01",
     about: "The same question for a day in 2021: what was true then.",
   },

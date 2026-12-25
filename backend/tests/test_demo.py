@@ -34,7 +34,7 @@ def test_every_fact_rests_on_the_words_of_a_document(scope: str, folder: Path) -
 
 def test_it_goes_on_after_each_signing_until_nothing_is_left(settings: Settings) -> None:
     running = as_service(settings)
-    clusters = [row for row in ROWS if "separates workloads by" in row["says"]]
+    clusters = [row for row in ROWS if "decided to separate workloads by" in row["says"]]
     with (
         serve(lambda _: create_app(running, TopicEmbedder())) as url,
         httpx.Client(base_url=url) as web,
