@@ -83,7 +83,8 @@ def _walk(folder: Path, rules: list[tuple[Path, GitIgnoreSpec]]) -> Iterator[Pat
     if ignore_file.is_file():
         lines = ignore_file.read_text("utf-8", errors="replace").splitlines()
         rules = [*rules, (folder, GitIgnoreSpec.from_lines(lines))]
-    for entry in sorted(folder.iterdir()):
+    # By name, because Windows would sort paths without looking at capital letters.
+    for entry in sorted(folder.iterdir(), key=lambda entry: entry.name):
         if entry.is_symlink() or entry.is_junction() or _ignored(entry, rules):
             continue
         if entry.is_dir():

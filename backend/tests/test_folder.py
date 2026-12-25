@@ -48,7 +48,7 @@ def project(tmp_path: Path) -> Path:
 def test_only_documents_that_belong_to_the_project(project: Path) -> None:
     found = folder.read(project)
     names = [file.path for file in found.files]
-    assert names == ["docs/old.md", "README.md", "site/guide.html.md.erb", "windows.md"]
+    assert names == ["README.md", "docs/old.md", "site/guide.html.md.erb", "windows.md"]
     assert found.files[-1].body == "one\ntwo\n"
 
 

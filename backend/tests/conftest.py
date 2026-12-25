@@ -4,6 +4,7 @@ The server is the one FACTKEEPER_DATABASE_URL points to: `docker compose up -d d
 laptop, a service container in CI. The database named in that URL is never touched.
 """
 
+import os
 import socket
 import threading
 import time
@@ -26,6 +27,9 @@ from factkeeper.db.engine import make_engine
 from factkeeper.db.models import Workspace
 from factkeeper.llm import OpenRouter
 from helpers import SimpleModel, TopicEmbedder
+
+# A new checkout does not have the real model. This way no test needs it without anybody noticing.
+os.environ["FACTKEEPER_MODEL_DIR"] = "no-model-in-tests"
 
 
 @contextmanager
