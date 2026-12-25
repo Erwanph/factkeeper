@@ -109,6 +109,13 @@ class Memory:
         step = reader.step(source)
         return step if step.passages or step.compared else None
 
+    def unread(self, scope: str) -> int:
+        """How many passages no model has read for facts."""
+        workspace = self.caller.workspace_id
+        with self.transaction() as session:
+            source = sync.find_source(session, workspace, scope).id
+            return extraction.count_unread(session, workspace, source)
+
     def forget_facts(self, scope: str) -> None:
         """Another prompt or model has to read everything again."""
         with self.transaction() as session:

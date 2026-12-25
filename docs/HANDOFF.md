@@ -13,7 +13,7 @@ waits for something that only Erwan can give, see the end of this page.
 | 0. Ground | Done | The checks on GitHub have never run. The account is blocked there because of its billing |
 | 1. Recall | Done | Three questions in a fresh Claude Code session, by Erwan |
 | 2. Measure before the graph | The rules, 60 questions, the runner and the tables are done | Every run that asks a model |
-| 3. Facts and the graph | Built, and tested with a stand-in for the model | Whether the graph helps, and for which questions |
+| 3. Facts and the graph | Built, and tested with a stand-in for the model | Whether the graph helps, and for which questions. How well facts are read |
 | 4. The web app | Done | |
 | 5. Trust and sign-in for agents | Done, and the table of false facts is in the report | The review by a person |
 | 6. Ship | Report, README, film, LangChain package, demo content and deployment files are done | The test questions, the deployment, the licence |
@@ -25,7 +25,7 @@ ones, are in the [report](benchmark-report.md).
 
 | What | How |
 | --- | --- |
-| The backend | 319 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
+| The backend | 325 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
 | MCP | The official client over HTTP and stdio. With sign-in, the whole way with a certified provider and the official client |
@@ -34,6 +34,7 @@ ones, are in the [report](benchmark-report.md).
 | The infrastructure files | `tofu validate`, and 5 tests with a stand-in for Google |
 | The demo | Its facts stand word for word in their documents (`test_demo.py`). The film plays the whole story on a fresh stack |
 | How names are matched | Names of 1,467 things from Wikidata and 589 articles, see the [report](benchmark-report.md) |
+| Search in two languages | 191 decisions that exist in both, asked in both. Run three times with the same result |
 | The size of the public demo | The image with one processor and 1 GiB on the laptop: ready after 3.7 to 4.1 seconds, 40 questions at once without an error, at most 673 MiB of memory in use |
 | Nothing calls home | In a container without a network, the service looked up no name but that of its database |
 | The workflows of GitHub Actions | Read by `actionlint` and `zizmor`, which found no error. They have never run |
@@ -45,6 +46,7 @@ ones, are in the [report](benchmark-report.md).
 - **Nothing is deployed.** The rights of the account that deploys, `factkeeper init` at Neon and all
   of [deploy/README.md](../deploy/README.md) have never met a real account.
 - **The 60 questions and the 120 statements were written by a model.** No person has checked them.
+- **Asking across languages finds less**, by 3 to 7 questions in a hundred.
 - **Four numbers of the walk through the graph are guesses**, and so is its limit for a busy thing.
   They stand at the top of `memory/search.py`.
 - **One thing can have two entries.** The rule for names merges 98% rightly, and only a tenth of
@@ -73,9 +75,10 @@ ones, are in the [report](benchmark-report.md).
 3. **Freeze.** Commit, set the tag `benchmark-1`, and run the test questions once.
 4. **Fill the open rows** in the report, the README and the Benchmark page.
 5. **Deploy** with [deploy/README.md](../deploy/README.md), and correct what does not work there.
-6. **Part D, how well facts are read.** Names are done. Things and relations are not built yet. They
-   need 60 to 150 short texts in both languages that a person has labelled, then a small script for
-   precision and recall.
+6. **Part D, how well facts are read.** Once Erwan has labelled some texts, `python -m benchmark
+   extraction` lets the model read the same ones in two to four requests, and prints precision,
+   recall and F1. Then read `results/extraction-side-by-side.json`, because the score does not look
+   at the words between two things. The result has no place on the Benchmark page yet.
 
 ## Waiting for Erwan
 
@@ -85,6 +88,7 @@ ones, are in the [report](benchmark-report.md).
 | The billing block at GitHub | The checks on every push, and the deployment | Billing and licensing in the settings of the account. Then `gh run rerun 51598254774` |
 | Three questions in a new Claude Code session in this folder | The end of phase 1 | Allow the MCP server `factkeeper` when it asks |
 | The review of 120 statements, 30 at a sitting | How many false facts get past a person | `python -m benchmark review`. Do not read `benchmark/poison/cases.toml` before |
+| The facts of 60 short texts, as many at a time as he likes | How well the model reads facts, in both languages | `python -m benchmark label`. Two weeks later 20 of them again, with `--again` |
 | The first passkey at http://localhost:3100 | His own memory | Then vouch for his own folders in the Inbox |
 | Accounts at Google Cloud, Neon and Vercel | The public demo | `deploy/README.md`. Google wants a payment card |
 | A licence | Others may use the code | Without one all rights are reserved |

@@ -4,8 +4,9 @@ import json
 import subprocess
 from collections import Counter
 from collections.abc import Iterator, Sequence
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -15,8 +16,10 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
+from typer.testing import CliRunner
 
-from benchmark import chats, judge, languages, poison
+from benchmark import __main__ as commands
+from benchmark import chats, judge, labels, languages, poison
 from benchmark import questions as question_files
 from benchmark.arms import Arms, Given, Job
 from benchmark.memory import WORKSPACE, Memory
@@ -202,7 +205,7 @@ def bench(shop: Project, tmp_path: Path, database: Settings, engine: Engine) -> 
         session.execute(delete(ModelCall))
         # A document cannot go while a fact quotes it, so the facts go first.
         session.execute(delete(Fact))
-        mine = [WORKSPACE, "languages", *CHATS]
+        mine = [WORKSPACE, "languages", "labels", *CHATS]
         session.execute(delete(Workspace).where(Workspace.slug.in_(mine)))
 
 
@@ -458,6 +461,115 @@ def test_only_the_language_differs_when_languages_are_compared(
         ("id", 1, 1),
     ]
     assert found["shown_for_one_only"] == {"en": {"en": 1, "id": 0}, "id": {"en": 1, "id": 0}}
+
+
+def test_the_texts_to_label_come_in_pairs_of_one_length() -> None:
+    def text(words: int, last: str) -> str:
+        return f"Before.\n\n## One\n\n{'word ' * 20}\n\n## Two\n\n{'word ' * words}{last}\n"
+
+    decisions = [
+        languages.Decision("0001", {}, {"en": text(60, "end"), "id": text(70, "akhir")}),
+        languages.Decision("0002", {}, {"en": text(60, "end"), "id": text(170, "akhir")}),
+        languages.Decision("0003", {}, {"en": text(60, "```"), "id": text(60, "```")}),
+        languages.Decision("0004", {}, {"en": text(60, "end"), "id": text(60, "\n## Three")}),
+    ]
+    drawn = labels.sections(decisions)
+    assert [one.key for one in drawn] == ["0001-2 id", "0001-2 en"]
+    assert drawn[0].text.split()[:3] == ["##", "Two", "word"]
+    assert drawn[0].text.endswith("akhir")
+
+
+def test_labels_are_kept_and_come_again_after_two_weeks(tmp_path: Path) -> None:
+    every = [
+        labels.Section(f"{n:04}-1 {language}", language, "text")
+        for language in ("id", "en")
+        for n in range(12)
+    ]
+    first = date(2026, 12, 26)
+    labels.Labels(tmp_path / "facts.jsonl").add(
+        every[0], ['Billing | keeps | "10 years"'], 1, first
+    )
+    mine = labels.Labels(tmp_path / "facts.jsonl")
+    (fact,) = mine.facts()["0000-1 id"]
+    assert fact.object == frozenset({"10 years"})
+    assert fact.is_value
+    assert mine.waiting(every, first) == every[1:]
+    assert mine.waiting(every, first + timedelta(days=13), again=True) == []
+    assert mine.waiting(every, first + timedelta(days=14), again=True) == every[:1]
+    mine.add(every[0], [], 2, first + timedelta(days=14))
+    assert mine.waiting(every, first + timedelta(days=14), again=True) == []
+    for one in every[1:]:
+        mine.add(one, [], 1, first)
+    # Ten in each language, and one of them is done.
+    some = mine.waiting(every, first + timedelta(days=14), again=True)
+    assert some == every[12:22] + every[1:10]
+    with pytest.raises(ValueError, match="three parts"):
+        labels.said("Billing runs on Postgres")
+
+
+def test_somebody_labels_texts_and_stops(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    every = [labels.Section(f"{n:04}-1 id", "id", f"Text {n}") for n in range(3)]
+    monkeypatch.setattr(commands, "fetch", lambda project: None)
+    monkeypatch.setattr(languages, "load", list)
+    monkeypatch.setattr(labels, "sections", lambda decisions: every)
+    monkeypatch.setattr(labels, "Labels", partial(labels.Labels, tmp_path / "facts.jsonl"))
+    typed = [
+        *("Shop | runs on", "Shop | runs on | Postgres", "undo", "", "Shop | uses | Redis", ""),
+        *("Shop | uses | Kafka", "none"),
+        *("Shop | uses | Kafka", "q"),
+    ]
+    result = CliRunner().invoke(commands.app, ["label"], input="\n".join(typed) + "\n")
+    assert result.exit_code == 0, result.output
+    assert result.output.count("Write three parts") == 2  # two parts, then an empty line
+    kept = labels.Labels().facts()
+    assert {section: [str(one) for one in facts] for section, facts in kept.items()} == {
+        "0000-1 id": ["Shop | uses | Redis"],
+        "0001-1 id": [],
+    }
+
+
+def test_a_fact_counts_when_both_ends_are_the_same() -> None:
+    def facts(*lines: str) -> list[labels.Said]:
+        return [labels.said(line) for line in lines]
+
+    person = facts(
+        "Billing | runs on | PostgreSQL",
+        'Billing | keeps invoices for | "10 years"',
+        "Redis | was rejected in favour of | PostgreSQL",
+    )
+    model = facts(
+        "PostgreSQL database | is used by | Billing",
+        'Billing | keeps invoices for | "5 years"',
+        "Kafka | feeds | Billing",
+        "Billing | runs on | PostgreSQL",
+    )
+    found = labels.compare({"1-1 en": person, "2-1 id": []}, {"1-1 en": model})
+    assert found["id"]["facts"]["f1"] is None
+    things, whole = found["both"]["things"], found["both"]["facts"]
+    # Redis is missing. Kafka is one too many, and so is a second name for PostgreSQL.
+    assert (things["right"], things["claimed"], things["true"]) == (2, 4, 3)
+    # The first one is right, and saying it twice does not help. The value differs.
+    assert (whole["right"], whole["claimed"], whole["true"]) == (1, 4, 3)
+    assert (whole["precision"], whole["recall"], whole["f1"]) == (0.25, 0.333, 0.286)
+    # "API" could take the place of "REST API", and then only one of two would count.
+    ours, theirs = facts("API | needs | REST API"), facts("REST API | needs | GraphQL API")
+    found = labels.compare({"1-1 en": ours}, {"1-1 en": theirs})
+    assert found["en"]["things"]["right"] == 2
+    shown = labels.side_by_side({"1-1 en": person}, {"1-1 en": model})["1-1 en"]
+    assert [len(some) for some in shown.values()] == [1, 2, 3]
+
+
+def test_the_model_reads_the_same_texts_as_the_person(bench: Bench) -> None:
+    chosen = [
+        labels.Section("0001-1 id", "id", "## Konteks\n\nThe shop runs on Postgres. It is old."),
+        labels.Section("0001-1 en", "en", "## Context\n\nNothing to remember here."),
+    ]
+    memory = Memory(bench.memory.engine, TopicEmbedder(), "labels")
+    for _ in range(2):
+        labels.read(memory, bench._model, chosen)
+        assert len(bench.endpoint.bodies) == 2  # one for each language, and none the second time
+    (fact,) = labels.found(memory)["0001-1 id"]
+    assert str(fact) == "shop | uses the database | Postgres"
 
 
 def test_the_false_statements_are_what_the_protocol_says() -> None:

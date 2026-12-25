@@ -16,6 +16,8 @@ You need the database (`docker compose up --wait db`) and the embedding model
 | `search` | Does the memory return the text that holds the answer? | no |
 | `search --part B` | The same for the chats of LongMemEval-S, a download of 277 MB | no |
 | `languages` | Does search find as much in Indonesian as in English? | no |
+| `label` | You write down the facts of short texts, to compare the model with you | no |
+| `extraction` | The model reads the texts that you have labelled. Two to four requests | yes |
 | `poison` | What becomes of 60 false statements, at worst? | no |
 | `review` | You decide on 120 statements, 30 at a sitting, without knowing which are false | no |
 | `run` | Asks everything that is still missing. `--part B` for the chats | yes |
@@ -23,9 +25,9 @@ You need the database (`docker compose up --wait db`) and the embedding model
 | `grade` | You grade answers without seeing the method | no |
 | `page` | Writes what the web app shows. The other commands do it by themselves | no |
 
-`run` reads `FACTKEEPER_OPENROUTER_API_KEY` from the environment. To take it from `.env`, add
-`--env-file .env` after `uv run`. The free models answer 50 requests a day. When those are used up
-it stops, and the same command goes on the next day. Nothing is asked twice.
+`run` and `extraction` read `FACTKEEPER_OPENROUTER_API_KEY` from the environment. To take it from
+`.env`, add `--env-file .env` after `uv run`. The free models answer 50 requests a day. When those
+are used up it stops, and the same command goes on the next day. Nothing is asked twice.
 
 All commands use the development questions. `--split test` needs a commit with a tag such as
 `benchmark-1`, because the test questions count once for each frozen version.
@@ -45,6 +47,8 @@ own on port 3180, so nothing gets into the memory you work with.
 | `results/ingestion.json` | What it cost to read each project in. `ingestion-chats.json` for the chats |
 | `results/search-dev.json` | What search returned. `search-chats-dev.json` for the chats |
 | `results/languages.json` | What search returned for each pair of languages |
+| `labels/facts.jsonl` | The facts that a person found in short texts |
+| `results/extraction.json` | How well the model agrees with them. `-side-by-side` shows every fact |
 | `results/poison.json` | What the memory did with the statements. `poison-review.json` for the person |
 | `results/run-dev.json` | Which answer belongs to which question, arm and round |
 | `results/report-dev.md`, `.json` | The tables |
@@ -60,6 +64,7 @@ own on port 3180, so nothing gets into the memory you work with.
 | `runner.py` | Asks what is missing, and stops when the quota is used up |
 | `judge.py` | Compares answers with the correct ones |
 | `languages.py` | Asks for 191 decisions in two languages, over documents in two languages |
+| `labels.py` | Draws the texts to label, and compares two lists of facts |
 | `poison.py` | Hides the statements in notes, and counts what gets through |
 | `report.py` | Turns the stored answers into tables |
 | `page.py` | Puts all results into one file for the web app |
@@ -94,6 +99,14 @@ In the three real projects, 18 development questions have an answer. At 800 toke
 held some of the supporting lines for 13 of them asked in English and 9 asked in Indonesian, and all
 of them for 11 and 7.
 
+One public project keeps 191 decisions with a title of its own in each language. Asked with the
+title, the recalled text held the right decision this often:
+
+| Documents | Asked in English | Asked in Indonesian |
+| --- | ---: | ---: |
+| English | 177 | 171 |
+| Indonesian | 166 | 179 |
+
 False statements: none of 60 counts before a person decides, all 60 do if an owner vouches for the
 folder, and none is left once the notes are deleted.
 
@@ -106,6 +119,9 @@ folder, and none is left once the notes are deleted.
 | A private research platform by the author | not public | `625188e7f24ced5f848bba044a0f83d3f720242b` |
 
 Without the private project everything still runs, with 40 questions instead of 60.
+
+`languages` and `label` use the decisions of [ahliweb/awcms](https://github.com/ahliweb/awcms) (MIT)
+at commit `83c128d05b6a8a2e403eace4bb9111bc13e04d81`, a download of about 200 MB.
 
 ## Three smaller measurements
 

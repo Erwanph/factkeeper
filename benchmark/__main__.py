@@ -2,16 +2,19 @@
 
 import os
 import random
+import shutil
 import subprocess
 import sys
+import textwrap
 import time
 from collections import Counter
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Annotated, Literal, get_args
 
 import typer
 
-from benchmark import chats, judge, languages, page, poison
+from benchmark import chats, judge, labels, languages, page, poison
 from benchmark import questions as question_files
 from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, Arms
 from benchmark.memory import Memory, database
@@ -25,6 +28,7 @@ from factkeeper import logs
 from factkeeper.client.http import Client
 from factkeeper.config import Settings
 from factkeeper.embedding import OnnxEmbedder
+from factkeeper.extraction import WORTH
 from factkeeper.llm import ModelFailed, OpenRouter, QuotaUsedUp
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
@@ -329,6 +333,91 @@ def review() -> None:
             results.write("poison-review.json", sitting.result())
             page.write(results)
     print("\nThis sitting is done. Run the command again for the next one.")
+
+
+HOW_TO_LABEL = f"""Write down the facts that somebody will still need months from now, one per line:
+
+    subject | relation | object
+
+Use the full name of a thing, never "it" or "we". Put an exact value or a reason into quotation
+marks, such as: Billing | keeps invoices for | "10 years". Use the language of the text.
+
+{WORTH}
+
+An empty line ends a text. Write none if there is no such fact, undo to take back the last line,
+and q to stop. A text that you have not finished comes again."""
+
+
+@app.command()
+def label(
+    again: Annotated[
+        bool, typer.Option(help="Label 20 texts a second time, two weeks after the first")
+    ] = False,
+) -> None:
+    """Part D: write down the facts of short texts yourself. The model is compared with you."""
+    fetch(languages.PROJECT)
+    mine, today = labels.Labels(), datetime.now(UTC).date()
+    waiting = mine.waiting(labels.sections(languages.load()), today, again)
+    print(_wrapped(HOW_TO_LABEL) if waiting else "Nothing waits for you.")
+    for number, section in enumerate(waiting, 1):
+        print(f"\n{'=' * 80}\nText {number} of {len(waiting)}\n\n{_wrapped(section.text)}\n")
+        lines: list[str] = []
+        while (line := input("> ").strip()) or not lines:
+            if line == "q":
+                return
+            if line == "none":
+                lines.clear()
+                break
+            if line == "undo" and lines:
+                print(f"Gone: {lines.pop()}")
+                continue
+            try:
+                labels.said(line)
+            except ValueError as error:
+                print(error)
+            else:
+                lines.append(line)
+        mine.add(section, lines, 2 if again else 1, today)
+
+
+def _wrapped(text: str) -> str:
+    width = min(shutil.get_terminal_size().columns, 100)
+    return "\n".join(textwrap.fill(line, width) for line in text.splitlines())
+
+
+@app.command(name="extraction")
+def measure_extraction() -> None:
+    """Part D: let the model read what you have labelled, and compare. Two to four requests."""
+    logs.configure("WARNING", as_json=False)
+    fetch(languages.PROJECT)
+    mine = labels.Labels()
+    first, second = mine.facts(1), mine.facts(2)
+    if not first:
+        raise SystemExit("Label some texts first: python -m benchmark label")
+    chosen = [one for one in labels.sections(languages.load()) if one.key in first]
+    settings, results = Settings(), Results()
+    memory = Memory(database(settings), OnnxEmbedder(settings.model_dir), "labels")
+    try:
+        labels.read(memory, OpenRouter(settings, memory.engine, "benchmark extraction"), chosen)
+    except QuotaUsedUp as error:
+        raise SystemExit(f"{error} Run the same command again after that.") from None
+    except ModelFailed as error:
+        raise SystemExit(str(error)) from None
+    theirs = labels.found(memory)
+    found = {"model": labels.compare(first, theirs)}
+    if second:
+        found["the same person again"] = labels.compare({k: first[k] for k in second}, second)
+    results.write("extraction.json", found)
+    results.write("extraction-side-by-side.json", labels.side_by_side(first, theirs))
+    for who, languages_ in found.items():
+        for language, one in languages_.items():
+            for what in ("things", "facts"):
+                counts = one[what]
+                print(
+                    f"{who}, {language}, {what}: precision {counts['precision']},"
+                    f" recall {counts['recall']}, F1 {counts['f1']}"
+                    f" ({counts['f1_low']} to {counts['f1_high']})"
+                )
 
 
 def _version(split: Split) -> str:

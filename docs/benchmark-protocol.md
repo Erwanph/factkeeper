@@ -155,9 +155,20 @@ per class, arrive one by one during normal use, at times he does not know.
 
 ## Part D: extraction
 
-Erwan labels 150 passages in both languages, starting with 60. Precision, recall and F1 are
-reported for entities, relations and entity resolution, per language. He labels 20 passages a second
-time two weeks later. How far he agrees with himself is the ceiling for any system.
+Erwan writes down the facts of 150 texts, starting with 60, and half of them are in Indonesian.
+Precision, recall and F1 are reported for things and for facts, per language. He does 20 texts a
+second time two weeks later. How far he agrees with himself is the ceiling for any system.
+
+**The texts** are sections of 50 to 150 words from the decisions of `ahliweb/awcms`. Each section is
+labelled in both languages, so a difference between the languages is not one between the texts. He
+gets the same words as the model about what is worth writing down, and does not see what it found.
+
+**What counts.** Two names mean the same thing when the memory would merge them, or when one holds
+the other as whole words, as in "PostgreSQL" and "the PostgreSQL database". A fact is right when the
+things at both ends are the same, whichever comes first. An exact value needs the same numbers and
+half of the words. The words between the two ends are not compared, because two people rarely choose
+the same ones. To show what this lets through, both lists are printed next to each other. The
+intervals come from drawing the texts again.
 
 **Names.** Whether two names mean one thing can be measured without his labels.
 [Wikidata](https://www.wikidata.org) lists how else people call a database, a protocol or a file
@@ -291,7 +302,6 @@ shows another text.
 
 - N in the decision rule is a guess. The number of questions per project from daily use in phase 1
   replaces it.
-- Which Indonesian texts get labelled in Part D.
 - Whether the quota allows all 450 test questions of Part B. With 100, the first condition of the
   decision rule is unlikely to be met even if the graph is slightly better.
 
@@ -312,6 +322,9 @@ shows another text.
   first estimate said, because the facts of each history are also compared.
 - 25 December 2026: decisions in two languages, to measure what the language costs. The rule and the
   code were written before the first run and not changed after it. They were committed after it,
-  because the secret scan had stopped that commit.
+  because the secret scan had stopped that commit. A count was added later: how often the text of
+  another decision names the missing one.
 - 25 December 2026: how names are matched is measured with names from Wikidata. The labels are still
-  needed for things and relations.
+  needed for things and facts.
+- 25 December 2026, before any label or run: which texts are labelled, and when a fact counts as
+  right.
