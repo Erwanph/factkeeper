@@ -28,7 +28,7 @@ ones, are in the [report](benchmark-report.md).
 | What | How |
 | --- | --- |
 | The backend | 359 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
-| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers. On 26 December: 352 backend tests on Python 3.12 and on 3.14, and the checks of the frontend. The day before: the search for secrets. The other two tests need the documents of the demo |
+| A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers. On 26 December: 357 backend tests on Python 3.12 and the checks of the frontend, and the version of the night before on Python 3.14. The day before: the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
 | MCP | The official client over HTTP and stdio. With sign-in, the whole way with a certified provider and the official client |
@@ -39,6 +39,7 @@ ones, are in the [report](benchmark-report.md).
 | How names are matched | Names of 1,467 things from Wikidata and 589 articles, see the [report](benchmark-report.md) |
 | Search in a large memory | Four sizes up to 49,000 passages, see [decision 5](adr/0005-search.md#how-time-grows-with-size). For 300 searches the faster version gave the same results as the one before |
 | Search in two languages | 191 decisions that exist in both, asked in both. Run three times with the same result |
+| A second model that puts the passages in order | Three of them, against a rule that was committed before. Not taken, see [decision 12](adr/0012-second-ranking.md) |
 | MCP and the command line | The same 40 questions through both gave the same text 40 times. Both are the real ones, over a running service |
 | A real model | 87 answers on 25 and 26 December: reading documents, comparing facts, answering with and without file tools, grading. Every call is in the database with its tokens and price |
 | The size of the public demo | The image with one processor and 1 GiB on the laptop: ready after 3.7 to 4.1 seconds, 40 questions at once without an error. Afterwards it held 673 MiB of memory, and 818 at the highest moment |
@@ -60,6 +61,10 @@ ones, are in the [report](benchmark-report.md).
 - **The memory believes the documentation.** Where that is behind the code, the memory is wrong with
   it. This happened with one of the first ten questions.
 - **Asking across languages finds less**, by 3 to 7 questions in a hundred.
+- **The order of the passages is the weak part of the search.** With a perfect order, a recall would
+  show everything that is needed for 42 of 47 chats, and it does for 24. A second model did not help
+  enough. Without the limit for passages that are far behind the best one it would be 29, for half
+  as many tokens again. [Decision 12](adr/0012-second-ranking.md) says when to look at it again.
 - **Four numbers of the walk through the graph are guesses**, and so is its limit for a busy thing.
   They stand at the top of `memory/search.py`.
 - **One thing can have two entries.** The rule for names merges 98% rightly, and only a tenth of
@@ -97,7 +102,9 @@ ones, are in the [report](benchmark-report.md).
    The tables follow by themselves, also on the Benchmark page. Commit every change in
    `backend/src` and in the benchmark before the next morning, or the task does not run.
 2. **Look at the results with the rule in the [protocol](benchmark-protocol.md).** If text and facts
-   together do not clearly win, recall shows only text by default.
+   together do not clearly win, recall shows only text by default. If wrong answers mostly come from
+   a missing passage, try the full budget of [decision 12](adr/0012-second-ranking.md) before the
+   next step.
 3. **Freeze.** Commit, set the tag `benchmark-1`, and run the same command with `--split test`,
    about 267 requests. Results may be committed in between. A change in `backend/src` or in the
    benchmark itself ends the run, because the test questions belong to one version.

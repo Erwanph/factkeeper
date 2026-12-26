@@ -1,0 +1,641 @@
+{
+  "decision": {
+    "as it is": {
+      "projects, en": {
+        "questions": 18,
+        "everything shown": 10,
+        "pieces shown": 14,
+        "pieces needed": 23,
+        "tokens": 649
+      },
+      "projects, id": {
+        "questions": 18,
+        "everything shown": 6,
+        "pieces shown": 8,
+        "pieces needed": 23,
+        "tokens": 605
+      },
+      "chats": {
+        "questions": 47,
+        "everything shown": 24,
+        "pieces shown": 49,
+        "pieces needed": 82,
+        "tokens": 506
+      },
+      "against": {}
+    },
+    "second model": {
+      "projects, en": {
+        "questions": 18,
+        "everything shown": 10,
+        "pieces shown": 14,
+        "pieces needed": 23,
+        "tokens": 591
+      },
+      "projects, id": {
+        "questions": 18,
+        "everything shown": 9,
+        "pieces shown": 12,
+        "pieces needed": 23,
+        "tokens": 638
+      },
+      "chats": {
+        "questions": 47,
+        "everything shown": 26,
+        "pieces shown": 53,
+        "pieces needed": 82,
+        "tokens": 531
+      },
+      "against": {
+        "as it is": {
+          "better": 8,
+          "worse": 4,
+          "p": 0.388
+        }
+      }
+    },
+    "budget always filled": {
+      "projects, en": {
+        "questions": 18,
+        "everything shown": 10,
+        "pieces shown": 14,
+        "pieces needed": 23,
+        "tokens": 746
+      },
+      "projects, id": {
+        "questions": 18,
+        "everything shown": 6,
+        "pieces shown": 8,
+        "pieces needed": 23,
+        "tokens": 707
+      },
+      "chats": {
+        "questions": 47,
+        "everything shown": 29,
+        "pieces shown": 57,
+        "pieces needed": 82,
+        "tokens": 748
+      },
+      "against": {
+        "as it is": {
+          "better": 5,
+          "worse": 0,
+          "p": 0.062
+        },
+        "second model": {
+          "better": 6,
+          "worse": 5,
+          "p": 1.0
+        }
+      }
+    },
+    "twice the budget": {
+      "projects, en": {
+        "questions": 18,
+        "everything shown": 11,
+        "pieces shown": 15,
+        "pieces needed": 23,
+        "tokens": 1081
+      },
+      "projects, id": {
+        "questions": 18,
+        "everything shown": 8,
+        "pieces shown": 12,
+        "pieces needed": 23,
+        "tokens": 1109
+      },
+      "chats": {
+        "questions": 47,
+        "everything shown": 25,
+        "pieces shown": 51,
+        "pieces needed": 82,
+        "tokens": 693
+      },
+      "against": {
+        "as it is": {
+          "better": 3,
+          "worse": 0,
+          "p": 0.25
+        },
+        "second model": {
+          "better": 6,
+          "worse": 7,
+          "p": 1.0
+        },
+        "budget always filled": {
+          "better": 3,
+          "worse": 5,
+          "p": 0.727
+        }
+      }
+    },
+    "second model, budget always filled": {
+      "projects, en": {
+        "questions": 18,
+        "everything shown": 10,
+        "pieces shown": 14,
+        "pieces needed": 23,
+        "tokens": 752
+      },
+      "projects, id": {
+        "questions": 18,
+        "everything shown": 9,
+        "pieces shown": 12,
+        "pieces needed": 23,
+        "tokens": 715
+      },
+      "chats": {
+        "questions": 47,
+        "everything shown": 30,
+        "pieces shown": 59,
+        "pieces needed": 82,
+        "tokens": 741
+      },
+      "against": {
+        "as it is": {
+          "better": 10,
+          "worse": 2,
+          "p": 0.039
+        },
+        "second model": {
+          "better": 4,
+          "worse": 0,
+          "p": 0.125
+        },
+        "budget always filled": {
+          "better": 6,
+          "worse": 3,
+          "p": 0.508
+        },
+        "twice the budget": {
+          "better": 9,
+          "worse": 4,
+          "p": 0.267
+        }
+      }
+    },
+    "perfect order of the best 50": {
+      "projects, en": {
+        "questions": 18,
+        "everything shown": 15,
+        "pieces shown": 20,
+        "pieces needed": 23,
+        "tokens": 752
+      },
+      "projects, id": {
+        "questions": 18,
+        "everything shown": 12,
+        "pieces shown": 17,
+        "pieces needed": 23,
+        "tokens": 714
+      },
+      "chats": {
+        "questions": 47,
+        "everything shown": 42,
+        "pieces shown": 77,
+        "pieces needed": 82,
+        "tokens": 761
+      },
+      "against": {
+        "as it is": {
+          "better": 26,
+          "worse": 0,
+          "p": 0.0
+        },
+        "second model": {
+          "better": 22,
+          "worse": 0,
+          "p": 0.0
+        },
+        "budget always filled": {
+          "better": 21,
+          "worse": 0,
+          "p": 0.0
+        },
+        "twice the budget": {
+          "better": 23,
+          "worse": 0,
+          "p": 0.0
+        },
+        "second model, budget always filled": {
+          "better": 18,
+          "worse": 0,
+          "p": 0.0
+        }
+      }
+    }
+  },
+  "models": {
+    "none": {
+      "documents, English": {
+        "hit@1": 0.667,
+        "hit@3": 0.875,
+        "hit@5": 0.875,
+        "mrr@10": 0.768
+      },
+      "documents, Indonesian": {
+        "hit@1": 0.5,
+        "hit@3": 0.833,
+        "hit@5": 0.833,
+        "mrr@10": 0.66
+      },
+      "MIRACL, Indonesian": {
+        "hit@1": 0.54,
+        "hit@3": 0.77,
+        "hit@5": 0.9,
+        "mrr@10": 0.673
+      }
+    },
+    "hs-rerank-1": {
+      "first score times 0": {
+        "documents, English": {
+          "hit@1": 0.708,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.816
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.542,
+          "hit@3": 0.875,
+          "hit@5": 0.958,
+          "mrr@10": 0.704
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.54,
+          "hit@3": 0.72,
+          "hit@5": 0.81,
+          "mrr@10": 0.662
+        }
+      },
+      "first score times 0.5": {
+        "documents, English": {
+          "hit@1": 0.833,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.878
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.583,
+          "hit@3": 0.875,
+          "hit@5": 0.958,
+          "mrr@10": 0.725
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.61,
+          "hit@3": 0.77,
+          "hit@5": 0.85,
+          "mrr@10": 0.709
+        }
+      },
+      "first score times 1": {
+        "documents, English": {
+          "hit@1": 0.792,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.858
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.625,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.744
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.63,
+          "hit@3": 0.79,
+          "hit@5": 0.87,
+          "mrr@10": 0.718
+        }
+      },
+      "first score times 2": {
+        "documents, English": {
+          "hit@1": 0.75,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.837
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.625,
+          "hit@3": 0.833,
+          "hit@5": 0.917,
+          "mrr@10": 0.736
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.62,
+          "hit@3": 0.76,
+          "hit@5": 0.88,
+          "mrr@10": 0.716
+        }
+      },
+      "ms per passage": 23.8
+    },
+    "mMARCO MiniLM": {
+      "first score times 0": {
+        "documents, English": {
+          "hit@1": 0.792,
+          "hit@3": 0.875,
+          "hit@5": 0.917,
+          "mrr@10": 0.848
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.667,
+          "hit@3": 0.917,
+          "hit@5": 0.917,
+          "mrr@10": 0.764
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.6,
+          "hit@3": 0.81,
+          "hit@5": 0.88,
+          "mrr@10": 0.721
+        }
+      },
+      "first score times 0.5": {
+        "documents, English": {
+          "hit@1": 0.792,
+          "hit@3": 0.875,
+          "hit@5": 0.917,
+          "mrr@10": 0.848
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.708,
+          "hit@3": 0.917,
+          "hit@5": 0.917,
+          "mrr@10": 0.796
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.59,
+          "hit@3": 0.83,
+          "hit@5": 0.89,
+          "mrr@10": 0.719
+        }
+      },
+      "first score times 1": {
+        "documents, English": {
+          "hit@1": 0.792,
+          "hit@3": 0.875,
+          "hit@5": 0.917,
+          "mrr@10": 0.848
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.708,
+          "hit@3": 0.917,
+          "hit@5": 0.917,
+          "mrr@10": 0.796
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.59,
+          "hit@3": 0.84,
+          "hit@5": 0.89,
+          "mrr@10": 0.719
+        }
+      },
+      "first score times 2": {
+        "documents, English": {
+          "hit@1": 0.75,
+          "hit@3": 0.875,
+          "hit@5": 0.917,
+          "mrr@10": 0.83
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.708,
+          "hit@3": 0.917,
+          "hit@5": 0.917,
+          "mrr@10": 0.797
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.61,
+          "hit@3": 0.83,
+          "hit@5": 0.89,
+          "mrr@10": 0.73
+        }
+      },
+      "ms per passage": 27.0
+    },
+    "Horizon small": {
+      "first score times 0": {
+        "documents, English": {
+          "hit@1": 0.833,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.883
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.625,
+          "hit@3": 0.833,
+          "hit@5": 0.875,
+          "mrr@10": 0.75
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.61,
+          "hit@3": 0.83,
+          "hit@5": 0.93,
+          "mrr@10": 0.731
+        }
+      },
+      "first score times 0.5": {
+        "documents, English": {
+          "hit@1": 0.792,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.862
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.583,
+          "hit@3": 0.875,
+          "hit@5": 0.958,
+          "mrr@10": 0.746
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.6,
+          "hit@3": 0.84,
+          "hit@5": 0.93,
+          "mrr@10": 0.73
+        }
+      },
+      "first score times 1": {
+        "documents, English": {
+          "hit@1": 0.792,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.858
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.625,
+          "hit@3": 0.875,
+          "hit@5": 0.958,
+          "mrr@10": 0.771
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.59,
+          "hit@3": 0.82,
+          "hit@5": 0.92,
+          "mrr@10": 0.725
+        }
+      },
+      "first score times 2": {
+        "documents, English": {
+          "hit@1": 0.75,
+          "hit@3": 0.958,
+          "hit@5": 0.958,
+          "mrr@10": 0.84
+        },
+        "documents, Indonesian": {
+          "hit@1": 0.625,
+          "hit@3": 0.917,
+          "hit@5": 0.958,
+          "mrr@10": 0.767
+        },
+        "MIRACL, Indonesian": {
+          "hit@1": 0.6,
+          "hit@3": 0.82,
+          "hit@5": 0.92,
+          "mrr@10": 0.729
+        }
+      },
+      "ms per passage": 76.0
+    }
+  },
+  "settings": {
+    "as it is": {
+      "documents, English": [
+        0.875,
+        643
+      ],
+      "documents, Indonesian": [
+        0.833,
+        722
+      ],
+      "MIRACL, Indonesian": [
+        0.82,
+        689
+      ]
+    },
+    "best 10, within 0.6": {
+      "documents, English": [
+        0.917,
+        550
+      ],
+      "documents, Indonesian": [
+        0.833,
+        547
+      ],
+      "MIRACL, Indonesian": [
+        0.85,
+        606
+      ]
+    },
+    "best 10, within 9": {
+      "documents, English": [
+        0.917,
+        748
+      ],
+      "documents, Indonesian": [
+        0.833,
+        742
+      ],
+      "MIRACL, Indonesian": [
+        0.88,
+        761
+      ]
+    },
+    "best 12, within 0.6": {
+      "documents, English": [
+        0.917,
+        560
+      ],
+      "documents, Indonesian": [
+        0.833,
+        557
+      ],
+      "MIRACL, Indonesian": [
+        0.85,
+        615
+      ]
+    },
+    "best 12, within 9": {
+      "documents, English": [
+        0.917,
+        748
+      ],
+      "documents, Indonesian": [
+        0.833,
+        747
+      ],
+      "MIRACL, Indonesian": [
+        0.88,
+        766
+      ]
+    },
+    "best 15, within 0.6": {
+      "documents, English": [
+        0.917,
+        560
+      ],
+      "documents, Indonesian": [
+        0.917,
+        566
+      ],
+      "MIRACL, Indonesian": [
+        0.86,
+        619
+      ]
+    },
+    "best 15, within 9": {
+      "documents, English": [
+        0.917,
+        754
+      ],
+      "documents, Indonesian": [
+        0.917,
+        764
+      ],
+      "MIRACL, Indonesian": [
+        0.88,
+        769
+      ]
+    },
+    "best 20, within 0.6": {
+      "documents, English": [
+        0.917,
+        560
+      ],
+      "documents, Indonesian": [
+        0.917,
+        590
+      ],
+      "MIRACL, Indonesian": [
+        0.86,
+        626
+      ]
+    },
+    "best 20, within 9": {
+      "documents, English": [
+        0.917,
+        763
+      ],
+      "documents, Indonesian": [
+        0.917,
+        764
+      ],
+      "MIRACL, Indonesian": [
+        0.88,
+        772
+      ]
+    }
+  },
+  "ms, half and 95%": {
+    "as it is": [
+      97,
+      198
+    ],
+    "second model": [
+      685,
+      922
+    ],
+    "budget always filled": [
+      152,
+      235
+    ]
+  }
+}

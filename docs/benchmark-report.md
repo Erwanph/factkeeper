@@ -174,9 +174,16 @@ The search is exact at every size, without an index for the vectors.
   the scores did for 54%. [Decision 5](adr/0005-search.md) has the table.
 - **More room did not help.** With 1,600 tokens instead of 800, search finds everything for one more
   question out of 47. What is missing stands behind passages that match better, at rank 5 to 111.
-- **Letting in weaker matches helped little.** Search then finds everything for two more questions,
-  and an agent reads a fifth more. With a lower limit for what counts as relevant, the memory starts
-  to answer questions that have no answer.
+- **Letting in weaker matches has its price.** Recall leaves out passages that are far behind the
+  best one. Without that limit it finds everything for 29 of the 47 chats instead of 24, and an
+  agent reads half as many tokens again. For the projects nothing changes. Whether the extra text
+  helps can only be seen in the answers of the language model, so the limit stays until then.
+- **A second model to order the passages did not pay off.** This is the usual advice for better
+  search. The rule for taking it was written before the measurement. The best of three small models
+  completed the text for 8 development questions and broke it for 4, which chance alone does in two
+  of five cases, and a recall took seven times as long. A perfect order would complete 42 of the 47
+  chats, so there is a lot to win, but this model does not get there.
+  [Decision 12](adr/0012-second-ranking.md) has the tables.
 - **"What changed" is hard for a search over text.** It finds everything for none of the 5 questions
   in the chats, and for 2 of 6 in the projects. Facts with dates are meant for this. Whether they
   help is the open question of part B.

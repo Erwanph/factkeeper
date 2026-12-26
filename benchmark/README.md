@@ -147,19 +147,20 @@ project out and asks the 40 questions about the other two.
 `languages` and `label` use the decisions of [ahliweb/awcms](https://github.com/ahliweb/awcms) (MIT)
 at commit `83c128d05b6a8a2e403eace4bb9111bc13e04d81`, a download of about 200 MB.
 
-## Four smaller measurements
+## Five smaller measurements
 
-They stand behind three decisions, and each has its own data.
+They stand behind four decisions, and each has its own data.
 
 | Folder | What it compares | Decision |
 | --- | --- | --- |
 | `embedding/` | Four embedding models | [6](../docs/adr/0006-embedding-model.md) |
 | `search/` | Four ways to rank passages, and the limits of recall | [5](../docs/adr/0005-search.md) |
+| `second/` | Three models that put the passages in a new order, and two cheaper changes | [12](../docs/adr/0012-second-ranking.md) |
 | `size/` | How much slower a recall gets as the memory grows, and what an index for vectors would change | [5](../docs/adr/0005-search.md) |
 | `names/` | When two names are taken for one thing, and how short names are read | [8](../docs/adr/0008-facts.md) |
 
 `names/` fetches 1,690 introductions from Wikipedia the first time, slowly, which takes about 25
-minutes. `size/` uses what `search --part B` has stored. The other two need the four Indonesian
-files (`id-*.parquet`) of
-[mteb/MIRACLReranking](https://huggingface.co/datasets/mteb/MIRACLReranking) in one folder, 30 MB in
-all. The head of each script says how to start it.
+minutes. `size/` and `second/` use what `search --part B` has stored, and `second/` fetches 634 MB
+of models the first time. `embedding/`, `search/` and `second/` need the four Indonesian files
+(`id-*.parquet`) of [mteb/MIRACLReranking](https://huggingface.co/datasets/mteb/MIRACLReranking) in
+one folder, 30 MB in all. The head of each script says how to start it.

@@ -102,8 +102,9 @@ The table says how many of the right twenty it finds, and how long that step tak
   win. And it loses passages, most of all for a small memory next to large ones: it looks for the
   nearest forty in all memories and then drops those that belong to others. The memories here hold
   the same kind of chats, which makes that worse than with subjects that differ.
-- **A second model that ranks again.** It costs more time than everything else together. Try it if
-  daily use shows that the right passage is found but not first.
+- **A second model that ranks again.** It was measured later, with a rule written beforehand. It
+  makes a recall seven times slower, and the gain cannot be told from chance. See
+  [decision 12](0012-second-ranking.md), which also looks at the limit of 0.15 again.
 
 ## Consequences
 

@@ -115,7 +115,7 @@ Each one says what was rejected and why.
 | --- | --- |
 | Data | [One PostgreSQL](docs/adr/0001-one-postgres.md), [the workspace in every key](docs/adr/0003-workspace-in-every-key.md), [two clocks for every fact](docs/adr/0004-two-clocks.md) |
 | Trust | [The database refuses trust that nobody gave](docs/adr/0002-database-enforces-trust.md), [signed decisions](docs/adr/0009-signed-decisions.md), [sign-in for agents](docs/adr/0010-oauth.md) |
-| Search and language | [One query for meaning and words](docs/adr/0005-search.md), [a small multilingual model](docs/adr/0006-embedding-model.md), [what a fact is](docs/adr/0008-facts.md) |
+| Search and language | [One query for meaning and words](docs/adr/0005-search.md), [a small multilingual model](docs/adr/0006-embedding-model.md), [no second model for the order](docs/adr/0012-second-ranking.md), [what a fact is](docs/adr/0008-facts.md) |
 | Running it | [One service](docs/adr/0007-one-service.md), [a public demo that sleeps](docs/adr/0011-public-demo.md) |
 
 ## Work on it
