@@ -1,7 +1,7 @@
 {
   "run": "dev",
   "model": "nvidia/nemotron-3.5-super-vl:free",
-  "commit": "f67d368",
+  "commit": "bfb66ee",
   "rounds": 1,
   "asked_per_project": 500,
   "questions": 0,
@@ -24,7 +24,7 @@
   "differences": [],
   "languages": [],
   "without_tools": {
-    "checked": 36,
+    "checked": 18,
     "known": []
   },
   "judge": {
