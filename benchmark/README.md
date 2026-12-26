@@ -33,6 +33,11 @@ those are used up, or when the provider is busy for more than 17 minutes, it sto
 goes on where it was, and nothing is asked twice. `run --most 5` is a pilot with the first five
 questions.
 
+`run --keep-trying` is for a run that nobody watches. It waits for a busy provider for up to three
+hours, and its last line says how it ended. Only one run can go on at a time. A crash or a loss of
+power costs at most one answer. When a question changes, only that one is asked again, and the
+questions of its project once more without tools.
+
 `run` leaves out two arms unless you name them. In `A4-mcp` and `A4-cli` an agent has the file tools
 and the memory, and decides itself what to ask. For all of them, use
 `run --arms A0,A1,A2,A3,A4,A4-mcp,A4-cli`.
@@ -109,8 +114,8 @@ then the memory answers one of two English questions that have no answer. It sta
 | 0.60 | 40 | 26 | 608 |
 
 In the three real projects, 18 development questions have an answer. At 800 tokens the recalled text
-held some of the supporting lines for 13 of them asked in English and 9 asked in Indonesian, and all
-of them for 11 and 7.
+held some of the supporting lines for 12 of them asked in English and 8 asked in Indonesian, and all
+of them for 10 and 6.
 
 One public project keeps 191 decisions with a title of its own in each language. Asked with the
 title, the recalled text held the right decision this often:

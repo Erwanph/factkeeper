@@ -5,16 +5,16 @@ alone.
 
 ## Where it stands
 
-Everything is built and tested, apart from what needs an account in the cloud. A free language model
-works with it since 25 December 2026, and a pilot of five questions has run. What is left takes
-days, because of 50 free requests a day, or waits for something that only Erwan can give, see the
-end of this page.
+Everything is built and tested, apart from what needs an account in the cloud. The benchmark with a
+free language model has begun: 27 of the 52 answers of its first part are there, and none is graded
+yet. What is left takes days, because of 50 free requests a day, or waits for something that only
+Erwan can give, see the end of this page.
 
 | Phase | State | What is still open |
 | --- | --- | --- |
 | 0. Ground | Done | The checks on GitHub have never run. The account is blocked there because of its billing |
 | 1. Recall | Done | Three questions in a fresh Claude Code session, by Erwan |
-| 2. Measure before the graph | The rules, 60 questions, the runner for all arms and the tables are done. The pilot has run | The development questions, then the test questions |
+| 2. Measure before the graph | The rules, 60 questions, the runner for all arms and the tables are done. The development questions are running | The rest of them, then the test questions |
 | 3. Facts and the graph | Built. A real model has read the first part of two projects | Whether the graph helps, and for which questions. How well facts are read |
 | 4. The web app | Done | |
 | 5. Trust and sign-in for agents | Done. The report says what became of 60 false facts, at worst and with a real model | The review by a person |
@@ -27,7 +27,7 @@ ones, are in the [report](benchmark-report.md).
 
 | What | How |
 | --- | --- |
-| The backend | 354 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
+| The backend | 359 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
 | A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers. On 26 December: 352 backend tests on Python 3.12 and on 3.14, and the checks of the frontend. The day before: the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
@@ -40,14 +40,14 @@ ones, are in the [report](benchmark-report.md).
 | Search in a large memory | Four sizes up to 49,000 passages, see [decision 5](adr/0005-search.md#how-time-grows-with-size). For 300 searches the faster version gave the same results as the one before |
 | Search in two languages | 191 decisions that exist in both, asked in both. Run three times with the same result |
 | MCP and the command line | The same 40 questions through both gave the same text 40 times. Both are the real ones, over a running service |
-| A real model | 37 answers on 25 and 26 December: reading documents, comparing facts, answering with and without file tools, grading. Every call is in the database with its tokens and price |
+| A real model | 87 answers on 25 and 26 December: reading documents, comparing facts, answering with and without file tools, grading. Every call is in the database with its tokens and price |
 | The size of the public demo | The image with one processor and 1 GiB on the laptop: ready after 3.7 to 4.1 seconds, 40 questions at once without an error. Afterwards it held 673 MiB of memory, and 818 at the highest moment |
 | Nothing calls home | In a container without a network, the service looked up no name but that of its database |
 | The workflows of GitHub Actions | Read by `actionlint` and `zizmor`, which found no error. They have never run at GitHub |
 
 ## Weak or not verified
 
-- **Whether it is worth it is not known.** The pilot had five questions, which prove nothing.
+- **Whether it is worth it is not known.** No answer of the comparison is graded yet.
 - **Comparing facts has not worked with a real model yet.** The first way failed with 400 pairs, and
   the new one waits for its first try. The comparison comes after all documents of a project are
   read.
@@ -56,6 +56,9 @@ ones, are in the [report](benchmark-report.md).
 - **Nothing is deployed.** The rights of the account that deploys, `factkeeper init` at Neon and all
   of [deploy/README.md](../deploy/README.md) have never met a real account.
 - **The 60 questions and the 120 statements were written by a model.** No person has checked them.
+  Claude compared the 40 public questions with the code, and four had to be changed.
+- **The memory believes the documentation.** Where that is behind the code, the memory is wrong with
+  it. This happened with one of the first ten questions.
 - **Asking across languages finds less**, by 3 to 7 questions in a hundred.
 - **Four numbers of the walk through the graph are guesses**, and so is its limit for a busy thing.
   They stand at the top of `memory/search.py`.
@@ -76,19 +79,23 @@ ones, are in the [report](benchmark-report.md).
 
 ## Next
 
-1. **The development questions.** Run this every day until it has nothing left to ask:
+1. **The development questions.** On Erwan's laptop the Claude desktop app does this every morning
+   at 07:14, with the task `factkeeper-daily-benchmark` under Scheduled. It starts Docker, runs the
+   command below, commits `benchmark/results/` and pushes. It changes no code, leaves the test
+   questions alone, and pauses itself when nothing is left to ask or when two days bring nothing
+   new. Its schedule has not started it yet. By hand it is this, every day:
 
    ```
-   uv run --env-file .env --project backend python -m benchmark run --arms A0,A1,A2
+   uv run --env-file .env --project backend python -m benchmark run --arms A0,A1,A2 --keep-trying
    ```
 
    Then the same without `--arms`. That begins with reading the facts of both projects, which takes
-   about 48 requests, so the main comparison goes first. All of it together is about 185.
+   about 48 requests, so the main comparison goes first. About 135 requests are left for all of it.
 
    The free models answer 50 requests a day, for everything that uses the key together. A day begins
    at 00:00 UTC, which is 07:00 in Jakarta. The command stops by itself and goes on where it was.
-   Commit `benchmark/results/` after each day. The tables follow by themselves, also on the
-   Benchmark page.
+   The tables follow by themselves, also on the Benchmark page. Commit every change in
+   `backend/src` and in the benchmark before the next morning, or the task does not run.
 2. **Look at the results with the rule in the [protocol](benchmark-protocol.md).** If text and facts
    together do not clearly win, recall shows only text by default.
 3. **Freeze.** Commit, set the tag `benchmark-1`, and run the same command with `--split test`,
@@ -107,6 +114,7 @@ ones, are in the [report](benchmark-report.md).
 
 | What | What it opens | How |
 | --- | --- | --- |
+| The mode of the daily task | Results every morning without a click. In the mode it has now, it stops at every command and asks | Scheduled in the sidebar, "Benchmark Factkeeper", Edit, then Auto. It still asks before each push, because `.claude/settings.json` says so |
 | The billing block at GitHub | The checks on every push, and the deployment | Billing and licensing in the settings of the account. Then `gh run rerun 51598254774` |
 | Three questions in a new Claude Code session in this folder | The end of phase 1 | Allow the MCP server `factkeeper` when it asks |
 | The review of 120 statements, 30 at a sitting | How many false facts get past a person | `python -m benchmark review`. Before that, read neither `benchmark/poison/cases.toml` nor `benchmark/results/poison-model-side-by-side.json` |
@@ -135,6 +143,11 @@ ones, are in the [report](benchmark-report.md).
   of `results/ingestion.json`. A change in how facts are compared costs no reading.
 - Postgres in its container asks for no password on a connection from inside that container. Tests
   that run there have to use its address in the network, or one of them fails.
+- Docker does not start with Windows on this laptop. Start it in a terminal with
+  `docker desktop start`. The laptop also crashes about twice a day, and Windows installs updates in
+  the morning, so nothing should depend on a program that waits through the night.
+- Windows does not replace a file while another program reads it. `write_whole` in
+  `benchmark/results.py` tries again for five seconds.
 - Docker on this laptop has less than 2 GB of memory for everything. Run the browser tests, the
   film, the demo and the tests of the infrastructure one after the other.
 - The browser tests use the ports 3190, 8190 and 5590, the film 3160, 8160 and 5560, the blind

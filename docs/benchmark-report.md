@@ -86,9 +86,9 @@ documents are in English.
 | Kind of question | Questions | All lines, English | All lines, Indonesian |
 | --- | ---: | ---: | ---: |
 | Why something was decided | 6 | 6 | 5 |
-| Where something is set | 6 | 3 | 1 |
+| Where something is set | 6 | 2 | 0 |
 | What changed | 6 | 2 | 1 |
-| **All** | **18** | **11** | **7** |
+| **All** | **18** | **10** | **6** |
 
 **Two languages.** 18 questions are too few to compare languages.
 [ahliweb/awcms](https://github.com/ahliweb/awcms) keeps 199 decisions in English and in Indonesian.
@@ -180,11 +180,22 @@ The search is exact at every size, without an index for the vectors.
 - **"What changed" is hard for a search over text.** It finds everything for none of the 5 questions
   in the chats, and for 2 of 6 in the projects. Facts with dates are meant for this. Whether they
   help is the open question of part B.
-- **"Where is it set" is the wrong question for this memory.** The answer stands in code, and the
-  memory holds documents.
+- **"Where is it set" is the hardest question for this memory.** Search finds the answer to 2 of 6.
+  Two more stand only in code, and the memory holds documents. The last two stand in documents that
+  use other words than the question, such as "presigned URLs" for uploads.
 - **Asking across languages finds less.** Asked in Indonesian about English documents, search finds
-  everything for 7 of 18 questions instead of 11. The larger comparison above shows a smaller loss.
+  everything for 6 of 18 questions instead of 10. The larger comparison above shows a smaller loss.
 - **It does not always stay silent.** For 3 of 16 questions without an answer it still shows text.
+- **Documentation can be wrong, and then the memory is wrong with it.** The documentation of one
+  project describes a request header in detail, and no code reads that header. The memory repeated
+  what the documentation says. The agent with the files gave the name that stands in the code, which
+  does nothing either. The answer key had the same mistake, and it only showed because the two
+  answers differed. So all 40 public questions were compared with the code before anything was
+  graded, and four of them were changed. The [protocol](benchmark-protocol.md) lists them.
+- **A crash could have ended a run that takes days.** The laptop of this benchmark crashes about
+  twice a day. An answer that was cut off in the middle of its line would have kept every later run
+  from starting. It never happened, but a test showed that it could. Now every file is written whole
+  before it takes the place of the old one, so a crash costs at most one answer.
 - **The rules for names had mistakes that no test had shown.** "Java EE" and "JavaEE" were two
   things, and "https" was the same as "http". A short name was read with too few words, as in
   "Sockets Layer (SSL)". Names from Wikidata showed all of them. The rules were corrected on one
@@ -213,7 +224,10 @@ The search is exact at every size, without an index for the vectors.
 ## What could be wrong here
 
 - One person built the system, and a model wrote the 60 questions about the projects and the 120
-  statements. A person has not checked them yet.
+  statements. A person has not checked them yet. Four of the 40 public questions already had to be
+  changed.
+- An answer can stand in more than one place. Search only counts as right when it returns the lines
+  that were named beforehand.
 - The samples are small. A difference of two or three questions means nothing.
 - The settings were chosen on these same questions.
 - Tokens are counted with the tokenizer of the embedding model, so for a language model they are an

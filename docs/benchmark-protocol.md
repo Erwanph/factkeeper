@@ -77,6 +77,21 @@ can only be answered from code, which a memory of documents does not hold. A mod
 Erwan checks every one, and `python -m benchmark check` compares every supporting line with the
 files.
 
+**Four questions were changed** on 26 December 2026, before any answer was graded. The first answers
+had shown a mistake in one of them. So Claude compared all 40 public ones with the code and with
+newer documents, and the other 36 stayed as they were.
+
+- `sg-where-4` is a new question. The old one asked for a request header that the documentation
+  describes, but no code reads that header, so it had no right answer. The answer of the new one
+  stands only in code, so the change does not favour the memory.
+- The answer of `sg-changed-1` told only half of the story.
+- `sg-why-4` asked why something is impossible that works today. Now it asks about the past.
+- The answer of `sg-where-1` was thought to stand only in code. The documentation has it too, so
+  search has to find it there.
+
+`sg-changed-1` and `sg-why-4` are test questions, and no arm had answered them yet. What the model
+said to the old questions stays in `answers.jsonl`, and no table counts it.
+
 **Split.** 20 for development and 40 for testing, drawn with a fixed seed: two of each kind in each
 repository, and two of the six without an answer. Without the private repository that is 13 and 27.
 Tuning uses the development questions only. The test questions run once per frozen version, and the

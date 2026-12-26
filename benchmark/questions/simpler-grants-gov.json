@@ -7,8 +7,8 @@
     "answer": "100, by default.",
     "evidence": [
       {
-        "path": "api/src/services/files/create_presigned_upload.py",
-        "text": "pending_file_upload_rate_limit: int = Field(default=100, alias=\"PENDING_FILE_UPLOAD_RATE_LIMIT\")"
+        "path": "documentation/api/file-upload-and-scanning.md",
+        "text": "A user is only able to request 100 presigned URLs per hour (configurable by env if needed)."
       }
     ]
   },
@@ -45,13 +45,13 @@
   {
     "key": "sg-where-4",
     "kind": "where",
-    "en": "How do I turn an API feature flag on for a single request?",
-    "id": "Bagaimana cara menyalakan feature flag API hanya untuk satu permintaan?",
-    "answer": "Send it as a header that starts with X-FF, for example X-FF-Enable-Opportunity-Log-Msg.",
+    "en": "The API is in maintenance mode. How long are callers told to wait before they try again?",
+    "id": "API sedang dalam mode pemeliharaan. Berapa lama pemanggil diminta menunggu sebelum mencoba lagi?",
+    "answer": "One hour, by default.",
     "evidence": [
       {
-        "path": "documentation/api/feature-flags.md",
-        "text": "Header fields are always prefixed with `X-FF` and are capitalized-kebab-cased like `X-FF-Enable-Opportunity-Log-Msg`"
+        "path": "api/src/api/maintenance_mode.py",
+        "text": "retry_after_seconds: int = Field(3600, alias=\"MAINTENANCE_RETRY_AFTER_SECONDS\")"
       }
     ]
   },
@@ -123,8 +123,8 @@
   {
     "key": "sg-why-4",
     "kind": "why",
-    "en": "Why can't our proxy simply pass a partner's SOAP call on to the old system?",
-    "id": "Kenapa proxy kita tidak bisa begitu saja meneruskan panggilan SOAP dari mitra ke sistem lama?",
+    "en": "Why could our proxy not simply pass a partner's SOAP call on to the old system?",
+    "id": "Kenapa proxy kita dulu tidak bisa begitu saja meneruskan panggilan SOAP dari mitra ke sistem lama?",
     "answer": "The old API checks a client certificate during the TLS handshake, and that needs the private key of the caller, which the proxy does not have.",
     "evidence": [
       {
@@ -164,7 +164,7 @@
     "kind": "changed",
     "en": "What was the first plan for partners who still call the old SOAP interface, and what replaced it?",
     "id": "Apa rencana pertama untuk mitra yang masih memanggil antarmuka SOAP lama, dan apa gantinya?",
-    "answer": "First a SOAP wrapper around the new REST API (March 2025). Since May 2025 work goes on with a private key that the proxy can use, first the team's own and later one from a partner agency.",
+    "answer": "First a SOAP wrapper around the new REST API (March 2025). Since May 2025 the plan is that the proxy signs in to the old system with a key of its own and tells it who is really calling. Until the old system could do that, the proxy was to use the private key of a single caller.",
     "evidence": [
       {
         "path": "documentation/wiki/product/decisions/adr/2025-03-24-migrate-existing-api-consumers.md",
@@ -172,7 +172,7 @@
       },
       {
         "path": "documentation/wiki/product/decisions/adr/2025-05-09-revisiting-soap-proxy.md",
-        "text": "This could be the Simpler Team's key until a partner agency is found"
+        "text": "this would just be a short term way to allow for testing/integration to continue, while the work to establish a [skeleton key implementation in the SOAP API]"
       }
     ]
   },
