@@ -13,7 +13,7 @@ import numpy as np
 
 from benchmark.arms import LOOPS
 from benchmark.chats import KINDS as CHAT_KINDS
-from benchmark.judge import agreement, is_correct
+from benchmark.judge import agreement, is_correct, verdict
 from benchmark.projects import Files, Project
 from benchmark.questions import KINDS, SEED, Question
 from benchmark.results import Results, Row
@@ -356,11 +356,13 @@ def _judge(results: Results, plan: Row, known: dict[str, Question]) -> Row:
     """How often a person, who saw neither the arm nor the grade of the model, came to the same."""
     pairs = []
     for answer_id in dict.fromkeys(plan["jobs"].values()):
-        own, row = results.own_grades.get(answer_id), results.answers.get(answer_id)
-        if own and row and row["question"] in known:
-            grade = is_correct(known[row["question"]], row, results.grades)
-            if grade is not None:
-                pairs.append((own["correct"], grade))
+        row = results.answers.get(answer_id)
+        if row and row["question"] in known:
+            question = known[row["question"]]
+            own = verdict(question, answer_id, results.own_grades)
+            grade = is_correct(question, row, results.grades)
+            if own is not None and grade is not None:
+                pairs.append((own, grade))
     if not pairs:
         return {"checked_by_a_person": 0}
     same, kappa = agreement([own for own, _ in pairs], [grade for _, grade in pairs])

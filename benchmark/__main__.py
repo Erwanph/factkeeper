@@ -309,7 +309,7 @@ def grade(split: Which = "dev", part: Part = "A", count: int = 20) -> None:
         if (row := results.answers.get(answer_id))
         and row["question"] in known
         and not row["unknown"]
-        and answer_id not in results.own_grades
+        and judge.verdict(known[row["question"]], answer_id, results.own_grades) is None
     ]
     random.Random(question_files.SEED).shuffle(waiting)
     for number, row in enumerate(waiting[:count], 1):
@@ -317,14 +317,15 @@ def grade(split: Which = "dev", part: Part = "A", count: int = 20) -> None:
         print(
             f"\n{number} of {min(count, len(waiting))}\nQuestion: {question.asked(row['language'])}"
         )
-        print(f"Correct:  {question.answer or judge.NOT_THERE}\nGiven:    {row['answer']}")
+        right = judge.right(question)
+        print(f"Correct:  {right}\nGiven:    {row['answer']}")
         while (
             key := typer.prompt("Is it correct? y, n or q to stop").strip().lower()
         ) not in "ynq":
             pass
         if key == "q":
             break
-        results.add_own_grade({"id": row["id"], "correct": key == "y"})
+        results.add_own_grade({"id": row["id"], "correct_answer": right, "correct": key == "y"})
 
 
 @app.command(name="interfaces")

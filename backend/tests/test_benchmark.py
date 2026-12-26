@@ -366,6 +366,38 @@ def test_the_same_text_is_asked_once_for_two_arms_and_again_for_a_new_round(shop
     assert first != given.id_for("other model", Job("A2", question))
 
 
+def test_a_corrected_answer_is_compared_again_and_the_model_is_not_asked_again(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What a grade says holds for the correct answer that it was given with, and for no other."""
+    monkeypatch.setattr(commands, "Results", bench.results)
+    monkeypatch.setattr(commands, "_all_questions", lambda *_: bench.questions)
+
+    def a_person_grades() -> int:
+        """Says yes to everything, and returns how many answers there were."""
+        result = CliRunner().invoke(commands.app, ["grade"], input="y\n" * 10)
+        assert result.exit_code == 0, result.output
+        return result.output.count("Is it correct?")
+
+    bench.run("A0")
+    assert (a_person_grades(), a_person_grades()) == (2, 0)
+    results = bench.results()
+    assert report(results, "dev", bench.questions)["judge"]["checked_by_a_person"] == 2
+
+    asked = len(bench.endpoint.bodies)
+    first, *others = bench.questions
+    bench.questions = [replace(first, answer="Postgres 18"), *others]
+    # Before anybody has looked again, neither of the two old grades counts.
+    found = report(results, "dev", bench.questions)
+    assert (found["left_out"], found["judge"]["checked_by_a_person"]) == (["sh-why-1"], 1)
+    results = bench.run("A0")
+    (judged,) = bench.endpoint.bodies[asked:]
+    (item,) = json.loads(judged["messages"][1]["content"])
+    assert (item["correct_answer"], item["given_answer"]) == ("Postgres 18", "Postgres")
+    assert report(results, "dev", bench.questions)["left_out"] == []
+    assert (a_person_grades(), a_person_grades()) == (1, 0)
+
+
 def test_a_question_that_was_left_out_does_not_count_as_unknown(bench: Bench) -> None:
     bench.endpoint.lazy = True
     results = bench.run("A2")
@@ -546,7 +578,7 @@ def test_the_tables_add_up(shop: Project, tmp_path: Path) -> None:
                 "list_price_usd": usd,
             },
         )
-        results.add_grade({"id": answer_id, "correct": True, "why": ""})
+        results.add_grade({"id": answer_id, "correct_answer": "There", "correct": True})
 
     # Two requests, of which the second repeats the first: 1,000 tokens, and then 3,000.
     answer("f1", 1, "0.0100", [[1000, 0, 0], [3000, 0, 0]], "There")

@@ -60,7 +60,7 @@ def grade(model: OpenRouter, answers: Sequence[tuple[Question, Row]]) -> Iterato
             {
                 "number": number,
                 "question": question.asked(row["language"]),
-                "correct_answer": question.answer or NOT_THERE,
+                "correct_answer": right(question),
                 "given_answer": row["answer"],
             }
             | ({"note": NOTES[question.kind]} if question.kind in NOTES else {})
@@ -76,14 +76,28 @@ def grade(model: OpenRouter, answers: Sequence[tuple[Question, Row]]) -> Iterato
         if reply.truncated:
             continue  # these stay without a grade, and the next run asks again
         given = {one.number: one for one in Grades.model_validate_json(reply.text).grades}
-        for number, (_, row) in enumerate(batch, 1):
+        for number, (question, row) in enumerate(batch, 1):
             if one := given.get(number):
                 yield {
                     "id": row["id"],
+                    "correct_answer": right(question),
                     "correct": one.correct,
                     "why": one.why,
                     "judge": model.model,
                 }
+
+
+def right(question: Question) -> str:
+    return question.answer or NOT_THERE
+
+
+def verdict(question: Question, answer_id: str, grades: dict[str, Row]) -> bool | None:
+    """None while nobody has compared this answer with what is held to be correct today.
+
+    A mistake in a correct answer can show after the grading. Then the old grade says nothing.
+    """
+    grade = grades.get(answer_id)
+    return grade["correct"] if grade and grade["correct_answer"] == right(question) else None
 
 
 def is_correct(question: Question, answer: Row, grades: dict[str, Row]) -> bool | None:
@@ -92,8 +106,7 @@ def is_correct(question: Question, answer: Row, grades: dict[str, Row]) -> bool 
         return False
     if answer["unknown"]:
         return question.answer is None
-    grade = grades.get(answer["id"])
-    return grade["correct"] if grade else None
+    return verdict(question, answer["id"], grades)
 
 
 def agreement(first: Iterable[bool], second: Iterable[bool]) -> tuple[float, float]:
