@@ -14,6 +14,7 @@ from pydantic import BaseModel, TypeAdapter
 from sqlalchemy import Engine
 
 from benchmark.projects import ROOT
+from benchmark.results import write_whole
 from factkeeper.config import Settings
 from factkeeper.llm import Message, OpenRouter, Reply
 
@@ -48,6 +49,5 @@ class Remembering(OpenRouter):
             return _REPLY.validate_json(file.read_bytes())
         reply = super().ask(role, messages, schema=schema, **options)
         if not reply.truncated:
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_bytes(_REPLY.dump_json(reply, indent=1))
+            write_whole(file, _REPLY.dump_json(reply, indent=1).decode())
         return reply

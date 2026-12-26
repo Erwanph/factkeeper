@@ -18,7 +18,7 @@ from benchmark.chats import SCOPE, Chat
 from benchmark.memory import Memory
 from benchmark.projects import Project
 from benchmark.questions import Question
-from benchmark.results import Results, Row
+from benchmark.results import Results, Row, write_whole
 from factkeeper import extraction
 from factkeeper.client import folder
 from factkeeper.embedding import Embedder
@@ -99,10 +99,11 @@ class Runner:
         self._commit = commit
         self._say = say
 
-    def run(self, plan: Plan) -> None:
-        """Raises QuotaUsedUp when the requests of today are gone, or ProviderBusy.
+    def run(self, plan: Plan) -> int:
+        """Returns how many answers are missing, because the model gave nothing usable.
 
-        Call it again later. With a model that remembers its replies nothing is lost.
+        Raises QuotaUsedUp when the requests of today are gone, or ProviderBusy. Call it again
+        later. With a model that remembers its replies nothing is lost.
         """
         if any(one.project.github is None for one in (*plan.questions, *plan.control)):
             raise ValueError("The model may keep what it is shown, so a private project stays out.")
@@ -159,6 +160,7 @@ class Runner:
             self._save(ids[name], job, answered)
             self._say(f"{number}/{len(jobs)} {name}: {len(answered.steps)} request(s)")
         self._grade(plan.name, known)
+        return sum(answer_id not in self._results.answers for answer_id in ids.values())
 
     def run_chats(self, name: str, chats: Sequence[Chat], arms: Sequence[str]) -> None:
         """Part B. Every history is filled, read for facts and asked before the next one begins."""
@@ -277,8 +279,7 @@ class Runner:
         if reply.truncated:
             raise ModelFailed(f"The notes about {project.name} were cut off.")
         file = self._results.folder / "notes" / f"{project.name}.md"
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(_first_lines(reply.text, self._memory.embedder), "utf-8", newline="\n")
+        write_whole(file, _first_lines(reply.text, self._memory.embedder))
         costs.setdefault(project.name, {})["A1"] = {"id": notes_id} | cost_of(reply.usage)
         self._results.write("ingestion.json", costs)
         self._say(f"Notes about {project.name} written.")

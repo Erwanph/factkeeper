@@ -13,7 +13,7 @@ from benchmark import poison
 from benchmark.arms import LOOPS
 from benchmark.projects import ROOT
 from benchmark.report import Table, chat_tables, checks, summary, tables
-from benchmark.results import Results, Row
+from benchmark.results import Results, Row, write_whole
 
 FILE = ROOT / "frontend" / "src" / "app" / "benchmark" / "results.json"
 KINDS = {
@@ -34,7 +34,7 @@ def write(results: Results, file: Path = FILE) -> None:
         _interfaces(results),
     ]
     text = json.dumps({"parts": parts}, indent=2, ensure_ascii=False)
-    file.write_text(f"{text}\n", "utf-8", newline="\n")
+    write_whole(file, f"{text}\n")
 
 
 def _part(title: str, about: str, **measured: Any) -> Row:

@@ -1,6 +1,7 @@
 """The benchmark: who gets which questions, what is asked twice, and whether the tables add up."""
 
 import json
+import os
 import subprocess
 from collections import Counter
 from collections.abc import Iterator, Sequence
@@ -24,7 +25,7 @@ from benchmark import chats, judge, labels, languages, page, poison
 from benchmark import questions as question_files
 from benchmark.arms import LOOPS, Arms, Given, Job
 from benchmark.interfaces import COMMANDS, OverCommands, OverMcp, connected
-from benchmark.memory import WORKSPACE, Memory
+from benchmark.memory import WORKSPACE, Memory, alone
 from benchmark.projects import PROJECTS, Files, Project, use
 from benchmark.questions import DEVELOPMENT, KINDS, Question
 from benchmark.replies import Remembering
@@ -36,7 +37,7 @@ from factkeeper.cli import app as command_line
 from factkeeper.client.http import Client
 from factkeeper.config import Settings
 from factkeeper.db.models import Fact, ModelCall, Workspace
-from factkeeper.llm import QuotaUsedUp
+from factkeeper.llm import ModelFailed, ProviderBusy, QuotaUsedUp
 from factkeeper.memory import proposing
 from helpers import Endpoint as Script
 from helpers import TopicEmbedder
@@ -401,6 +402,89 @@ def test_a_run_that_has_just_begun_is_not_shown(bench: Bench, tmp_path: Path) ->
     bench.run("A2")
     write_report()
     assert "3 questions" in (shown() or "")
+
+
+def test_a_loss_of_power_costs_one_answer_and_not_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results, texts = Results(tmp_path), labels.Labels(tmp_path / "facts.jsonl")
+    section, today = labels.Section("0001-1 en", "en", "Text"), date(2026, 12, 26)
+    # Some programs end a line at this character. The first version of the file did.
+    results.add_answer({"id": "a", "answer": "one\u2028two"})
+    results.write("run-dev.json", {"jobs": {"A2": "a"}})
+    texts.add(section, ["Shop | uses | Redis"], 1, today)
+
+    def power_fails(_: int) -> None:
+        raise SystemExit
+
+    monkeypatch.setattr(os, "fsync", power_fails)
+    with pytest.raises(SystemExit):
+        results.add_answer({"id": "b", "answer": "three"})
+    with pytest.raises(SystemExit):
+        results.write("run-dev.json", {})
+    with pytest.raises(SystemExit):
+        texts.add(section, [], 2, today)
+    after = Results(tmp_path)
+    assert after.answers == {"a": {"id": "a", "answer": "one\u2028two"}}
+    assert after.read("run-dev.json") == {"jobs": {"A2": "a"}}
+    kept = labels.Labels(tmp_path / "facts.jsonl")
+    assert (len(kept.facts(1)), len(kept.facts(2))) == (1, 0)
+
+
+def test_a_file_that_somebody_reads_is_replaced_a_moment_later(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses it while a virus scanner looks at the old file, for example."""
+    replace_file, refused = Path.replace, [PermissionError(), PermissionError()]
+
+    def refuse_twice(draft: Path, file: Path) -> Path:
+        if refused:
+            raise refused.pop()
+        return replace_file(draft, file)
+
+    monkeypatch.setattr(Path, "replace", refuse_twice)
+    Results(tmp_path).add_answer({"id": "a"})
+    assert [file.name for file in tmp_path.iterdir()] == ["answers.jsonl"]
+
+
+def test_only_one_run_at_a_time(engine: Engine) -> None:
+    for _ in range(2):  # the end of the first one gives the lock back
+        with (
+            alone(engine),
+            pytest.raises(SystemExit, match="Another run"),
+            alone(engine),
+        ):
+            pass
+
+
+def test_a_patient_run_waits_for_the_provider_and_not_for_the_next_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waited: list[float] = []
+    monkeypatch.setattr("benchmark.__main__.time.sleep", waited.append)
+
+    def ending(*ends: Exception | int, pauses: int) -> str:
+        left = list(ends)
+
+        def ask() -> int:
+            end = left.pop(0)
+            if isinstance(end, Exception):
+                raise end
+            return end
+
+        waited.clear()
+        return commands._ask_all(ask, pauses)
+
+    busy = ProviderBusy("The provider is busy.")
+    assert ending(busy, busy, 0, pauses=2) == "Nothing is missing."
+    assert waited == [commands.PAUSE_SECONDS] * 2
+    assert ending(busy, busy, busy, pauses=2).startswith("The provider is busy.")
+    assert ending(busy, pauses=0).startswith("The provider is busy.")
+    assert ending(QuotaUsedUp(), pauses=2).startswith("No free requests left until")
+    assert waited == []
+    assert ending(3, pauses=2).startswith("3 answers are missing.")
+    with pytest.raises(SystemExit, match="does not accept the key"):
+        ending(ModelFailed("OpenRouter does not accept the key."), pauses=2)
 
 
 def test_the_test_questions_need_a_frozen_version_that_lasts_for_days(tmp_path: Path) -> None:

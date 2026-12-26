@@ -1,15 +1,49 @@
 """The files that every table is computed from.
 
-They are written line by line while a run goes on, so an interrupted run loses at most one answer.
+A run takes days, and the computer may stop at any moment of it. That costs at most one answer.
 """
 
 import json
+import os
+import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 from benchmark.questions import HERE
 
 Row = dict[str, Any]
+
+TRIES = 100
+
+
+def write_whole(file: Path, text: str) -> None:
+    """The old text or the new one, and never a part of it, also when the power fails meanwhile."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    draft = file.with_name(f"{file.name}.draft")
+    with draft.open("w", encoding="utf-8", newline="\n") as lines:
+        lines.write(text)
+        lines.flush()
+        os.fsync(lines.fileno())
+    for tried in range(1, TRIES + 1):
+        try:
+            draft.replace(file)
+            return
+        except PermissionError:
+            # Windows refuses this while somebody reads the old file, such as a virus scanner.
+            if tried == TRIES:
+                raise
+            time.sleep(0.05)
+
+
+def write_lines(file: Path, rows: Iterable[Row]) -> None:
+    write_whole(file, "".join(f"{json.dumps(row, ensure_ascii=False)}\n" for row in rows))
+
+
+def read_lines(file: Path) -> list[Row]:
+    # Not splitlines(), which also cuts at characters that an answer may contain.
+    lines = file.read_text("utf-8").split("\n") if file.exists() else []
+    return [json.loads(line) for line in lines if line]
 
 
 class Results:
@@ -30,9 +64,8 @@ class Results:
         self._add(self.own_grades, "own-grades.jsonl", row)
 
     def write(self, name: str, content: Row) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
         text = json.dumps(content, indent=2, ensure_ascii=False)
-        (self.folder / name).write_text(f"{text}\n", "utf-8", newline="\n")
+        write_whole(self.folder / name, f"{text}\n")
 
     def read(self, name: str) -> Row:
         file = self.folder / name
@@ -40,12 +73,7 @@ class Results:
 
     def _add(self, rows: dict[str, Row], name: str, row: Row) -> None:
         rows[row["id"]] = row
-        self.folder.mkdir(parents=True, exist_ok=True)
-        with (self.folder / name).open("a", encoding="utf-8", newline="\n") as lines:
-            lines.write(json.dumps(row, ensure_ascii=False) + "\n")
+        write_lines(self.folder / name, rows.values())
 
     def _read(self, name: str) -> dict[str, Row]:
-        """By ID. A later line replaces an earlier one."""
-        file = self.folder / name
-        lines = file.read_text("utf-8").splitlines() if file.exists() else []
-        return {row["id"]: row for row in map(json.loads, lines)}
+        return {row["id"]: row for row in read_lines(self.folder / name)}

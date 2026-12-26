@@ -5,7 +5,6 @@ languages is not one between the texts. A person writes down the facts of a sect
 what the model has found. The model reads the same sections the way the service does it.
 """
 
-import json
 import random
 import re
 from collections.abc import Callable, Sequence
@@ -21,6 +20,7 @@ from sqlalchemy import select
 from benchmark.languages import LANGUAGES, Decision
 from benchmark.memory import Memory
 from benchmark.questions import HERE, SEED
+from benchmark.results import read_lines, write_lines
 from factkeeper.client.folder import File
 from factkeeper.db.models import Document, EntityAlias, Fact, FactQuote, Source
 from factkeeper.llm import OpenRouter
@@ -102,8 +102,7 @@ class Labels:
 
     def __init__(self, file: Path = FILE) -> None:
         self._file = file
-        rows = file.read_text("utf-8").splitlines() if file.exists() else []
-        self._rows: list[dict[str, Any]] = [json.loads(row) for row in rows]
+        self._rows = read_lines(file)
 
     def facts(self, turn: int = 1) -> Facts:
         return {
@@ -115,9 +114,7 @@ class Labels:
     def add(self, section: Section, lines: Sequence[str], turn: int, today: date) -> None:
         row = {"section": section.key, "turn": turn, "on": f"{today}", "facts": list(lines)}
         self._rows.append(row)
-        self._file.parent.mkdir(parents=True, exist_ok=True)
-        with self._file.open("a", encoding="utf-8", newline="\n") as file:
-            file.write(json.dumps(row, ensure_ascii=False) + "\n")
+        write_lines(self._file, self._rows)
 
     def waiting(self, every: Sequence[Section], today: date, again: bool = False) -> list[Section]:
         done = {row["section"] for row in self._rows if row["turn"] == (2 if again else 1)}

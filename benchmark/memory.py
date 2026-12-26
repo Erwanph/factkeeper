@@ -184,6 +184,21 @@ class Memory:
             )
 
 
+@contextmanager
+def alone(engine: Engine) -> Iterator[None]:
+    """Two runs at once would ask everything twice, and write over each other's results."""
+    # A run takes hours, and a lock of this kind needs no open transaction. It ends with the
+    # connection, so a run that was killed does not leave it behind.
+    engine = engine.execution_options(isolation_level="AUTOCOMMIT")
+    with engine.connect() as connection:
+        if not connection.scalar(text("SELECT pg_try_advisory_lock(hashtext('benchmark'))")):
+            raise SystemExit("Another run is going on. Wait for it to end.")
+        try:
+            yield
+        finally:
+            connection.execute(text("SELECT pg_advisory_unlock(hashtext('benchmark'))"))
+
+
 def database(settings: Settings) -> Engine:
     """The benchmark's database on the same server. It is created when it is missing."""
     server = make_url(settings.database_url.get_secret_value())

@@ -8,7 +8,7 @@ import sys
 import textwrap
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal, get_args
@@ -19,13 +19,13 @@ from sqlalchemy import Engine
 from benchmark import chats, interfaces, judge, labels, languages, page, poison
 from benchmark import questions as question_files
 from benchmark.arms import ARMS, BUDGET, LOOKS_INTO, LOOPS, Arms
-from benchmark.memory import PUBLIC, WORKSPACE, Memory, database
+from benchmark.memory import PUBLIC, WORKSPACE, Memory, alone, database
 from benchmark.projects import PROJECTS, ROOT, GitFailed, Project, fetch, git
 from benchmark.questions import KINDS, Language, Question, Split, holds, missing_evidence
 from benchmark.replies import Remembering
 from benchmark.report import chat_markdown, chat_report, markdown
 from benchmark.report import report as tables
-from benchmark.results import Results, Row
+from benchmark.results import Results, Row, write_whole
 from benchmark.runner import Plan, Runner
 from factkeeper import logs
 from factkeeper.client.http import Client
@@ -41,6 +41,8 @@ Part = Annotated[Literal["A", "B"], typer.Option(help="A: real projects. B: Long
 Most = Annotated[int, typer.Option(min=1, help="Part B only: how many questions, from the start")]
 # None of these is an error. The same command goes on where it stopped.
 LATER = (QuotaUsedUp, ProviderBusy)
+# A free endpoint can be busy for an hour, so a patient run tries for three.
+PAUSE_SECONDS, PAUSES = 20 * 60, 9
 
 
 def _questions(split: Split) -> list[Question]:
@@ -184,8 +186,17 @@ def run(
             help="How many questions, from the start. If left out, all of part A and 100 of part B",
         ),
     ] = None,
+    keep_trying: Annotated[
+        bool,
+        typer.Option(
+            "--keep-trying", help="While the provider is busy, try every 20 minutes for three hours"
+        ),
+    ] = False,
 ) -> None:
-    """Ask the model everything that is missing. Repeat it every day until nothing is left."""
+    """Ask the model everything that is missing. Repeat it every day until nothing is left.
+
+    The last line says how it ended.
+    """
     logs.configure("WARNING", as_json=False)
     known = (*ARMS, *LOOPS) if part == "A" else tuple(LOOKS_INTO)
     chosen = arms.split(",") if arms else [arm for arm in known if arm not in LOOPS]
@@ -193,9 +204,40 @@ def run(
         raise SystemExit(
             f"Part {part} has no arm {', '.join(sorted(unknown))}. It has {', '.join(known)}."
         )
-    commit = _version(split)
-    if part == "B":
-        return _run_chats(split, chosen, most or 100, commit)
+    commit, pauses = _version(split), PAUSES if keep_trying else 0
+    with alone(database(Settings())):
+        if part == "A":
+            end = _run_projects(split, chosen, rounds, most, commit, pauses)
+        else:
+            end = _run_chats(split, chosen, most or 100, commit, pauses)
+        report(split, part)
+    print(end)
+
+
+def _ask_all(ask: Callable[[], int], pauses: int) -> str:
+    """Let it ask what is missing, and say how it ended."""
+    while True:
+        try:
+            missing = ask()
+        except QuotaUsedUp as error:
+            return f"{error} The same command goes on then."
+        except ProviderBusy as error:
+            if not pauses:
+                return f"{error} The same command goes on later."
+            pauses -= 1
+            print(f"{error} The next try is in {PAUSE_SECONDS // 60} minutes.")
+            time.sleep(PAUSE_SECONDS)
+        except ModelFailed as error:
+            raise SystemExit(str(error)) from None
+        else:
+            if missing:
+                return f"{missing} answers are missing. The same command asks for them again."
+            return "Nothing is missing."
+
+
+def _run_projects(
+    split: Split, chosen: Sequence[str], rounds: int, most: int | None, commit: str, pauses: int
+) -> str:
     # The model may keep what it is shown, so it never hears of the private project.
     questions = [question for question in _questions(split) if question.project.github][:most]
     projects, results = _projects(questions), Results()
@@ -207,31 +249,27 @@ def run(
     def notes_of(project: Project) -> str:
         return (results.folder / "notes" / f"{project.name}.md").read_text("utf-8")
 
-    try:
+    def ask() -> int:
         model = Remembering(Settings(), memory.engine, f"benchmark {split}")
         print(f"{model.left_today()} free requests left today.")
         with interfaces.connected(memory, chosen) as ways:
-            Runner(model, Arms(memory, notes_of, ways), memory, results, commit).run(plan)
-    except LATER as error:
-        print(f"{error} Run the same command again later.")
-    except ModelFailed as error:
-        raise SystemExit(str(error)) from None
-    report(split, "A")
+            return Runner(model, Arms(memory, notes_of, ways), memory, results, commit).run(plan)
+
+    return _ask_all(ask, pauses)
 
 
-def _run_chats(split: Split, arms: Sequence[str], most: int, commit: str) -> None:
+def _run_chats(split: Split, arms: Sequence[str], most: int, commit: str, pauses: int) -> str:
     settings, results = Settings(), Results()
     memory = Memory(database(settings), OnnxEmbedder(settings.model_dir))
-    try:
+
+    def ask() -> int:
         model = Remembering(settings, memory.engine, "benchmark chats")
         print(f"{model.left_today()} free requests left today.")
         runner = Runner(model, Arms(memory, lambda _: ""), memory, results, commit)
         runner.run_chats(_run_name("B", split), chats.load(split)[:most], arms)
-    except LATER as error:
-        print(f"{error} Run the same command again later.")
-    except ModelFailed as error:
-        raise SystemExit(str(error)) from None
-    report(split, "B")
+        return 0
+
+    return _ask_all(ask, pauses)
 
 
 def _all_questions(part: str, split: Split) -> list[Question]:
@@ -248,7 +286,7 @@ def report(split: Which = "dev", part: Part = "A") -> None:
     found = (tables if part == "A" else chat_report)(results, name, questions)
     text = (markdown if part == "A" else chat_markdown)(found)
     results.write(f"report-{name}.json", found)
-    (results.folder / f"report-{name}.md").write_text(text, "utf-8", newline="\n")
+    write_whole(results.folder / f"report-{name}.md", text)
     page.write(results)
     print(text)
 

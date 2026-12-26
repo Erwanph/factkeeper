@@ -33,6 +33,9 @@ playwright-report/
 *.tfstate*
 *.tfvars
 
+# Half of a result, from a benchmark that was cut off while it wrote
+*.draft
+
 # Local tools
 .claude/settings.local.json
 .DS_Store
