@@ -6,7 +6,7 @@
   "ranking": {
     "documents, English": {
       "questions": 24,
-      "ms per question": 73,
+      "ms per question": 62,
       "words only": {
         "hit@1": 0.667,
         "hit@3": 0.792,
@@ -34,7 +34,7 @@
     },
     "documents, Indonesian": {
       "questions": 24,
-      "ms per question": 48,
+      "ms per question": 36,
       "words only": {
         "hit@1": 0.417,
         "hit@3": 0.5,
@@ -62,7 +62,7 @@
     },
     "MIRACL, Indonesian": {
       "questions": 100,
-      "ms per question": 24,
+      "ms per question": 16,
       "words only": {
         "hit@1": 0.33,
         "hit@3": 0.59,
@@ -100,51 +100,51 @@
   "budget": {
     "400, English": {
       "right passage in the text": 0.75,
-      "mean tokens": 335,
-      "most tokens": 399,
-      "mean ms": 83
+      "mean tokens": 325,
+      "most tokens": 398,
+      "mean ms": 92
     },
     "400, Indonesian": {
       "right passage in the text": 0.75,
-      "mean tokens": 351,
-      "most tokens": 400,
-      "mean ms": 61
+      "mean tokens": 346,
+      "most tokens": 398,
+      "mean ms": 75
     },
     "800, English": {
       "right passage in the text": 0.875,
-      "mean tokens": 649,
+      "mean tokens": 643,
       "most tokens": 798,
-      "mean ms": 85
+      "mean ms": 87
     },
     "800, Indonesian": {
       "right passage in the text": 0.833,
-      "mean tokens": 730,
-      "most tokens": 798,
-      "mean ms": 67
+      "mean tokens": 722,
+      "most tokens": 799,
+      "mean ms": 80
     },
     "1200, English": {
-      "right passage in the text": 0.917,
-      "mean tokens": 904,
-      "most tokens": 1197,
-      "mean ms": 89
+      "right passage in the text": 0.875,
+      "mean tokens": 912,
+      "most tokens": 1200,
+      "mean ms": 87
     },
     "1200, Indonesian": {
       "right passage in the text": 0.875,
-      "mean tokens": 1048,
-      "most tokens": 1196,
-      "mean ms": 70
+      "mean tokens": 1051,
+      "most tokens": 1200,
+      "mean ms": 88
     },
     "2000, English": {
-      "right passage in the text": 0.958,
-      "mean tokens": 1333,
-      "most tokens": 1999,
-      "mean ms": 91
+      "right passage in the text": 0.917,
+      "mean tokens": 1341,
+      "most tokens": 1991,
+      "mean ms": 92
     },
     "2000, Indonesian": {
       "right passage in the text": 0.875,
-      "mean tokens": 1591,
-      "most tokens": 1987,
-      "mean ms": 75
+      "mean tokens": 1604,
+      "most tokens": 1997,
+      "mean ms": 93
     }
   }
 }

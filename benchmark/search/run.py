@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow.parquet as pq
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.orm import Session
 
 from factkeeper.client import folder
@@ -146,8 +146,8 @@ def wiki_questions(miracl: Path) -> list[dict[str, str]]:
     return random.Random(5).sample(answered, 100)
 
 
-def main() -> None:
-    miracl = Path(sys.argv[1])
+def prepare(embedder: OnnxEmbedder, miracl: Path) -> Engine:
+    """The database with all documents. It is filled the first time."""
     local = create_engine(Settings().database_url.get_secret_value(), isolation_level="AUTOCOMMIT")
     with local.connect() as connection:
         known = text("SELECT 1 FROM pg_database WHERE datname = :name")
@@ -155,16 +155,58 @@ def main() -> None:
             connection.execute(text(f"CREATE DATABASE {DATABASE}"))
     engine = create_engine(local.url.set(database=DATABASE))
     migrate.upgrade(engine)
-    embedder = OnnxEmbedder(Settings().model_dir)
-    written = json.loads((HERE.parent / "embedding/questions.json").read_text("utf-8"))
-    wiki = wiki_questions(miracl)
-
     with Session(engine) as session:
         stored = set(session.scalars(select(Workspace.slug)))
         if "docs" not in stored:
             fill(session, embedder, "docs", repositories())
         if "miracl" not in stored:
-            fill(session, embedder, "miracl", wikipedia(miracl, wiki))
+            fill(session, embedder, "miracl", wikipedia(miracl, wiki_questions(miracl)))
+    return engine
+
+
+def written() -> list[dict[str, str]]:
+    found: list[dict[str, str]] = json.loads(
+        (HERE.parent / "embedding/questions.json").read_text("utf-8")
+    )
+    return found
+
+
+def questions(session: Session, miracl: Path) -> dict[str, list[Question]]:
+    """The 24 questions in both languages and the 100 of MIRACL."""
+    ids = dict(session.execute(select(Workspace.slug, Workspace.id)).all())
+    holding = text(
+        "SELECT p.id FROM passages p JOIN documents d ON d.id = p.document_id"
+        " JOIN sources s ON s.id = d.source_id"
+        " WHERE s.name = :repo AND d.path = :path AND position(:passage in p.body) > 0"
+    )
+    asked = [(q, set(session.scalars(holding, q).all())) for q in written()]
+    places: dict[str, set[int]] = {}
+    for path, passage in session.execute(
+        select(Document.path, Passage.id)
+        .join(Passage, Passage.document_id == Document.id)
+        .where(Passage.workspace_id == ids["miracl"])
+    ):
+        places.setdefault(path, set()).add(passage)
+    judged = judgements(miracl)
+    groups: dict[str, list[Question]] = {
+        f"documents, {name}": [(ids["docs"], q[language], right) for q, right in asked]
+        for name, language in (("English", "en"), ("Indonesian", "id"))
+    }
+    groups["MIRACL, Indonesian"] = [
+        (
+            ids["miracl"],
+            question["text"],
+            set().union(*(places.get(doc, set()) for doc, s in judged[question["_id"]] if s > 0)),
+        )
+        for question in wiki_questions(miracl)
+    ]
+    return groups
+
+
+def main() -> None:
+    miracl = Path(sys.argv[1])
+    embedder = OnnxEmbedder(Settings().model_dir)
+    with Session(prepare(embedder, miracl)) as session:
         ids = dict(session.execute(select(Workspace.slug, Workspace.id)).all())
         sizes = dict(
             session.execute(
@@ -173,31 +215,6 @@ def main() -> None:
                 .group_by(Workspace.slug)
             ).all()
         )
-        holding = text(
-            "SELECT p.id FROM passages p JOIN documents d ON d.id = p.document_id"
-            " JOIN sources s ON s.id = d.source_id"
-            " WHERE s.name = :repo AND d.path = :path AND position(:passage in p.body) > 0"
-        )
-        right = [set(session.scalars(holding, q).all()) for q in written]
-        places: dict[str, set[int]] = {}
-        for path, passage in session.execute(
-            select(Document.path, Passage.id)
-            .join(Passage, Passage.document_id == Document.id)
-            .where(Passage.workspace_id == ids["miracl"])
-        ):
-            places.setdefault(path, set()).add(passage)
-        judged = judgements(miracl)
-        groups: dict[str, list[Question]] = {
-            f"documents, {name}": [
-                (ids["docs"], q[lang], r) for q, r in zip(written, right, strict=True)
-            ]
-            for name, lang in (("English", "en"), ("Indonesian", "id"))
-        }
-        for question in wiki:
-            found = [places.get(doc, set()) for doc, score in judged[question["_id"]] if score > 0]
-            groups.setdefault("MIRACL, Indonesian", []).append(
-                (ids["miracl"], question["text"], set().union(*found))
-            )
 
         def ask(workspace: int, question: str, most: int) -> list[search.Hit]:
             vector = embedder.encode([question])[0]
@@ -205,17 +222,17 @@ def main() -> None:
 
         report: dict[str, Any] = {"passages": sizes, "ranking": {}, "silence": {}, "budget": {}}
         lowest = []
-        for name, questions in groups.items():
+        for name, asked in questions(session, miracl).items():
             started = time.perf_counter()
-            best = [ask(workspace, question, 20) for workspace, question, _ in questions]
-            ms = (time.perf_counter() - started) * 1000 / len(questions)
+            best = [ask(workspace, question, 20) for workspace, question, _ in asked]
+            ms = (time.perf_counter() - started) * 1000 / len(asked)
             lowest += [hits[0].score for hits in best]
-            every = [ask(workspace, question, 1_000_000) for workspace, question, _ in questions]
+            every = [ask(workspace, question, 1_000_000) for workspace, question, _ in asked]
             report["ranking"][name] = {
-                "questions": len(questions),
+                "questions": len(asked),
                 "ms per question": round(ms),
                 **{
-                    way: quality([order(hits) for hits in every], questions)
+                    way: quality([order(hits) for hits in every], asked)
                     for way, order in WAYS.items()
                 },
             }
@@ -231,17 +248,18 @@ def main() -> None:
         me = Caller(ids["docs"], frozenset())
         for budget in (400, 800, 1200, 2000):
             for name, lang in (("English", "en"), ("Indonesian", "id")):
-                answers = [recall.recall(session, embedder, me, q[lang], budget) for q in written]
-                n = len(written)
+                answers = [
+                    (q["passage"], recall.recall(session, embedder, me, q[lang], budget))
+                    for q in written()
+                ]
+                n = len(answers)
                 report["budget"][f"{budget}, {name}"] = {
                     "right passage in the text": round(
-                        sum(q["passage"] in a.text for q, a in zip(written, answers, strict=True))
-                        / n,
-                        3,
+                        sum(passage in a.text for passage, a in answers) / n, 3
                     ),
-                    "mean tokens": round(sum(a.tokens for a in answers) / n),
-                    "most tokens": max(a.tokens for a in answers),
-                    "mean ms": round(sum(a.ms for a in answers) / n),
+                    "mean tokens": round(sum(a.tokens for _, a in answers) / n),
+                    "most tokens": max(a.tokens for _, a in answers),
+                    "mean ms": round(sum(a.ms for _, a in answers) / n),
                 }
         session.rollback()
     (HERE / "results.json").write_text(json.dumps(report, indent=2) + "\n", "utf-8", newline="\n")

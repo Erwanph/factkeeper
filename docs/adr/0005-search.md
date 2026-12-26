@@ -57,8 +57,8 @@ push the right passage down.
 | --- | --- |
 | Questions with an answer where recall says nothing | 0 of 148 |
 | Questions without an answer where recall says nothing | 13 of 16 |
-| The right passage is in the text at 800 tokens, English | 88%, with 649 tokens on average |
-| The same, Indonesian | 83%, with 730 tokens on average |
+| The right passage is in the text at 800 tokens, English | 88%, with 643 tokens on average |
+| The same, Indonesian | 83%, with 722 tokens on average |
 
 ### How time grows with size
 
