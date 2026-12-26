@@ -7,6 +7,15 @@
       "refused": 0,
       "list_price_usd": "0",
       "at": "2026-12-24T15:17:08+00:00"
+    },
+    "A1": {
+      "id": "109685d64d94cd14",
+      "input_tokens": 272046,
+      "cached_tokens": 0,
+      "output_tokens": 7341,
+      "list_price_usd": "0.0444774",
+      "billed_usd": "0",
+      "at": "2026-12-26T01:32:49+00:00"
     }
   },
   "simpler-grants-gov": {
@@ -17,6 +26,15 @@
       "refused": 3,
       "list_price_usd": "0",
       "at": "2026-12-24T15:18:01+00:00"
+    },
+    "A1": {
+      "id": "98b80bba984d3487",
+      "input_tokens": 513749,
+      "cached_tokens": 0,
+      "output_tokens": 3625,
+      "list_price_usd": "0.07887485",
+      "billed_usd": "0",
+      "at": "2026-12-26T01:34:11+00:00"
     }
   },
   "research-platform": {

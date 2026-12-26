@@ -1,0 +1,33 @@
+{
+  "run": "dev",
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "commit": "f67d368",
+  "rounds": 1,
+  "asked_per_project": 500,
+  "questions": 0,
+  "left_out": [
+    "cp-where-1",
+    "cp-where-6",
+    "cp-why-4",
+    "cp-why-5",
+    "cp-changed-1",
+    "cp-changed-3",
+    "sg-where-1",
+    "sg-where-4",
+    "sg-why-1",
+    "sg-why-6",
+    "sg-changed-4",
+    "sg-changed-5",
+    "sg-absent-1"
+  ],
+  "arms": [],
+  "differences": [],
+  "languages": [],
+  "without_tools": {
+    "checked": 36,
+    "known": []
+  },
+  "judge": {
+    "checked_by_a_person": 0
+  }
+}
