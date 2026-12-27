@@ -14,6 +14,7 @@ from typing import Any
 
 import httpx2 as httpx
 import pytest
+from click import unstyle
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine, delete, func, select
@@ -328,7 +329,9 @@ def test_the_manual_names_what_the_command_line_takes(bench: Bench) -> None:
         help_ = CliRunner().invoke(
             command_line, [usage.split()[0], "--help"], env={"COLUMNS": "200"}
         )
-        assert all(line.split()[0] in help_.stdout for line in lines if "--" in line)
+        # At GitHub the help is in colour, with marks in the middle of an option.
+        said = unstyle(help_.stdout)
+        assert all(line.split()[0] in said for line in lines if "--" in line)
 
 
 @pytest.mark.parametrize(

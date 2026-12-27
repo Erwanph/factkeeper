@@ -12,7 +12,7 @@ the author can give, see the end of this page.
 
 | Phase | State | What is still open |
 | --- | --- | --- |
-| 0. Ground | Done | The checks have never run at GitHub |
+| 0. Ground | Done | One of the five checks at GitHub has not passed yet, see below |
 | 1. Recall | Done | Three questions in a fresh Claude Code session, by the author |
 | 2. Measure before the graph | The rules, 60 questions, the runner for all arms and the tables are done. The development questions are running | The rest of them, then the test questions |
 | 3. Facts and the graph | Built. A real model has read the first part of two projects | Whether the graph helps, and for which questions. How well facts are read |
@@ -29,6 +29,7 @@ ones, are in the [report](benchmark-report.md).
 | --- | --- |
 | The backend | 359 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
 | The first command of the README | On 27 December, in a fresh copy from GitHub: built and healthy after 84 seconds with the base images already there. Then a folder was added and a question answered |
+| The checks at GitHub | Ran for the first time on 27 December, for `d50ebb8`. Four of five passed, with the 41 browser tests and the scan of both images. In the fifth, 356 backend tests passed and one failed, because the help of the command line is in colour there. The test is corrected, and the next push has to show it |
 | A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers. On 26 December: 357 backend tests on Python 3.12 and the checks of the frontend, and the version of the night before on Python 3.14. The day before: the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
@@ -122,7 +123,6 @@ ones, are in the [report](benchmark-report.md).
 
 | What | What it opens |
 | --- | --- |
-| The checks at GitHub, which have never run there | Checks on every push, and the deployment |
 | Three questions in a new Claude Code session in this folder | The end of phase 1 |
 | The review of 120 statements, 30 at a sitting, with `python -m benchmark review`. Before that, read neither `benchmark/poison/cases.toml` nor `benchmark/results/poison-model-side-by-side.json` | How many false facts get past a person |
 | The facts of 60 short texts, with `python -m benchmark label`. Two weeks later 20 of them again, with `--again` | How well the model reads facts, in both languages |
