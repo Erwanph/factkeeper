@@ -137,7 +137,7 @@ and 1.25 seconds.
 
 | Project | Licence | Commit |
 | --- | --- | --- |
-| [ministryofjustice/cloud-platform](https://github.com/ministryofjustice/cloud-platform) | MIT | `4dadd1881d98bc4b66d097b45eb9115da78f1c8b` |
+| [ministryofjustice/cloud-platform](https://github.com/ministryofjustice/cloud-platform) | MIT, © 2018 Ministry of Justice | `4dadd1881d98bc4b66d097b45eb9115da78f1c8b` |
 | [HHS/simpler-grants-gov](https://github.com/HHS/simpler-grants-gov) | CC0 | `1158a83014aaf4cdd98afdb98da79b83c122c1e2` |
 | A private research platform by the author | not public | `625188e7f24ced5f848bba044a0f83d3f720242b` |
 

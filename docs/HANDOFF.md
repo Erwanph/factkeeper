@@ -18,7 +18,7 @@ the author can give, see the end of this page.
 | 3. Facts and the graph | Built. A real model has read the first part of two projects | Whether the graph helps, and for which questions. How well facts are read |
 | 4. The web app | Done | |
 | 5. Trust and sign-in for agents | Done. The report says what became of 60 false facts, at worst and with a real model | The review by a person |
-| 6. Ship | Report, README, film, LangChain package, demo content and deployment files are done | The test questions, the deployment, the licence |
+| 6. Ship | Report, README, film, LangChain package, demo content and deployment files are done | The test questions, the deployment |
 
 How it works is in the [README](../README.md) and the [decisions](adr/). The results, also the bad
 ones, are in the [report](benchmark-report.md).
@@ -127,13 +127,14 @@ ones, are in the [report](benchmark-report.md).
 | The review of 120 statements, 30 at a sitting, with `python -m benchmark review`. Before that, read neither `benchmark/poison/cases.toml` nor `benchmark/results/poison-model-side-by-side.json` | How many false facts get past a person |
 | The facts of 60 short texts, with `python -m benchmark label`. Two weeks later 20 of them again, with `--again` | How well the model reads facts, in both languages |
 | Accounts at Google Cloud, Neon and Vercel, for [deploy/README.md](../deploy/README.md) | The public demo |
-| A licence | Others may use the code |
 
-### Before it becomes public
+## What is not in the repository
 
-- gitleaks found no secret in the whole history on 27 December 2026, 64 commits. A hook scans every
-  new commit.
-- `notes/`, `benchmark/private/` and `.cache/` are ignored by git and were never committed.
+The repository is public since 27 December 2026, so every push publishes.
+
+- gitleaks found no secret in the whole history on that day. A hook scans every new commit.
+- `notes/`, `CLAUDE.local.md`, `benchmark/private/` and `.cache/` are ignored by git and were never
+  committed.
 - The report names a private research platform by its kind and its scores, and nothing else about
   it.
 

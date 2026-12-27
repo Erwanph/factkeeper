@@ -52,6 +52,8 @@ flowchart LR
 You need [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```
+git clone https://github.com/Erwanph/factkeeper.git
+cd factkeeper
 docker compose up --build --wait
 ```
 
@@ -156,4 +158,6 @@ a person, the text says that.
 
 ## Licence
 
-Not chosen yet, so all rights are reserved for now.
+[MIT](LICENSE). Text that `benchmark/` and `demo/` quote from other projects keeps the licence of
+its project. [benchmark/README.md](benchmark/README.md#the-projects) and
+[demo/README.md](demo/README.md) name them.
