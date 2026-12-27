@@ -6,8 +6,9 @@
 *.key
 secrets/
 
-# Private study notes
+# Private study notes and instructions
 /notes/
+/CLAUDE.local.md
 
 # Python
 __pycache__/

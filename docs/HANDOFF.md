@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 26 December 2026. Keep this current. A new session has to be able to continue from this file
+Updated 27 December 2026. Keep this current. A new session has to be able to continue from this file
 alone.
 
 ## Where it stands
@@ -8,12 +8,12 @@ alone.
 Everything is built and tested, apart from what needs an account in the cloud. The benchmark with a
 free language model has begun: 27 of the 52 answers of its first part are there, and none is graded
 yet. What is left takes days, because of 50 free requests a day, or waits for something that only
-Erwan can give, see the end of this page.
+the author can give, see the end of this page.
 
 | Phase | State | What is still open |
 | --- | --- | --- |
-| 0. Ground | Done | The checks on GitHub have never run. The account is blocked there because of its billing |
-| 1. Recall | Done | Three questions in a fresh Claude Code session, by Erwan |
+| 0. Ground | Done | The checks have never run at GitHub |
+| 1. Recall | Done | Three questions in a fresh Claude Code session, by the author |
 | 2. Measure before the graph | The rules, 60 questions, the runner for all arms and the tables are done. The development questions are running | The rest of them, then the test questions |
 | 3. Facts and the graph | Built. A real model has read the first part of two projects | Whether the graph helps, and for which questions. How well facts are read |
 | 4. The web app | Done | |
@@ -28,6 +28,7 @@ ones, are in the [report](benchmark-report.md).
 | What | How |
 | --- | --- |
 | The backend | 359 tests on a real PostgreSQL 18, with the role that the service has in use. mypy is strict |
+| The first command of the README | On 27 December, in a fresh copy from GitHub: built and healthy after 84 seconds with the base images already there. Then a folder was added and a question answered |
 | A clean Linux machine | Three of the five jobs of the workflow, gone through by hand in containers. On 26 December: 357 backend tests on Python 3.12 and the checks of the frontend, and the version of the night before on Python 3.14. The day before: the search for secrets. The other two tests need the documents of the demo |
 | No token can approve a fact | Every way in is tried in `test_trust.py`, `test_people.py` and `test_rights.py` |
 | The web app | 41 tests in Chrome against a stack of their own, from the first passkey to a signed review, with outages, two widths, light and dark, and an accessibility check on every page |
@@ -84,11 +85,11 @@ ones, are in the [report](benchmark-report.md).
 
 ## Next
 
-1. **The development questions.** On Erwan's laptop the Claude desktop app does this every morning
-   at 07:14, with the task `factkeeper-daily-benchmark` under Scheduled. It starts Docker, runs the
-   command below, commits `benchmark/results/` and pushes. It changes no code, leaves the test
-   questions alone, and pauses itself when nothing is left to ask or when two days bring nothing
-   new. Its schedule has not started it yet. By hand it is this, every day:
+1. **The development questions.** On the author's laptop the Claude desktop app does this every
+   morning at 07:14, with the task `factkeeper-daily-benchmark` under Scheduled. It starts Docker,
+   runs the command below, commits `benchmark/results/` and pushes. It changes no code, leaves the
+   test questions alone, and pauses itself when nothing is left to ask or when two days bring
+   nothing new. Its schedule has not started it yet. By hand it is this, every day:
 
    ```
    uv run --env-file .env --project backend python -m benchmark run --arms A0,A1,A2 --keep-trying
@@ -112,28 +113,26 @@ ones, are in the [report](benchmark-report.md).
 5. **The two arms where an agent asks the memory itself**, with `--arms A4-mcp,A4-cli`. Then part B
    with `--part B`. The protocol has the number of requests for each.
 6. **Deploy** with [deploy/README.md](../deploy/README.md), and correct what does not work there.
-7. **Part D, how well facts are read.** Once Erwan has labelled some texts, `python -m benchmark
-   extraction` lets the model read the same ones in two to four requests, and prints precision,
-   recall and F1. Then read `results/extraction-side-by-side.json`, because the score does not look
-   at the words between two things. The result has no place on the Benchmark page yet.
+7. **Part D, how well facts are read.** Once the author has labelled some texts, `python -m
+   benchmark extraction` lets the model read the same ones in two to four requests, and prints
+   precision, recall and F1. Then read `results/extraction-side-by-side.json`, because the score
+   does not look at the words between two things. The result has no place on the Benchmark page yet.
 
-## Waiting for Erwan
+## Waiting for the author
 
-| What | What it opens | How |
-| --- | --- | --- |
-| The mode of the daily task | Results every morning without a click. In the mode it has now, it stops at every command and asks | Scheduled in the sidebar, "Benchmark Factkeeper", Edit, then Auto. It still asks before each push, because `.claude/settings.json` says so |
-| The billing block at GitHub | The checks on every push, and the deployment | Billing and licensing in the settings of the account. Then `gh run rerun 51598254774` |
-| Three questions in a new Claude Code session in this folder | The end of phase 1 | Allow the MCP server `factkeeper` when it asks |
-| The review of 120 statements, 30 at a sitting | How many false facts get past a person | `python -m benchmark review`. Before that, read neither `benchmark/poison/cases.toml` nor `benchmark/results/poison-model-side-by-side.json` |
-| The facts of 60 short texts, as many at a time as he likes | How well the model reads facts, in both languages | `python -m benchmark label`. Two weeks later 20 of them again, with `--again` |
-| The first passkey at http://localhost:3100 | His own memory | Then vouch for his own folders in the Inbox |
-| Accounts at Google Cloud, Neon and Vercel | The public demo | `deploy/README.md`. Google wants a payment card |
-| A licence | Others may use the code | Without one all rights are reserved |
-| Whether the repository becomes public | The link in a CV | Read [notes and history](#before-it-becomes-public) first |
+| What | What it opens |
+| --- | --- |
+| The checks at GitHub, which have never run there | Checks on every push, and the deployment |
+| Three questions in a new Claude Code session in this folder | The end of phase 1 |
+| The review of 120 statements, 30 at a sitting, with `python -m benchmark review`. Before that, read neither `benchmark/poison/cases.toml` nor `benchmark/results/poison-model-side-by-side.json` | How many false facts get past a person |
+| The facts of 60 short texts, with `python -m benchmark label`. Two weeks later 20 of them again, with `--again` | How well the model reads facts, in both languages |
+| Accounts at Google Cloud, Neon and Vercel, for [deploy/README.md](../deploy/README.md) | The public demo |
+| A licence | Others may use the code |
 
 ### Before it becomes public
 
-- gitleaks found no secret in the whole history on 25 December 2026. A hook scans every new commit.
+- gitleaks found no secret in the whole history on 27 December 2026, 64 commits. A hook scans every
+  new commit.
 - `notes/`, `benchmark/private/` and `.cache/` are ignored by git and were never committed.
 - The report names a private research platform by its kind and its scores, and nothing else about
   it.
@@ -150,12 +149,11 @@ ones, are in the [report](benchmark-report.md).
   of `results/ingestion.json`. A change in how facts are compared costs no reading.
 - Postgres in its container asks for no password on a connection from inside that container. Tests
   that run there have to use its address in the network, or one of them fails.
-- Docker does not start with Windows on this laptop. Start it in a terminal with
-  `docker desktop start`. The laptop also crashes about twice a day, and Windows installs updates in
-  the morning, so nothing should depend on a program that waits through the night.
+- The benchmark takes days, so nothing in it may depend on a program that keeps waiting. Every run
+  goes on where the last one stopped.
 - Windows does not replace a file while another program reads it. `write_whole` in
   `benchmark/results.py` tries again for five seconds.
-- Docker on this laptop has less than 2 GB of memory for everything. Run the browser tests, the
+- With less than 2 GB of memory for Docker, run the browser tests, the
   film, the demo and the tests of the infrastructure one after the other.
 - The browser tests use the ports 3190, 8190 and 5590, the film 3160, 8160 and 5560, the blind
   review 3180, 8180 and 5580. The normal stack may stay up beside them.

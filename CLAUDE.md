@@ -33,13 +33,11 @@ Read `docs/HANDOFF.md` first. It has the state, the next step and what is still 
 - **Next.js** changes faster than you remember. Read `frontend/node_modules/next/dist/docs/` first.
 - **Numbers** in the docs and the interface come from a measurement or are marked as an estimate.
 
-## Working with Erwan
+## Working here
 
-- Talk in Indonesian. Everything in the repository is in English, in plain words and without em
-  dashes or semicolons.
-- Never open, print or copy a `.env` file. Erwan fills it in.
+- Everything in the repository is in English, in plain words and without em dashes or semicolons.
+- Never open, print or copy a `.env` file. The owner fills it in.
 - Ask before you install something on the machine, spend money, push, publish anything or download
   more than 1 GB. Local commits, containers and tests need no question.
-- Work in phases. End each one with something he can see running, say what was measured and what is
-  weak, write `notes/interview-phase-N.md`, and ask him to explain the design back.
-- The brief and the shared rules are in `C:\Documents\Projects\portfolio-ai\prompts`.
+- End a piece of work with something the owner can see running, and say what was measured and what
+  is weak.

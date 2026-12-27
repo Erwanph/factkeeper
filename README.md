@@ -147,6 +147,13 @@ npm run film                            # makes the video from the real app, nee
 | `demo/`, `deploy/` | What the public demo holds, and how it gets online. OpenTofu, Cloud Run, GitHub Actions |
 | `docs/` | Decisions, protocol, report, and [the state of the work](docs/HANDOFF.md) |
 
+## How it was made
+
+Most of the code and of these documents was written with Claude Code, on the author's brief and
+under his rules, and the commits say so. The [decisions](docs/adr/) give the reasons, and the
+[report](docs/benchmark-report.md) gives the measurements. Where Claude judged a result instead of
+a person, the text says that.
+
 ## Licence
 
 Not chosen yet, so all rights are reserved for now.

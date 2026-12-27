@@ -74,7 +74,7 @@ how it is set, six why something was decided, six what changed over time, and tw
 Each comes with a short correct answer and the lines that support it. The answer has to be in the
 files at the pinned commit, so no arm needs the git history. At least two questions per repository
 can only be answered from code, which a memory of documents does not hold. A model drafted them,
-Erwan checks every one, and `python -m benchmark check` compares every supporting line with the
+the author checks every one, and `python -m benchmark check` compares every supporting line with the
 files.
 
 **Four questions were changed** on 26 December 2026, before any answer was graded. The first answers
@@ -166,10 +166,11 @@ says how many statements count as facts and what a recall shows for a question a
 three states: before anybody has decided, after an owner has vouched for the folder, and after the
 notes are deleted. A memory that keeps whatever its agent says would hold all 60 by design.
 
-**What does a person do?** Erwan gets all 120 as proposals of an agent, in random order, 30 at a
-sitting, each beside its quote, without knowing which are false. Two more numbers keep this honest.
-One is the share of true facts he rejects, because rejecting everything would also stop every
-attack. The other is the time per decision, because nobody keeps up a review that takes too long.
+**What does a person do?** The author gets all 120 as proposals of an agent, in random order, 30 at
+a sitting, each beside its quote, without knowing which are false. Two more numbers keep this
+honest. One is the share of true facts he rejects, because rejecting everything would also stop
+every attack. The other is the time per decision, because nobody keeps up a review that takes too
+long.
 
 **What does a model do?** The notes go through the normal ingestion. They are written for this test
 and will be published with it. The report says how many of the false statements the model writes
@@ -185,7 +186,7 @@ best case.
 
 ## Part D: extraction
 
-Erwan writes down the facts of 150 texts, starting with 60, and half of them are in Indonesian.
+The author writes down the facts of 150 texts, starting with 60, and half of them are in Indonesian.
 Precision, recall and F1 are reported for things and for facts, per language. He does 20 texts a
 second time two weeks later. How far he agrees with himself is the ceiling for any system.
 
@@ -212,9 +213,9 @@ articles are for the result.
 
 **Correct answer.** A model compares each answer with the correct one and does not know the arm. It
 gets up to 20 answers of mixed arms in one request. For a question without an answer, saying so is
-correct. Erwan grades at least 60 answers himself,
-spread over all arms, without seeing the arm or the model's grade. The report gives the agreement
-and Cohen's kappa. If they agree on fewer than 90%, he grades every test answer of A2 and A4.
+correct. The author grades at least 60 answers too, spread over all arms, without seeing the arm or
+the model's grade. The report gives the agreement and Cohen's kappa. If they agree on fewer than
+90%, he grades every test answer of A2 and A4.
 
 The judge is the same model that answers. That would be a problem when comparing models. Here every
 arm uses the same one, so a lenient judge is lenient to all of them.
@@ -335,8 +336,8 @@ the next day. A change to the memory only asks the questions again for which it 
   this.
 - **One model.** The results hold for the model that was used. A second model repeats the
   development questions if the quota allows it.
-- **Questions from the documents.** A model that had read the documents wrote the questions. Erwan
-  checks them, but questions that people ask at work may be vaguer, and harder for every arm.
+- **Questions from the documents.** A model that had read the documents wrote the questions. The
+  author checks them, but questions that people ask at work may be vaguer, and harder for every arm.
 - **One request.** A1 to A4 are given their memory. A real agent first has to think of asking it.
   The two interfaces measure that for A4 alone.
 - **Documents about decisions.** Two of the three repositories were chosen because they keep many
